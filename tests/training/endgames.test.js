@@ -70,10 +70,10 @@ test('hints, lessons and model prompts advance to the actual current position',a
   const hint=getHint(puzzle.id,3,first.history),lesson=getLesson(puzzle.id,null,first.history);
   assert.equal(lesson.fen,first.nextFen);assert.equal(analysisFen(puzzle.id,first.history),first.nextFen);
   assert.ok(checkingWins(first.nextFen,2).some(w=>w.move===hint.move));
-  const context=JSON.parse(buildMessages(puzzle.id,null,'customized',null,first.history)[1].content);
+  const context=JSON.parse(buildMessages(puzzle.id,null,null,first.history)[1].content);
   assert.equal(context.fen,first.nextFen);assert.equal(context.candidateMove,lesson.move);
   const response={move:lesson.move,observation:'黑将已应将。',reason:'继续带将军封锁退路。',practice:'检查全部应将。',evidenceIds:['E1','E4']};
-  const report=await generateCoach(puzzle.id,null,'customized',null,async(url,options)=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(detailedAnswer(JSON.parse(JSON.parse(options.body).messages[1].content),response))}}]})}),{source:'session',apiKey:'test-only',model:'deepseek-flash'},first.history);
+  const report=await generateCoach(puzzle.id,null,null,async(url,options)=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(detailedAnswer(JSON.parse(JSON.parse(options.body).messages[1].content),response))}}]})}),{source:'session',apiKey:'test-only',model:'deepseek-flash'},first.history);
   assert.equal(report.source,'model');assert.equal(report.move,lesson.move);
 });
 test('partial correct steps never count as completion and assisted status lasts the whole exercise',()=>{

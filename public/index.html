@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
-  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=saved-games-2">
+  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=settings-1">
 </head>
 <body>
   <aside class="sidebar">
@@ -15,7 +15,6 @@
       <button data-view="games" class="nav-item"><span aria-hidden="true">▣</span>我的对局</button>
       <button data-view="mistakes" class="nav-item"><span aria-hidden="true">▤</span>我的错题<small id="mistake-badge" hidden>0</small></button>
       <button data-view="knowledge" class="nav-item"><span aria-hidden="true">▧</span>规则小册</button>
-      <button data-view="evaluation" class="nav-item"><span aria-hidden="true">⇄</span>效果对比</button>
     </nav>
     <button class="settings-link" id="settings-button" aria-haspopup="dialog"><span aria-hidden="true">⚙</span> 连接与数据设置</button>
     <div class="local-note"><span class="dot"></span> 学习记录保存在本机</div>
@@ -27,7 +26,6 @@
         <button id="engine-status" aria-haspopup="dialog">引擎检查中</button>
         <span id="model-status">模型检查中</span>
         <button id="learner-settings-button" class="header-button" aria-haspopup="dialog">教练设置</button>
-        <button id="api-settings-button" class="header-button api-entry" aria-haspopup="dialog">API 设置</button>
       </div>
     </header>
     <main>
@@ -133,13 +131,12 @@
               <ol id="game-moves" aria-label="红黑双方走棋记录" tabindex="0" hidden></ol>
             </details>
           </section>
-          <section class="plain-card import-controls"><details><summary>FEN 文本导入 / 复制当前局面</summary><label class="field-label" for="position-fen">当前局面 FEN</label><textarea id="position-fen" rows="3" maxlength="220" spellcheck="false"></textarea><button id="position-load-fen" class="button secondary">导入 FEN</button></details><div class="import-options"><button id="position-solve" aria-describedby="position-action-status" class="button primary" disabled>分析当前局面（本地，无需 Key）</button><button id="position-explain" class="button secondary" disabled>DS 逐步讲解（1 次调用）</button><button id="position-export" class="button secondary" disabled>导出分析</button></div><p id="position-action-status" class="import-status" role="status" aria-live="polite">点击“分析当前局面”查看规则核验与引擎参考。</p><details class="short-mate-options"><summary>高级：短杀验证范围</summary><label>最多轮到行棋方走几次？<select id="position-depth"><option value="1">1 次（每次都将军）</option><option value="2">2 次（每次都将军）</option><option value="3" selected>3 次（每次都将军）</option></select></label><p class="caption">例如红先 3 次：红走、黑应、红走、黑应、红走。这是额外的连续将军短杀检查，不限制引擎参考线路或 DS 讲解步数。未找到短杀不等于和棋；引擎参考不等于完整必胜证明。</p></details><p class="caption">先分析当前局面，查看本地核验和引擎参考；再点击“DS 逐步讲解”，生成走棋原因、对手应对和局面结果。DS 按钮灰色时，先在 API 设置应用 Key。</p></section>
+          <section class="plain-card import-controls"><details><summary>FEN 文本导入 / 复制当前局面</summary><label class="field-label" for="position-fen">当前局面 FEN</label><textarea id="position-fen" rows="3" maxlength="220" spellcheck="false"></textarea><button id="position-load-fen" class="button secondary">导入 FEN</button></details><div class="import-options"><button id="position-solve" aria-describedby="position-action-status" class="button primary" disabled>分析当前局面（本地，无需 Key）</button><button id="position-explain" class="button secondary" disabled>DS 逐步讲解（1 次调用）</button><button id="position-export" class="button secondary" disabled>导出分析</button></div><p id="position-action-status" class="import-status" role="status" aria-live="polite">点击“分析当前局面”查看规则核验与引擎参考。</p><details class="short-mate-options"><summary>高级：短杀验证范围</summary><label>最多轮到行棋方走几次？<select id="position-depth"><option value="1">1 次（每次都将军）</option><option value="2">2 次（每次都将军）</option><option value="3" selected>3 次（每次都将军）</option></select></label><p class="caption">例如红先 3 次：红走、黑应、红走、黑应、红走。这是额外的连续将军短杀检查，不限制引擎参考线路或 DS 讲解步数。未找到短杀不等于和棋；引擎参考不等于完整必胜证明。</p></details><p class="caption">先分析当前局面，查看本地核验和引擎参考；再点击“DS 逐步讲解”，生成走棋原因、对手应对和局面结果。DS 按钮灰色时，先在「连接与数据设置」中应用 Key。</p></section>
           <section id="position-report" class="plain-card" role="region" aria-labelledby="position-conclusion" tabindex="-1" hidden><p id="position-proof-label" class="eyebrow"></p><h2 id="position-conclusion"></h2><p id="position-engine-detail" class="small muted"></p><label class="field-label" for="position-playback">4. 逐步查看参考线路</label><select id="position-playback" aria-label="残局解法步骤"></select><ol id="position-line" class="position-line"></ol><div id="position-evidence"></div><button id="position-study" class="button secondary" disabled>从当前参考局面开始摆谱</button><section id="position-ai-report" class="position-ai-report" hidden><h3>5. AI 解法讲解</h3><div id="position-ai-content"></div></section><div id="position-walkthrough" hidden></div></section>
         </div>
       </section>
       <section id="view-mistakes" class="view" hidden><div class="page-heading"><div><h1 tabindex="-1">我的错题</h1><p class="muted">只保存在当前浏览器；可在设置中导出备份。</p></div></div><div id="mistake-list" class="item-grid"></div></section>
       <section id="view-knowledge" class="view" hidden><div class="page-heading"><div><h1 tabindex="-1">规则小册</h1><p class="muted">基础走子与短局面知识，不包含长将、长捉等比赛裁定。</p></div></div><div id="knowledge-list" class="item-grid"></div></section>
-      <section id="view-evaluation" class="view" hidden><div class="page-heading"><div><h1 tabindex="-1">效果对比</h1><p class="muted">同一模型、同一局面、同一规则与引擎证据，比较教学定制的增量。</p></div></div><div class="evaluation-controls"><label>代表性案例<select id="eval-select"></select></label><button id="compare-button" class="button primary">运行对照（2 次模型调用）</button><button id="export-eval-button" class="button secondary" disabled>导出本次结果</button></div><p id="eval-status" role="status" class="muted">尚未运行评测。没有模型配置时不生成模拟结果。</p><div class="compare-grid"><section class="plain-card"><h2>基础提示</h2><p class="caption">通用角色 + 相同任务及工具证据</p><div id="baseline-result" class="empty-small">等待实际调用</div></section><section class="plain-card"><h2>领域定制</h2><p class="caption">增加相关规则知识、教学案例与分步讲解要求</p><div id="customized-result" class="empty-small">等待实际调用</div></section></div><section class="plain-card rubric"><h2>人工检查维度</h2><p>规则与战术事实是否正确 · 是否解释实际着法 · 引用能否支持结论 · 初学者能否理解和复现</p><p class="caption">结构与坐标校验不能证明自然语言解释完全正确；教学效果还需真实用户检查。</p></section></section>
       <footer>棋理学伴 <span>·</span> v0.3.0 <a href="https://github.com/WildWriter/ChineseChess-with-deepseek" target="_blank" rel="noreferrer">规则来源与开源致谢 ↗</a></footer>
     </main>
   </div>
@@ -155,21 +152,34 @@
     </div>
     <p id="learner-save-status" class="caption" role="status">设置自动保存在本机。点击 AI 讲解时，年龄段、学习偏好、练习统计和所填想法会随局面发送给 DeepSeek；无需填写姓名或学校。</p>
   </dialog>
-  <dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><button class="dialog-close" aria-label="关闭设置">×</button></form><h2 id="settings-title">连接与数据设置</h2><p class="muted small" id="settings-status"></p><label class="field-label">项目访问口令<input id="access-token" type="password" autocomplete="off" placeholder="本机未设置时无需填写"></label><button id="save-token" class="button primary">应用口令（仅本次会话）</button><hr><h3>我的学习记录</h3><p class="caption">记录只保存在本机浏览器，不自动同步到服务器。</p><div class="coach-actions"><button id="export-button" class="button secondary">导出记录</button><label class="button secondary file-label">导入记录<input id="import-file" type="file" accept="application/json,.json" hidden></label></div><p id="data-status" role="status" class="caption"></p><hr><h3>模型配置</h3><p class="small muted">在 API 设置中输入密钥、选择模型，也可勾选由当前浏览器记住。</p><button id="open-api-from-settings" class="button secondary">打开 API 设置</button></dialog>
-  <dialog id="api-dialog" aria-labelledby="api-dialog-title">
-    <form method="dialog"><button class="dialog-close" aria-label="关闭 API 设置">×</button></form>
-    <h2 id="api-dialog-title">API Key 与模型设置</h2>
-    <p id="api-active-summary" class="small muted"></p>
-    <label class="field-label" for="api-key-input">API Key</label>
-    <input id="api-key-input" class="api-field" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="api-security-note" placeholder="在此粘贴 DeepSeek API Key">
-    <label class="field-label" for="model-select">模型</label>
-    <select id="model-select" class="api-field"><option value="deepseek-flash" selected>deepseek-flash（默认）</option><option value="deepseek-v4-pro">deepseek-v4-pro</option></select>
-    <label class="import-check"><input id="api-remember" type="checkbox" aria-describedby="api-security-note">在此浏览器记住 API Key 与模型</label>
-    <p id="api-security-note" class="caption">默认只在当前页面使用。勾选并应用后，密钥保存在此浏览器的网站数据中，刷新或重开页面时自动恢复。请在自己的浏览器中使用记忆功能。</p>
-    <div class="api-actions"><button id="apply-api-button" class="button secondary">应用设置</button><button id="test-api-button" class="button primary">应用并测试连接</button><button id="clear-api-button" class="text-button">清除密钥并停用</button></div>
-    <div id="api-test-status" class="api-test-status" role="status" aria-live="polite" data-state="idle">尚未测试。测试会向所选模型发送一次短请求，可能产生 API 费用。</div>
-    <a href="https://api-docs.deepseek.com/" target="_blank" rel="noreferrer">DeepSeek 官方接口说明 ↗</a>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <form method="dialog"><button class="dialog-close" aria-label="关闭设置">×</button></form>
+    <h2 id="settings-title">连接与数据设置</h2>
+    <p class="muted small" id="settings-status"></p>
+    <section aria-labelledby="learning-data-heading">
+      <h3 id="learning-data-heading">我的学习记录</h3>
+      <p class="caption">记录保存在本机浏览器。</p>
+      <div class="coach-actions">
+        <button id="export-button" class="button secondary">导出记录</button>
+        <label class="button secondary file-label">导入记录<input id="import-file" type="file" accept="application/json,.json" hidden></label>
+      </div>
+      <p id="data-status" role="status" class="caption"></p>
+    </section>
+    <hr>
+    <section class="api-settings" aria-labelledby="api-settings-heading">
+      <h3 id="api-settings-heading">API 设置</h3>
+      <p id="api-active-summary" class="small muted"></p>
+      <label class="field-label" for="api-key-input">API Key</label>
+      <input id="api-key-input" class="api-field" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="api-security-note" placeholder="在此粘贴 DeepSeek API Key">
+      <label class="field-label" for="model-select">模型</label>
+      <select id="model-select" class="api-field"><option value="deepseek-flash" selected>deepseek-flash（默认）</option><option value="deepseek-v4-pro">deepseek-v4-pro</option></select>
+      <label class="import-check"><input id="api-remember" type="checkbox" aria-describedby="api-security-note">在此浏览器记住 API Key 与模型</label>
+      <p id="api-security-note" class="caption">默认只在当前页面使用。勾选并应用后，密钥保存在此浏览器的网站数据中，刷新或重开页面时自动恢复。请在自己的浏览器中使用记忆功能。</p>
+      <div class="api-actions"><button id="apply-api-button" class="button secondary">应用设置</button><button id="test-api-button" class="button primary">应用并测试连接</button><button id="clear-api-button" class="text-button">清除密钥并停用</button></div>
+      <div id="api-test-status" class="api-test-status" role="status" aria-live="polite" data-state="idle">尚未测试。测试会向所选模型发送一次短请求，可能产生 API 费用。</div>
+      <a href="https://api-docs.deepseek.com/" target="_blank" rel="noreferrer">DeepSeek 官方接口说明 ↗</a>
+    </section>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/app.js?v=saved-games-2"></script>
+  <script type="module" src="/app.js?v=settings-1"></script>
 </body></html>

@@ -115,19 +115,19 @@ node scripts/engine/prepare-engine.js --download
 - 浏览器事务存储学习记录，多标签页同步且不互相覆盖；自动迁移旧记录，兼容原 JSON 导出与导入，不收集联系方式或真实身份。
 - Pikafish 原始局面参考分析，明确区分绝杀与困毙，不把评分换算成未经校准的胜率。
 - 7 条规则小册与固定源码出处。
-- 模型讲解与两条件对照评测接口、访问口令、跨站请求检查、资源限流、模型异常保留参考线路；引擎故障时保留规则核验信息。
+- 模型讲解接口有同源校验和请求限流。模型或引擎故障时保留本地规则证据和可用的参考线路。
 
 ## 模型功能与配置
 
-点击页面右上角 **API 设置**，输入自己的 API Key，选择 `deepseek-flash`（默认）或 `deepseek-v4-pro`，点击“应用设置”后直接调用，无需重启。只支持页面手动输入，不再读取服务器环境中的模型密钥、模型名或接口地址。
+在侧栏打开 **连接与数据设置**，找到 **API 设置**，输入自己的 API Key，选择 `deepseek-flash`（默认）或 `deepseek-v4-pro`，点击“应用设置”后直接调用，无需重启。只支持页面手动输入，不再读取服务器环境中的模型密钥、模型名或接口地址。
 
-“应用并测试连接”会向所选模型发送一次短请求，显示等待、成功、失败与原因。只应用设置不算测试成功。讲解和对照调用也会显示实际成功或失败，失败时不继续展示上一次的 AI 结果。
+“应用并测试连接”会向所选模型发送一次短请求，显示等待、成功、失败与原因。只应用设置不算测试成功。讲解调用也会显示实际成功或失败，失败时不继续展示上一次的 AI 结果。
 
 API Key 默认只在当前页面使用。勾选“在此浏览器记住 API Key 与模型”并应用后，当前站点的本机浏览器存储会保留最近一次应用的密钥与模型，刷新或重开页面时恢复配置。取消勾选并应用可删除本机副本，清除按钮还会停用当前页面的模型调用。模型请求仍由后端转发至 DeepSeek 官方接口，恢复配置时不会发起请求。
 
 本机已完成 DeepSeek API 基础联调，真实验证了车吃子和炮将杀两个代表局面，网页已能显示模型讲解。详见 `docs/validation/API-VALIDATION.md`。其他电脑需要自行配置密钥；未配置时可查看本地参考着法和核验信息，详细讲解等待 DS 生成。
 
-模型功能无需配置 `.env`。该文件只可选用于端口、监听地址、访问口令和引擎路径；即使旧文件留有 `LLM_API_KEY`、`LLM_MODEL` 或 `LLM_BASE_URL`，程序也不会使用它们。
+模型功能无需配置 `.env`。该文件可选配置本机监听地址、端口和引擎路径。通过反向代理访问时，由代理负责访问控制，并设置 `PUBLIC_ORIGIN` 为外部站点的来源地址。即使旧文件留有 `LLM_API_KEY`、`LLM_MODEL` 或 `LLM_BASE_URL`，程序也不会使用它们。
 
 分享项目压缩包时也要排除 `.env`；`.gitignore` 只影响 Git，不会自动过滤普通压缩包。
 
@@ -147,7 +147,7 @@ npm test
 node scripts/qa/verify-curriculum.js
 ```
 
-自动测试包含基础规则、20 题可解性、多解、多步残局、困毙与绝杀区别、接口错误处理、访问口令、跨站请求、模型结构校验、记录迁移与事务更新，以及可用时的真实引擎调用。模型测试使用 mock，不产生 API 费用。
+自动测试包含基础规则、20 题可解性、多解、多步残局、困毙与绝杀区别、接口错误处理、跨站请求、模型结构校验、记录迁移与事务更新，以及可用时的真实引擎调用。模型测试使用 mock，不产生 API 费用。
 
 初次基础浏览器验收记录见 `docs/validation/ACCEPTANCE.md`，该阶段使用独立端口 8788。残局扩展见 `docs/training/ENDGAMES.md`，稳定性优化见 `docs/validation/ROBUSTNESS.md`，图片残局检查见 `docs/import/IMAGE-ENDGAMES.md`。新功能使用独立测试端口 8791，不覆盖 8787 的用户作答记录。v0.2.7 共 154 项自动测试；2026-10-22 Windows 全部通过，无跳过，包含真实 Pikafish 检查。模型使用 mock；实际截图像素只验证裁片映射与颜色，不代表已测得 DS 识字准确率。详见 `docs/coach/DETAILED-COACH.md` 与 `docs/import/MANUAL-VISION.md`。
 
@@ -175,7 +175,7 @@ node scripts/qa/verify-curriculum.js
 
 - `scripts/engine/` 准备本地引擎，`scripts/qa/` 校验题库及页面，`scripts/release/` 打包并检查交付文件。
 - 测试指南（`docs/guides/TESTING.md`）和源码包说明（`docs/guides/SUBMISSION.md`）收录运行与验收步骤。源码包内的 `SOURCE-MANIFEST.json` 在打包时生成。
-- `docs/training/`、`docs/coach/`、`docs/import/` 按功能保存设计说明，`docs/validation/` 保存验收记录，部署说明（`docs/operations/DEPLOYMENT.md`）介绍服务配置。
+- `docs/training/`、`docs/coach/`、`docs/import/` 按功能保存设计说明，`docs/validation/` 保存验收记录。
 - Alpha 冲刺计划（`docs/ALPHA-SPRINT-PLAN.md`）、`docs/course/` 和 [Pencil 原型](prototype-design/README.md)收录课程交付材料。
 
 ## 作业推进

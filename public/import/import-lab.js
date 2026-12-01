@@ -124,7 +124,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
   $('position-recognize').onclick=async()=>{
     if(pending||modelBusy()||!image||!$('position-image-consent').checked)return;
     if(!canUseModel()){openApiDialog();return;}
-    const settings=modelSettings();if(settings.model!=='deepseek-flash'){status('图片识别需要 deepseek-flash，请在 API 设置切换模型。','error');openApiDialog();return;}
+    const settings=modelSettings();if(settings.model!=='deepseek-flash'){status('图片识别需要 deepseek-flash，请在「连接与数据设置」中切换模型。','error');openApiDialog();return;}
     if(!gridReady)return;
     pending=true;resetConfirmation();lastRecognition=null;setModelBusy(true);refresh();status('已按四角裁剪，DS 正在读字并独立复核棋子类型（最多 3 次调用）…','pending');setModelStatus('pending','正在识别并复核手动裁剪的棋盘：deepseek-flash');
     const corners=grid.corners(),orientation=$('position-orientation').value,started=Date.now();

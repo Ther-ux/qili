@@ -76,7 +76,7 @@ test('detailed validation rejects missing steps, mismatched anchors, unsupported
 });
 
 test('old short model responses cannot silently pass as complete explanations', async () => {
-  const report = await generateCoach('rook-line', null, 'customized', null, async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ move: 'a1a7', observation: '观察', reason: '简短旧输出', practice: '重练', evidenceIds: ['E1'] }) } }] }) }), { apiKey: 'mock-only' });
+  const report = await generateCoach('rook-line', null, null, async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ move: 'a1a7', observation: '观察', reason: '简短旧输出', practice: '重练', evidenceIds: ['E1'] }) } }] }) }), { apiKey: 'mock-only' });
   assert.equal(report.source, 'lesson-fallback'); assert.ok(report.lesson.walkthrough.steps.length);
 });
 

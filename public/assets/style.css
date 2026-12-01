@@ -113,7 +113,6 @@ h3{font-size:15px;margin-bottom:6px}
 .service-status [data-state="error"]{color:#a24432;background:#fff1ec;border-color:#edc5b9}
 .header-button{border:1px solid var(--line);border-radius:7px;background:var(--white);color:var(--ink);padding:5px 11px;min-height:36px;font-size:12px;white-space:nowrap}
 .header-button:hover,#engine-status:hover{border-color:#91ab96}
-.api-entry{border-color:#b7cebb;background:var(--green-light);color:var(--green);font-weight:700}
 main{max-width:1390px;padding:26px var(--gutter) 16px;margin:0 auto}
 .page-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:20px}
 .page-heading p{margin-bottom:0}
@@ -235,14 +234,7 @@ select{background:var(--white);color:var(--ink);border:1px solid var(--line);bor
 .empty-state{grid-column:1/-1;padding:65px 20px;text-align:center;background:#fff;border:1px dashed #d8dfce;border-radius:12px}
 .empty-state .empty-icon{font-size:36px;color:#bcc7ad;display:block;margin-bottom:20px}
 .empty-state p{color:#8c9880}
-.evaluation-controls{display:flex;gap:14px;align-items:end;flex-wrap:wrap}
-.evaluation-controls label{display:flex;gap:6px;flex-direction:column;font-size:11px;color:#8e9983}
-.evaluation-controls select{min-width:250px}
-.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
-.compare-grid .plain-card{margin-top:5px}
 .empty-small{min-height:180px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
-.compare-content{font-size:12px;color:#61735a;white-space:pre-wrap;line-height:1.9}
-.rubric p{font-size:12px;color:#7c8872}
 footer{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--muted);margin-top:22px;padding:12px 0;border-top:1px solid var(--line)}
 footer a{margin-left:auto;color:var(--green)}
 dialog{border:1px solid var(--line);border-radius:14px;padding:30px;width:min(520px,92vw);max-height:90dvh;overflow-y:auto;color:var(--ink);box-shadow:0 30px 100px #1d392d30}
@@ -291,7 +283,7 @@ to{opacity:1;transform:translateY(0)}
   .sidebar{position:static;width:100%;display:grid;grid-template-columns:1fr auto;gap:8px 12px;padding:11px var(--gutter) 8px;overflow:visible}
   .brand{padding:0;font-size:20px}
   .brand img{width:36px;height:36px}
-  .sidebar nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+  .sidebar nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
   .nav-item{justify-content:center;min-height:42px;padding:5px 3px;margin:0;font-size:13px}
   .nav-item small{margin-left:0}
   .nav-item.active::before{inset:auto 15% -1px;width:auto;height:2px}
@@ -346,14 +338,11 @@ to{opacity:1;transform:translateY(0)}
   .board-footer,.coordinate-guide,.variation-panel,.feedback{padding-inline:12px}
   .board-footer button{min-height:40px}
   .variation-panel ol{grid-template-columns:1fr}
-  .evidence-grid,.item-grid,.compare-grid{grid-template-columns:minmax(0,1fr)}
+  .evidence-grid,.item-grid{grid-template-columns:minmax(0,1fr)}
   .report-panel,.plain-card,.item-card{padding:16px}
   .report-bottom .button{margin-left:0}
   footer{flex-wrap:wrap}
   footer a{margin-left:0;width:100%}
-  .evaluation-controls{gap:8px}
-  .evaluation-controls label,.evaluation-controls select{width:100%;min-width:0}
-  .evaluation-controls .button{flex:1}
 }
 @media(max-width:370px){
   .nav-item{font-size:11px}
@@ -405,14 +394,14 @@ to{opacity:1;transform:translateY(0)}
 [data-state="warning"]{background:#fff7e3;border-color:#e5cd91;color:#805e1e}
 .coach-validation-notes{margin:0 0 16px;overflow-wrap:anywhere;font-size:13px}
 .coach-validation-notes summary{cursor:pointer;color:#805e1e}
-#api-dialog{width:min(560px,94vw);max-height:90vh;overflow-y:auto}
+#settings-dialog{width:min(560px,94vw)}
 .api-field{width:100%;border:1px solid #d9e2d4;border-radius:7px;padding:10px 12px;background:#fff;color:var(--ink);font-size:13px}
-#api-dialog .field-label{margin:13px 0 6px}
+.api-settings .field-label{margin:13px 0 6px}
 .api-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
 .api-actions .button{flex:1;white-space:nowrap}
 .api-actions .text-button{width:100%;text-align:left;margin-top:3px}
 .api-field:disabled{background:#f3f5ef;color:#929b8b}
-@media(max-width:680px){dialog,#api-dialog{padding:22px 16px}}
+@media(max-width:680px){dialog{padding:22px 16px}}
 
 .import-save{padding:0 18px 16px}
 .import-save .import-options{margin:8px 0 0}
