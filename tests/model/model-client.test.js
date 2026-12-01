@@ -64,7 +64,7 @@ test('browser model session supports input, model switching and explicit clearin
   a.apply({source:'session',model:'deepseek-v4-pro'});assert.equal(a.requestSettings().apiKey,'browser-test-key');assert.equal(a.requestSettings().model,'deepseek-v4-pro');
   assert.equal(b.canCall(),false);a.clear();assert.equal(a.canCall(),false);assert.equal(a.requestSettings().apiKey,'');
 });
-test('fresh pages always require a new key and server mode cannot be restored',()=>{
+test('fresh pages without remembered settings require a new key and server mode is rejected',()=>{
   const a=createModelSession();a.apply(session('temporary-page-key'));
   assert.throws(()=>a.apply({source:'server',model:'deepseek-flash'}));
   assert.equal(a.canCall(),true);
@@ -72,4 +72,40 @@ test('fresh pages always require a new key and server mode cannot be restored',(
   assert.equal(fresh.summary().hasSessionKey,false);assert.equal(fresh.canCall(),false);
   assert.deepEqual(fresh.requestSettings(),{source:'session',model:'deepseek-flash',apiKey:''});
   a.clear();assert.equal(a.canCall(),false);assert.equal(a.summary().source,'session');
+});
+
+test('remembering is opt-in and restores only the latest applied key and model', () => {
+  const stored = new Map();
+  const storageProvider = () => ({
+    getItem: key => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value),
+    removeItem: key => stored.delete(key)
+  });
+  const first = createModelSession({ storageProvider });
+  first.apply(session('temporary-key'));
+  assert.equal(stored.size, 0);
+  first.apply({ ...session('remembered-key', 'deepseek-v4-pro'), remember: true });
+  first.apply({ ...session('replacement-key', 'deepseek-flash'), remember: true });
+  const restored = createModelSession({ storageProvider });
+  assert.equal(restored.summary().remembered, true);
+  assert.ok(!JSON.stringify(restored.summary()).includes('replacement-key'));
+  assert.deepEqual(restored.requestSettings(), session('replacement-key', 'deepseek-flash'));
+  restored.apply({ model: 'deepseek-v4-pro', remember: false });
+  assert.equal(restored.canCall(), true);
+  assert.equal(stored.size, 0);
+  assert.equal(createModelSession({ storageProvider }).canCall(), false);
+  restored.apply({ model: 'deepseek-v4-pro', remember: true });
+  restored.clear();
+  assert.equal(restored.canCall(), false);
+  assert.equal(stored.size, 0);
+});
+
+test('unavailable storage cannot silently claim a key was remembered', () => {
+  const active = createModelSession({ storageProvider: () => { throw new Error('Storage unavailable'); } });
+  assert.throws(() => active.apply({ ...session('test-key'), remember: true }), /无法记住/);
+  assert.equal(active.canCall(), false);
+  active.apply(session('test-key'));
+  assert.equal(active.canCall(), true);
+  assert.throws(() => active.clear(), /无法从浏览器删除/);
+  assert.equal(active.canCall(), false);
 });

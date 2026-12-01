@@ -8,11 +8,12 @@ import {memoryFactory} from '../fixtures/indexeddb-fixture.js';
 import {detailedAnswer} from '../fixtures/model-fixture.js';
 
 let pageNumber=0;
-async function page(t, provider) {
+async function page(t, provider, { stored = [] } = {}) {
   const server=createApp({engineReady:()=>false,fetchImpl:provider});
   server.listen(0,'127.0.0.1');await once(server,'listening');
   const base=`http://127.0.0.1:${server.address().port}`;
   const dom=new JSDOM(await readFile(new URL('../../public/index.html',import.meta.url),'utf8'),{url:base});
+  for (const [key, value] of stored) dom.window.localStorage.setItem(key, value);
   Object.defineProperty(dom.window, 'indexedDB', { value: memoryFactory() });
   const keys=['window','document','Option','location','localStorage','history','fetch','setTimeout','BroadcastChannel'];
   const saved=Object.fromEntries(keys.map(key=>[key,globalThis[key]])),timers=new Set();
@@ -224,4 +225,28 @@ test('replay verification follows the actual displayed FEN while original citati
   [...root.querySelectorAll('button')].find(node=>node.textContent==='看走前').click();
   assert.match($('evidence-list').textContent,/第 1 \/ 3 步.*走前/);assert.match($('evidence-list').textContent,/当前行棋方红方/);
   assert.equal($('chessboard').innerHTML,board);assert.match($('complete-count').textContent,/0 \/ 20/);
+});
+
+test('remembered API settings restore blank inputs and require an explicit request', async t => {
+  let calls = 0;
+  const { $, dom } = await page(t, async (_url, options) => {
+    calls++;
+    assert.equal(options.headers.Authorization, 'Bearer mock-saved-key');
+    assert.equal(JSON.parse(options.body).model, 'deepseek-v4-pro');
+    return response('OK');
+  }, { stored: [['qili-model-settings-v1', JSON.stringify({ model: 'deepseek-v4-pro', apiKey: 'mock-saved-key' })]] });
+  assert.equal(calls, 0);
+  assert.equal($('model-select').value, 'deepseek-v4-pro');
+  assert.equal($('api-remember').checked, true);
+  assert.equal($('api-key-input').value, '');
+  assert.equal($('ai-button').disabled, false);
+  await $('test-api-button').onclick();
+  assert.equal(calls, 1);
+  assert.equal($('model-call-status').hidden, false);
+  assert.equal($('model-call-status').dataset.state, 'success');
+  $('clear-api-button').onclick();
+  assert.equal(dom.window.localStorage.getItem('qili-model-settings-v1'), null);
+  assert.equal($('api-remember').checked, false);
+  assert.equal($('ai-button').disabled, true);
+  assert.equal($('model-call-status').hidden, true);
 });

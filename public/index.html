@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
-  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=saved-games-1">
+  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=saved-games-2">
 </head>
 <body>
   <aside class="sidebar">
@@ -31,7 +31,7 @@
       </div>
     </header>
     <main>
-      <div id="model-call-status" class="model-call-status" role="status" aria-live="polite" data-state="idle">模型设置加载中…</div>
+      <div id="model-call-status" class="model-call-status" role="status" aria-live="polite" data-state="idle" hidden></div>
       <section id="view-training" class="view">
         <div class="page-heading">
           <div><h1 tabindex="-1">战术练习</h1><p class="muted">先独立落子，再用提示和解法复盘。</p></div>
@@ -155,7 +155,7 @@
     </div>
     <p id="learner-save-status" class="caption" role="status">设置自动保存在本机。点击 AI 讲解时，年龄段、学习偏好、练习统计和所填想法会随局面发送给 DeepSeek；无需填写姓名或学校。</p>
   </dialog>
-  <dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><button class="dialog-close" aria-label="关闭设置">×</button></form><h2 id="settings-title">连接与数据设置</h2><p class="muted small" id="settings-status"></p><label class="field-label">项目访问口令<input id="access-token" type="password" autocomplete="off" placeholder="本机未设置时无需填写"></label><button id="save-token" class="button primary">应用口令（仅本次会话）</button><hr><h3>我的学习记录</h3><p class="caption">记录只保存在本机浏览器，不自动同步到服务器。</p><div class="coach-actions"><button id="export-button" class="button secondary">导出记录</button><label class="button secondary file-label">导入记录<input id="import-file" type="file" accept="application/json,.json" hidden></label></div><p id="data-status" role="status" class="caption"></p><hr><h3>模型配置</h3><p class="small muted">请在页面输入自己的 API Key、选择模型并测试连接。密钥仅在当前页面有效，刷新或重新打开页面后需要重新输入。</p><button id="open-api-from-settings" class="button secondary">打开 API 设置</button></dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><button class="dialog-close" aria-label="关闭设置">×</button></form><h2 id="settings-title">连接与数据设置</h2><p class="muted small" id="settings-status"></p><label class="field-label">项目访问口令<input id="access-token" type="password" autocomplete="off" placeholder="本机未设置时无需填写"></label><button id="save-token" class="button primary">应用口令（仅本次会话）</button><hr><h3>我的学习记录</h3><p class="caption">记录只保存在本机浏览器，不自动同步到服务器。</p><div class="coach-actions"><button id="export-button" class="button secondary">导出记录</button><label class="button secondary file-label">导入记录<input id="import-file" type="file" accept="application/json,.json" hidden></label></div><p id="data-status" role="status" class="caption"></p><hr><h3>模型配置</h3><p class="small muted">在 API 设置中输入密钥、选择模型，也可勾选由当前浏览器记住。</p><button id="open-api-from-settings" class="button secondary">打开 API 设置</button></dialog>
   <dialog id="api-dialog" aria-labelledby="api-dialog-title">
     <form method="dialog"><button class="dialog-close" aria-label="关闭 API 设置">×</button></form>
     <h2 id="api-dialog-title">API Key 与模型设置</h2>
@@ -164,11 +164,12 @@
     <input id="api-key-input" class="api-field" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="api-security-note" placeholder="在此粘贴 DeepSeek API Key">
     <label class="field-label" for="model-select">模型</label>
     <select id="model-select" class="api-field"><option value="deepseek-flash" selected>deepseek-flash（默认）</option><option value="deepseek-v4-pro">deepseek-v4-pro</option></select>
-    <p id="api-security-note" class="caption">每次打开或刷新页面后，请重新输入 API Key。密钥仅保留在当前页面内存，经后端发送至 https://api.deepseek.com，不写入浏览器存储或文件。</p>
-    <div class="api-actions"><button id="apply-api-button" class="button secondary">应用设置</button><button id="test-api-button" class="button primary">应用并测试连接</button><button id="clear-api-button" class="text-button">清除页面密钥并停用</button></div>
+    <label class="import-check"><input id="api-remember" type="checkbox" aria-describedby="api-security-note">在此浏览器记住 API Key 与模型</label>
+    <p id="api-security-note" class="caption">默认只在当前页面使用。勾选并应用后，密钥保存在此浏览器的网站数据中，刷新或重开页面时自动恢复。请在自己的浏览器中使用记忆功能。</p>
+    <div class="api-actions"><button id="apply-api-button" class="button secondary">应用设置</button><button id="test-api-button" class="button primary">应用并测试连接</button><button id="clear-api-button" class="text-button">清除密钥并停用</button></div>
     <div id="api-test-status" class="api-test-status" role="status" aria-live="polite" data-state="idle">尚未测试。测试会向所选模型发送一次短请求，可能产生 API 费用。</div>
     <a href="https://api-docs.deepseek.com/" target="_blank" rel="noreferrer">DeepSeek 官方接口说明 ↗</a>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/app.js?v=feature-layout-1"></script>
+  <script type="module" src="/app.js?v=saved-games-2"></script>
 </body></html>

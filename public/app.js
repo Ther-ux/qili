@@ -18,7 +18,7 @@ window.addEventListener('pageshow', () => { if (pageRequests.signal.aborted) pag
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'qili-study-v1';
 const state = { puzzles: [], knowledge: [], health: {}, current: null, board: null, selected: null, legal: [], flipped: false, hints: 0, assisted: false, solved: false, pending: false, generation: 0, lastMove: null, hintMove: null, token: '', records: {}, comparison: null, modelSession: null, modelBusy: false, history: [], course: 'all', theme: 'all' };
-let toastTimer, learningStore = null, recordChannel = null, recordsReadVersion = 0, importLab = null, games = null;
+let toastTimer, modelStatusTimer, learningStore = null, recordChannel = null, recordsReadVersion = 0, importLab = null, games = null;
 let learnerProfile, practiceLog = [];
 
 function learnerRequest(path, data) {
@@ -127,10 +127,20 @@ function resetTrainingAiCaption() {
 }
 function modelSummaryText() {
   const config = state.modelSession.summary();
-  return `页面会话密钥 · ${config.model}`;
+  return `${config.remembered && config.hasSessionKey ? '已在本浏览器记住密钥' : '页面会话密钥'} · ${config.model}`;
 }
 function setModelStatus(kind, message, label) {
-  for (const id of ['model-call-status','api-test-status']) { $(id).dataset.state = kind; $(id).textContent = message; }
+  clearTimeout(modelStatusTimer);
+  const banner = $('model-call-status');
+  const details = $('api-test-status');
+  for (const node of [banner, details]) {
+    node.dataset.state = kind;
+    node.textContent = message;
+  }
+  banner.hidden = kind === 'idle';
+  if (kind !== 'idle' && kind !== 'pending') {
+    modelStatusTimer = setTimeout(() => { banner.hidden = true; }, 5000);
+  }
   const labels = { idle: '未测试', pending: '调用中', success: '调用成功', warning: '调用成功（有提醒）', error: '调用失败' };
   $('model-status').textContent = `${label || labels[kind] || '未测试'} · ${state.modelSession.summary().model}`;
   $('model-status').className = kind === 'success' ? 'ready' : kind === 'warning' ? 'warning' : 'offline';
@@ -142,8 +152,7 @@ function refreshModelControls() {
   games?.refresh();
   $('ai-button').disabled = state.pending || state.modelBusy || !canUseModel();
   $('compare-button').disabled = state.modelBusy || !canUseModel();
-  for (const id of ['apply-api-button','test-api-button','clear-api-button','model-select','api-key-input']) $(id).disabled = state.modelBusy;
-  $('api-key-input').placeholder = state.modelSession?.summary().hasSessionKey ? '当前会话已设置；留空保留，输入新值替换' : '在此粘贴 DeepSeek API Key';
+  for (const id of ['apply-api-button','test-api-button','clear-api-button','model-select','api-key-input','api-remember']) $(id).disabled = state.modelBusy;
   for (const id of ['puzzle-select','next-top','next-button','reset-button','theme-filter']) $(id).disabled = state.modelBusy || state.pending;
   for(const node of document.querySelectorAll('[data-course],[data-puzzle-id]'))node.disabled=state.modelBusy||state.pending;
   for (const id of ['learner-age', 'learner-level', 'learner-goal', 'learner-pace', 'learner-reflection']) $(id).disabled = state.modelBusy || state.pending;
@@ -152,12 +161,13 @@ function setModelBusy(value) { state.modelBusy = value; refreshModelControls(); 
 function syncApiSummary() {
   const summary = state.modelSession.summary();
   $('api-active-summary').textContent = `当前：${modelSummaryText()}${canUseModel() ? '' : '（尚未填写密钥）'}`;
-  $('api-key-input').placeholder = summary.hasSessionKey ? '当前会话已设置密钥；留空可保留，输入新值可替换' : '在此粘贴 DeepSeek API Key';
+  $('api-key-input').placeholder = summary.hasSessionKey ? '已设置密钥，留空可继续使用，输入新值可替换' : '在此粘贴 DeepSeek API Key';
   refreshModelControls();
 }
 function openApiDialog() {
   const summary = state.modelSession.summary();
   $('model-select').value = summary.model;
+  $('api-remember').checked = summary.remembered && summary.hasSessionKey;
   $('api-key-input').value = '';
   syncApiSummary();
   $('api-dialog').showModal();
@@ -165,7 +175,11 @@ function openApiDialog() {
 function applyApiSettings() {
   try {
     if (!pageKeyAllowed(location)) throw new Error('页面密钥仅可在本机地址或 HTTPS 页面使用。');
-    state.modelSession.apply({ model: $('model-select').value, apiKey: $('api-key-input').value });
+    state.modelSession.apply({
+      model: $('model-select').value,
+      apiKey: $('api-key-input').value,
+      remember: $('api-remember').checked
+    });
     $('api-key-input').value = '';
     state.comparison = null; $('export-eval-button').disabled = true;
     games?.clearExplanation();
@@ -420,13 +434,16 @@ async function compare() {
   finally { setModelBusy(false); $('eval-select').disabled = false; }
 }
 async function init(){try{
-  const [health,puzzles,knowledge]=await Promise.all([api('/api/health'),api('/api/puzzles'),api('/api/knowledge')]);state.health=health;state.modelSession=createModelSession();state.puzzles=puzzles.puzzles;state.knowledge=knowledge.knowledge;await loadRecords();
+  const [health,puzzles,knowledge]=await Promise.all([api('/api/health'),api('/api/puzzles'),api('/api/knowledge')]);state.health=health;state.modelSession=createModelSession({ storageProvider: pageKeyAllowed(location) ? () => window.localStorage : undefined });state.puzzles=puzzles.puzzles;state.knowledge=knowledge.knowledge;await loadRecords();
   initLearnerPanel();
-  $('model-select').value='deepseek-flash';
+  const modelSummary = state.modelSession.summary();
+  $('model-select').value = modelSummary.model;
+  $('api-remember').checked = modelSummary.remembered;
   $('engine-status').textContent=health.engine?'Pikafish 已就绪':'引擎未配置';$('engine-status').className=health.engine?'ready':'offline';
   $('ai-caption').textContent='AI 讲解需在右上角 API 设置中输入密钥；本地提示、解法回放与训练无需 Key。';
-  syncApiSummary();setModelStatus('idle','默认模型 deepseek-flash · 请在 API 设置中输入密钥。');
-  $('settings-status').textContent=`${health.engine?'引擎文件已就绪':'引擎文件未就绪'} · 模型密钥需在本页输入${health.needsToken?' · 接口需要访问口令':''}`;
+  syncApiSummary();
+  setModelStatus('idle', canUseModel() ? '已恢复本浏览器记住的 API 设置。' : '请在 API 设置中输入密钥。');
+  $('settings-status').textContent=`${health.engine?'引擎文件已就绪':'引擎文件未就绪'} · 模型密钥可在 API 设置中管理${health.needsToken?' · 接口需要访问口令':''}`;
   for(const puzzle of state.puzzles){const option=el('option',`${puzzle.course==='endgame'?'残局':'基础'} · ${puzzle.title}`);option.value=puzzle.id;$('eval-select').append(option);}
   for(const node of document.querySelectorAll('[data-course]'))node.onclick=()=>{state.course=node.dataset.course;state.theme='all';renderCurriculum();if(!visiblePuzzles().some(p=>p.id===state.current.id))selectPuzzle(visiblePuzzles()[0].id);refreshModelControls();};
   $('theme-filter').onchange=event=>{state.theme=event.target.value;renderCurriculum();if(!visiblePuzzles().some(p=>p.id===state.current.id))selectPuzzle(visiblePuzzles()[0].id);refreshModelControls();};
@@ -453,15 +470,21 @@ async function init(){try{
   $('open-api-from-settings').onclick=()=>{$('settings-dialog').close();openApiDialog();};
   $('apply-api-button').onclick=()=>{if(!state.modelBusy)applyApiSettings();};
   $('test-api-button').onclick=testApiConnection;
-  $('clear-api-button').onclick=()=>{
-    state.modelSession.clear();$('api-key-input').value='';syncApiSummary();
+  $('clear-api-button').onclick = () => {
+    let clearError;
+    try { state.modelSession.clear(); }
+    catch (error) { clearError = error; }
+    $('api-key-input').value = '';
+    $('api-remember').checked = false;
+    syncApiSummary();
     state.comparison=null;$('export-eval-button').disabled=true;
     games?.clearExplanation();
     if($('report-title').textContent==='AI 复盘讲解')$('report-panel').hidden=true;
-    setModelStatus('idle','页面密钥已清除，模型调用已停用；请重新输入 API Key。');
+    if (clearError) setModelStatus('error', '当前页面的模型调用已停用。' + clearError.message);
+    else setModelStatus('idle', '已清除密钥，模型调用已停用。');
     $('ai-caption').textContent='模型调用已停用，请重新设置 API。';
   };
-  for(const id of ['api-key-input','model-select'])$(id).addEventListener('input',()=>{$('api-test-status').dataset.state='idle';$('api-test-status').textContent='设置已修改，尚未应用或测试。';});
+  for(const id of ['api-key-input','model-select','api-remember'])$(id).addEventListener('input',()=>{$('api-test-status').dataset.state='idle';$('api-test-status').textContent='设置已修改，尚未应用或测试。';});
   $('api-dialog').addEventListener('close',()=>{$('api-key-input').value='';});
   $('engine-status').onclick = $('settings-button').onclick;
   $('export-button').onclick=async()=>{try{await refreshRecords();download({app:'qili-study',version:1,exportedAt:new Date().toISOString(),records:state.records},'棋理学伴-学习记录.json');}catch{toast('记录读取失败，请刷新页面后重试导出。');}};
