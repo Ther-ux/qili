@@ -4,6 +4,8 @@
 
 当前是 **v0.3.0 个性化教练版**。不需要注册，不依赖前端框架或运行时 npm 第三方包。Node.js 22.9+ 即可运行；开发测试另需 `npm ci` 安装 jsdom 和 pngjs（仅开发依赖）。应用支持本地运行；原型设计离线交付包见下方说明。
 
+文中 `docs/` 路径指本地文档。Git 检出只包含应用源码和随仓库发布的资料，源码包可随附本地文档。
+
 ## Windows x64 便携版
 
 [下载 v0.3.0 Windows x64 便携版](https://github.com/Ther-ux/qili/releases/download/v0.3.0/qili-study-v0.3.0-windows-x64.zip)。完整解压后，进入 `qili-study` 文件夹，双击 `启动棋理学伴.cmd`，再用浏览器打开终端显示的本地地址。包内已包含 Node.js、Pikafish 和权重；练习、分级提示、本地解法回放及手动摆棋/FEN 分析均可离线使用。
@@ -171,9 +173,9 @@ node scripts/qa/verify-curriculum.js
 局面事实和引擎适配在 `src/analysis/`，Pikafish 程序、权重分片和许可证在 `engine/`。前后端共用的上游象棋规则和中文记谱在 `public/vendor/`，页面样式和图标在 `public/assets/`。
 
 - `scripts/engine/` 准备本地引擎，`scripts/qa/` 校验题库及页面，`scripts/release/` 打包并检查交付文件。
-- [测试指南](docs/guides/TESTING.md)和[源码包说明](docs/guides/SUBMISSION.md)收录运行与验收步骤。源码包内的 `SOURCE-MANIFEST.json` 在打包时生成。
-- `docs/training/`、`docs/coach/`、`docs/import/` 按功能保存设计说明，`docs/validation/` 保存验收记录，[部署说明](docs/operations/DEPLOYMENT.md)介绍服务配置。
-- [Alpha 冲刺计划](docs/ALPHA-SPRINT-PLAN.md)、`docs/course/` 和 [Pencil 原型](prototype-design/README.md)收录课程交付材料。
+- 测试指南（`docs/guides/TESTING.md`）和源码包说明（`docs/guides/SUBMISSION.md`）收录运行与验收步骤。源码包内的 `SOURCE-MANIFEST.json` 在打包时生成。
+- `docs/training/`、`docs/coach/`、`docs/import/` 按功能保存设计说明，`docs/validation/` 保存验收记录，部署说明（`docs/operations/DEPLOYMENT.md`）介绍服务配置。
+- Alpha 冲刺计划（`docs/ALPHA-SPRINT-PLAN.md`）、`docs/course/` 和 [Pencil 原型](prototype-design/README.md)收录课程交付材料。
 
 ## 作业推进
 

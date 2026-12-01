@@ -18,7 +18,7 @@ for (const entry of manifest.files) {
       !/^[a-f0-9]{64}$/.test(entry.sha256)) throw new Error('Invalid or duplicate manifest entry');
   expected.set(name, entry);
 }
-for (const name of ['README.md', 'docs/guides/SUBMISSION.md', 'docs/guides/TESTING.md', 'server.js', 'package.json',
+for (const name of ['README.md', 'server.js', 'package.json',
   'public/import/import-lab.js', 'src/import/position-vision.js', 'src/import/position-worker.js', 'tests/import/import-position.test.js',
   'THIRD_PARTY.md', 'engine/Pikafish-GPL-3.0.txt', 'engine/NNUE-License.md',
   'engine/source/Pikafish-2026-09-06-source.zip', 'prototype-design/qili-prototype.zip']) {

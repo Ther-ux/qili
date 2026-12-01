@@ -10,3 +10,4 @@ coverage/
 dist/
 *.tmp
 /SOURCE-MANIFEST.json
+/docs/
