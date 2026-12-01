@@ -104,7 +104,8 @@ node scripts/engine/prepare-engine.js --download
 ## 已实现
 
 - 20 个自编教学局面：8 道基础题 + 12 道残局，其中 4 道一步残局、8 道两至三步连续将杀。
-- 图片残局研究：上传 PNG/JPEG/WebP，使用 deepseek-flash 识别，人工校正并确认；支持 FEN、红黑先行、1–3 步短将杀核验、Pikafish 参考、逐步演示、AI 解法讲解与分析导出。使用与验证边界见 `docs/import/IMAGE-ENDGAMES.md`。
+- **图片残局**支持上传 PNG/JPEG/WebP，用 deepseek-flash 识别，也可以手动摆棋。核对棋子与行棋方后，点击“保存到我的对局”。
+- **我的对局**支持轮流走红黑双方。初始局面和实走进度保存在当前浏览器，可续下或回到初始局面。练习棋盘下方可导入和复制 FEN，查看 1–3 步短将杀核验、Pikafish 参考、逐步演示和 AI 解法讲解，也可导出分析。
 - 展开“筛选与题库”，可切换基础／残局分类、按主题筛选并查看完成标记；下一题遵循当前筛选。
 - 多步残局执红，黑方自动选择规则搜索内坚持最久的合法防守；记录双方着法，最后绝杀才计通关。不是只播放固定棋谱。
 - SVG 棋盘，鼠标点击、键盘方向键与 Enter 操作、翻转棋盘、合法落点标记。
@@ -166,7 +167,7 @@ node scripts/qa/verify-curriculum.js
 | --- | --- | --- | --- |
 | 题库、走棋与判题 | `public/training/`、`public/board/` | `src/training/` | `tests/training/` |
 | 个性化讲解与模型调用 | `public/coach/` | `src/coach/`、`src/model/` | `tests/coach/`、`tests/model/` |
-| 图片、FEN 与残局搜索 | `public/import/` | `src/import/` | `tests/import/` |
+| 图片、对局与残局搜索 | `public/import/`、`public/games/` | `src/import/` | `tests/import/` |
 | 解法回放与自由摆谱 | `public/walkthrough/` | `src/walkthrough/` | `tests/walkthrough/` |
 | 学习记录与页面集成 | `public/learning/`、`public/app.js` | `server.js` | `tests/web/` |
 

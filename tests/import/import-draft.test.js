@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { JSDOM } from 'jsdom';
 import { createImportDraftStore } from '../../public/import/import-draft.js';
+import { createGameStore } from '../../public/games/game-store.js';
+import { mountGames } from '../../public/games/game-view.js';
+import { memoryFactory } from '../fixtures/indexeddb-fixture.js';
+import { validateImportedPosition } from '../../src/import/imported-position.js';
 import { mountImportLab } from '../../public/import/import-lab.js';
 import { createModelSession } from '../../public/coach/model-session.js';
 import { findPuzzle } from '../../src/training/puzzles.js';
@@ -35,47 +39,155 @@ test('corrupt drafts cannot break page startup', () => {
   const storage=memory(),store=createImportDraftStore(()=>storage);store.save({fen,image:'https://example.com/track.png'});assert.equal(store.load().image,null);
 });
 
-async function page(t, draft, api, hasKey = false) {
+async function page(t, draft, api, hasKey = false, factory = memoryFactory()) {
   const dom=new JSDOM(await readFile(new URL('../../public/index.html',import.meta.url),'utf8'),{url:'http://127.0.0.1:8791/#import'});
-  const saved={document:globalThis.document,Option:globalThis.Option};globalThis.document=dom.window.document;globalThis.Option=dom.window.Option;
+  const saved={document:globalThis.document,Option:globalThis.Option,window:globalThis.window};globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.Option=dom.window.Option;
   if(draft)for(const [key,value] of draft)dom.window.sessionStorage.setItem(key,value);
   const session=createModelSession();if(hasKey)session.apply(settings);
   let busy=false;
-  mountImportLab({api,canUseModel:()=>session.canCall(),modelSettings:()=>session.requestSettings(),modelBusy:()=>busy,setModelBusy:value=>{busy=value;},setModelStatus(){},openApiDialog(){assert.fail('Unexpected key prompt');},exampleFen:fen});
-  t.after(()=>{dom.window.close();globalThis.document=saved.document;globalThis.Option=saved.Option;});
-  return {dom,session,$:id=>dom.window.document.getElementById(id),save(){dom.window.dispatchEvent(new dom.window.Event('pagehide'));return Object.entries(dom.window.sessionStorage);},close(){dom.window.close();globalThis.document=saved.document;globalThis.Option=saved.Option;}};
+  const model={api,canUseModel:()=>session.canCall(),modelSettings:()=>session.requestSettings(),modelBusy:()=>busy,setModelBusy:value=>{busy=value;},setModelStatus(){},openApiDialog(){assert.fail('Unexpected key prompt');}};
+  const gameStore = createGameStore({ factory: () => factory });
+  const games = mountGames(model, { openImport() {}, store:gameStore });
+  mountImportLab({...model,exampleFen:fen,saveGame:games.saveGame,openGame:games.show});
+  t.after(()=>{dom.window.close();globalThis.document=saved.document;globalThis.Option=saved.Option;globalThis.window=saved.window;});
+  return {dom,session,games,gameStore,$:id=>dom.window.document.getElementById(id),save(){dom.window.dispatchEvent(new dom.window.Event('pagehide'));return Object.entries(dom.window.sessionStorage);},close(){dom.window.close();globalThis.document=saved.document;globalThis.Option=saved.Option;globalThis.window=saved.window;}};
 }
 function localReport() {const report=buildImportedReport(fen,searchImportedMate(fen,2));return {...report,walkthrough:importedWalkthrough(report)};}
 
-test('reload restores reference playback and a completed DS explanation without calling the model or saving the key', async t => {
-  const report=localReport();let calls=0;
+test('reload resumes the actual position and restores a completed DS explanation without calling the model or saving the key', async t => {
+  const report=localReport(),factory=memoryFactory();let calls=0;
   const first=await page(t,null,async(path)=>{
+    if(path==='/api/import/validate')return validateImportedPosition(fen);
     if(path==='/api/import/solve')return report;
     assert.equal(path,'/api/import/explain');calls++;
     return explainImportedPosition(report,settings,async(url,options)=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(detailedAnswer(JSON.parse(JSON.parse(options.body).messages[1].content)))}}]})}));
-  },true);
-  first.$('position-example').onclick();first.$('position-depth').value='2';first.$('position-confirm').checked=true;
+  },true,factory);
+  first.$('position-example').onclick();first.$('position-confirm').checked=true;
+  await first.$('position-save').onclick();await first.$('position-open-game').onclick();
+  first.$('position-depth').value='2';
   await first.$('position-solve').onclick();await first.$('position-explain').onclick();
   first.$('position-playback').value='2';first.$('position-playback').onchange({target:first.$('position-playback')});
   const draft=first.save();assert.ok(!JSON.stringify(draft).includes(settings.apiKey));first.close();
-  const fresh=await page(t,draft,async()=>assert.fail('Reload must not call any API'));
+  const fresh=await page(t,draft,async()=>assert.fail('Reload must not call any API'),false,factory);
+  await fresh.games.show();
   assert.equal(fresh.session.canCall(),false);assert.equal(fresh.$('position-fen').value,fen);
-  assert.equal(fresh.$('position-report').hidden,false);assert.equal(fresh.$('position-playback').value,'2');
+  assert.equal(fresh.$('position-report').hidden,false);assert.equal(fresh.$('position-playback').value,'0');
   assert.equal(fresh.$('position-ai-report').hidden,false);assert.match(fresh.$('position-walkthrough').querySelector('.teaching-source').textContent,/DS 逐步讲解/);
   assert.equal(fresh.$('position-explain').disabled,true);assert.equal(fresh.$('position-solve').getAttribute('aria-busy'),'false');assert.equal(calls,1);
 });
 
 test('reloading during analysis restores a usable board and reference line without a fake pending state or local teaching', async t => {
-  const report=localReport();
-  const first=await page(t,null,async path=>path==='/api/import/solve'?report:new Promise(()=>{}),true);
-  first.$('position-example').onclick();first.$('position-confirm').checked=true;await first.$('position-solve').onclick();
+  const report=localReport(),factory=memoryFactory();
+  const first=await page(t,null,async path=>{
+    if(path==='/api/import/validate')return validateImportedPosition(fen);
+    return path==='/api/import/solve'?report:new Promise(()=>{});
+  },true,factory);
+  first.$('position-example').onclick();first.$('position-confirm').checked=true;await first.$('position-save').onclick();
+  await first.$('position-open-game').onclick();await first.$('position-solve').onclick();
   void first.$('position-explain').onclick();
   const draft=first.save();first.close();
-  const fresh=await page(t,draft,async()=>assert.fail('No automatic retry after reload'));
+  const fresh=await page(t,draft,async()=>assert.fail('No automatic retry after reload'),false,factory);
+  await fresh.games.show();
   assert.equal(fresh.$('position-report').hidden,false);assert.equal(fresh.$('position-ai-report').hidden,true);
   assert.equal(fresh.$('position-walkthrough').textContent,'');assert.equal(fresh.$('position-solve').disabled,false);
   assert.equal(fresh.$('position-solve').getAttribute('aria-busy'),'false');assert.match(fresh.$('position-action-status').textContent,/已恢复/);
   fresh.$('position-clear').onclick(); const cleared=fresh.save();fresh.close();
   const empty=await page(t,cleared,async()=>assert.fail('No request on empty draft'));
-  assert.equal(empty.$('position-fen').value,'9/9/9/9/9/9/9/9/9/9 w - - 0 1');assert.equal(empty.$('position-report').hidden,true);
+  assert.equal(empty.$('position-confirm').checked,false);
+  assert.match(empty.$('position-board').querySelector('[data-import-square="e0"]').getAttribute('aria-label'), /空位/);
+  assert.equal(empty.$('position-report').hidden,true);
+});
+
+test('selecting another game discards a late report and keeps both games independent', async t => {
+  let release, analyzed;
+  const current = await page(t, null, async (path, data) => {
+    assert.equal(path, '/api/import/solve');
+    analyzed = data.fen;
+    return new Promise(resolve => { release = resolve; });
+  });
+  const first = await current.games.saveGame({ title: '第一盘', fen });
+  const second = await current.games.saveGame({ title: '第二盘', fen });
+  await current.games.show(first.id);
+
+  const { $, dom } = current;
+  const square = name => $('game-board').querySelector('[data-square="' + name + '"]');
+  const select = game => {
+    $('game-select').value = game.id;
+    $('game-select').dispatchEvent(new dom.window.Event('change'));
+  };
+  const click = name => square(name).dispatchEvent(new dom.window.MouseEvent('click'));
+  click('a6');
+  click('a8');
+  await new Promise(resolve => setImmediate(resolve));
+  const played = $('position-fen').value;
+  assert.notEqual(played, fen);
+  assert.match($('game-turn').textContent, /黑方/);
+  const request = $('position-solve').onclick();
+  assert.equal(analyzed, played);
+  select(second);
+  assert.equal($('position-fen').value, fen);
+  release(localReport());
+  await request;
+  assert.equal($('position-report').hidden, true);
+  assert.equal($('position-solve').getAttribute('aria-busy'), 'false');
+
+  select(first);
+  assert.equal($('position-fen').value, played);
+  assert.equal($('position-report').hidden, true);
+  await $('game-reset').onclick();
+  assert.equal($('position-fen').value, fen);
+  assert.equal(($('game-select').options).length, 2);
+});
+
+test('a stale tab cannot overwrite a saved move and a failed write preserves the initial position', async () => {
+  const factory = memoryFactory();
+  const firstTab = createGameStore({ factory: () => factory });
+  const secondTab = createGameStore({ factory: () => factory });
+  const game = await firstTab.add({ id: 'test-id', title: '测试残局', fen });
+  factory.failNextWrite();
+  await assert.rejects(firstTab.update(game, { fen, lastMove: 'a6a8' }), /test-write-failed/);
+  assert.deepEqual(await secondTab.list(), [game]);
+  const updated = await firstTab.update(game, { fen, lastMove: 'a6a8' });
+  await assert.rejects(secondTab.update(game, { fen, lastMove: 'b7b9' }), /另一个页面更新/);
+  assert.deepEqual(await secondTab.list(), [updated]);
+});
+
+test('a confirmed old draft carries its analysis into the newly saved game', async t => {
+  const oldStorage = memory();
+  const oldDraft = createImportDraftStore(() => oldStorage);
+  oldDraft.save({ fen, confirmed: true, report: localReport(), maxMoves: 2, playback: 1 });
+  const current = await page(t, oldStorage.data, async path => {
+    assert.equal(path, '/api/import/validate');
+    return validateImportedPosition(fen);
+  });
+  const { $ } = current;
+  assert.equal($('position-save').disabled, false);
+  await $('position-save').onclick();
+  await $('position-open-game').onclick();
+  assert.equal($('position-report').hidden, false);
+  assert.equal($('position-playback').value, '0');
+  assert.equal($('position-depth').value, '2');
+});
+
+test('FEN import changes the active practice position and a finished game blocks further moves', async t => {
+  const current = await page(t, null, async (path, data) => {
+    assert.equal(path, '/api/import/validate');
+    return validateImportedPosition(data.fen);
+  });
+  const game = await current.games.saveGame({ title: '初始局面', fen });
+  await current.games.show(game.id);
+  const { $, dom } = current;
+  const terminal = '1R2ka3/R8/9/9/9/4P4/9/9/9/4K4 b - - 0 1';
+  $('position-fen').value = terminal;
+  $('position-fen').oninput();
+  await $('position-load-fen').onclick();
+  assert.equal($('position-fen').value, terminal);
+  assert.equal($('game-board').getAttribute('aria-disabled'), 'true');
+  assert.match($('game-caption').textContent, /绝杀|困毙/);
+  for (const name of ['e9', 'd9']) {
+    $('game-board').querySelector('[data-square="' + name + '"]').dispatchEvent(new dom.window.MouseEvent('click'));
+  }
+  assert.equal((await current.gameStore.list())[0].currentFen, terminal);
+  await $('game-reset').onclick();
+  assert.equal($('position-fen').value, fen);
 });

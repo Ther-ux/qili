@@ -1,28 +1,28 @@
 import { parseFen } from '../vendor/xiangqi.js';
 
 const KEY = 'qili-import-draft-v1';
-const fields = ['fen','inputFen','turn','brush','orientation','maxMoves','confirmed','playback','report','explanation','image','imageName','corners'];
+const fields = ['fen','inputFen','turn','brush','orientation','maxMoves','confirmed','playback','report','explanation','image','imageName','imageTitle','savedGameId','corners'];
 const omitCredentials = (key, value) => /^(apiKey|modelSettings|authorization|headers|accessToken|token)$/i.test(key) ? undefined : value;
 
 // This tab's work can survive reload. Model credentials stay in page memory.
-export function createImportDraftStore(storageProvider = () => window.sessionStorage) {
+export function createImportDraftStore(storageProvider = () => window.sessionStorage, key = KEY) {
   return {
     save(snapshot) {
       const draft = {version:1};
-      for (const key of fields) if (snapshot[key] !== undefined) draft[key] = snapshot[key];
+      for (const field of fields) if (snapshot[field] !== undefined) draft[field] = snapshot[field];
       try {
         parseFen(draft.fen);
         const storage = storageProvider();
         try {
-          storage.setItem(KEY, JSON.stringify(draft, omitCredentials)); return 'full';
+          storage.setItem(key, JSON.stringify(draft, omitCredentials)); return 'full';
         } catch {
-          storage.setItem(KEY, JSON.stringify({...draft, report:null, explanation:null, image:null, corners:null}, omitCredentials)); return 'position-only';
+          storage.setItem(key, JSON.stringify({...draft, report:null, explanation:null, image:null, corners:null}, omitCredentials)); return 'position-only';
         }
       } catch { return false; }
     },
     load() {
       try {
-        const raw = storageProvider().getItem(KEY);
+        const raw = storageProvider().getItem(key);
         if (!raw || raw.length > 6000000) return null;
         const draft = JSON.parse(raw);
         if (draft?.version !== 1 || typeof draft.fen !== 'string' || draft.fen.length > 220) return null;

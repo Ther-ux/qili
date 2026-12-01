@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {JSDOM} from 'jsdom';
 import {createApp} from '../../server.js';
+import {memoryFactory} from '../fixtures/indexeddb-fixture.js';
 import {detailedAnswer} from '../fixtures/model-fixture.js';
 
 let pageNumber=0;
@@ -12,6 +13,7 @@ async function page(t, provider) {
   server.listen(0,'127.0.0.1');await once(server,'listening');
   const base=`http://127.0.0.1:${server.address().port}`;
   const dom=new JSDOM(await readFile(new URL('../../public/index.html',import.meta.url),'utf8'),{url:base});
+  Object.defineProperty(dom.window, 'indexedDB', { value: memoryFactory() });
   const keys=['window','document','Option','location','localStorage','history','fetch','setTimeout','BroadcastChannel'];
   const saved=Object.fromEntries(keys.map(key=>[key,globalThis[key]])),timers=new Set();
   for(const key of keys.slice(0,6))globalThis[key]=dom.window[key];
@@ -182,7 +184,9 @@ test('sandbox calls synchronize pending, failure, advisory success and success i
     checkGlobal(expected);assert.match($('model-call-status').textContent,/摆谱分析/);
   }
   document.querySelector('[data-view="import"]').onclick();$('position-example').onclick();
-  $('position-confirm').checked=true;$('position-confirm').onchange();await $('position-solve').onclick();$('position-study').click();
+  $('position-confirm').checked=true;$('position-confirm').onchange();await $('position-save').onclick();
+  $('position-open-game').onclick();await until(()=>!$('game-content').hidden);
+  await $('position-solve').onclick();$('position-study').click();
   const imported=$('position-walkthrough');mode='failure';release=null;click(imported,'AI 分析当前局面');
   await until(()=>Boolean(release));checkGlobal('pending');release();
   await until(()=>imported.querySelector('.study-status').dataset.state==='error');checkGlobal('error');

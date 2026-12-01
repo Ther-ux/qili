@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { memoryFactory } from '../fixtures/indexeddb-fixture.js';
 import { sanitizeLearningRecords, createLearningStore } from '../../public/learning/learning-store.js';
 
 test('learning migration accepts legacy fields without including API keys or unknown exercises',()=>{
@@ -17,38 +18,6 @@ test('unavailable transactional storage is explicit instead of silently using un
   assert.throws(()=>createLearningStore({ids:['a'],factory:null}),/事务存储/);
 });
 
-// Transaction adapter test double. Real cross-tab IndexedDB serialization is
-// additionally checked through the browser UI; this fake tests our callbacks,
-// one-time migration, atomic per-record updates and rejected transaction paths.
-function memoryFactory(){
-  const stores=new Map();let tail=Promise.resolve(),created=false,failWrite=false;
-  const database={
-    createObjectStore(name){stores.set(name,new Map());},close(){},
-    transaction(names,mode){
-      let start,aborted=false;const gate=new Promise(resolve=>{start=resolve;});
-      const previous=tail;tail=previous.then(()=>gate);
-      const queue=[],tx={error:null,abort(){aborted=true;tx.error=new Error('aborted');}};
-      const access=(name,operation,key,value)=>{
-        const request={};queue.push(()=>{
-          const store=stores.get(name);
-          if(operation==='get')request.result=structuredClone(store.get(key));
-          if(operation==='getAll')request.result=[...store.values()].map(v=>structuredClone(v));
-          if(operation==='put'){if(failWrite){failWrite=false;throw new Error('test-write-failed');}store.set(key,structuredClone(value));}
-          request.onsuccess?.();
-        });return request;
-      };
-      tx.objectStore=name=>({get:key=>access(name,'get',key),getAll:()=>access(name,'getAll'),put:value=>access(name,'put',value.id??value.key,value)});
-      previous.then(()=>{
-        const backup=new Map([...stores].map(([name,records])=>[name,new Map(records)]));
-        try{while(queue.length&&!aborted)queue.shift()();}catch(error){aborted=true;tx.error=error;}
-        if(aborted){for(const[name,records]of backup)stores.set(name,records);tx.onabort?.();}else tx.oncomplete?.();
-        start();
-      });
-      return tx;
-    }
-  };
-  return{failNextWrite(){failWrite=true;},open(){const request={};queueMicrotask(()=>{request.result=database;if(!created){created=true;request.onupgradeneeded?.();}request.onsuccess?.();});return request;}};
-}
 test('aborted writes reject without claiming completion or changing persisted counters',async()=>{
   const factory=memoryFactory(),store=createLearningStore({ids:['a'],factory});await store.initialize();
   await store.attempt('a',{correct:false},false);factory.failNextWrite();

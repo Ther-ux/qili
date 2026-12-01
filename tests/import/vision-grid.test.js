@@ -96,14 +96,15 @@ async function page(t,{partialFailure=false}={}){
   dom.window.HTMLCanvasElement.prototype.toDataURL=()=>image;
   let busy=false;const $=id=>document.getElementById(id);
   const api=async(path,data)=>{const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw new Error(result.error);return result;};
-  mountImportLab({api,canUseModel:()=>true,modelSettings:()=>settings,modelBusy:()=>busy,setModelBusy:value=>{busy=value;},setModelStatus(){},openApiDialog(){assert.fail('unexpected settings prompt');},exampleFen:fen});
+  const savedGames = [];
+  mountImportLab({api,saveGame:async game=>{savedGames.push(game);return {id:'test-game'};},canUseModel:()=>true,modelSettings:()=>settings,modelBusy:()=>busy,setModelBusy:value=>{busy=value;},setModelStatus(){},openApiDialog(){assert.fail('unexpected settings prompt');},exampleFen:fen});
   t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));dom.window.close();Object.assign(globalThis,saved);});
   await $('position-image-file').onchange({target:{files:[{type:'image/png',size:1000,name:'any-board.png'}],value:''}});
   const align=()=>{for(let i=0;i<4;i++){$('position-grid-corner').value=String(i);$('position-grid-corner').onchange({target:$('position-grid-corner')});$('position-grid-x').value=String(corners[i].x*100);$('position-grid-y').value=String(corners[i].y*100);$('position-grid-x').oninput();}};
-  return {$,dom,upstream,draws,api,align};
+  return {$,dom,upstream,draws,api,align,savedGames};
 }
 test('manual crop reads fixed cells then independently reviews glyphs without per-cell approvals',async t=>{
-  const {$,upstream,draws,align}=await page(t);
+  const {$,upstream,draws,align,savedGames}=await page(t);
   assert.equal(upstream.length,0);assert.equal($('position-grid-panel').open,true);
   assert.equal($('position-recognize').disabled,true);
   assert.equal($('position-vision-mode'),null);assert.equal($('position-grid-confirm'),null);assert.equal($('position-review'),null);
@@ -114,9 +115,20 @@ test('manual crop reads fixed cells then independently reviews glyphs without pe
   assert.deepEqual(upstream.slice(0,2).map(c=>c.filter(p=>p.type==='image_url').length),[45,45]);
   assert.ok(upstream[2].filter(p=>p.type==='image_url').length<=36);
   assert.equal(draws.filter(args=>args.length===9).length,180);
-  assert.equal($('position-fen').value,fen);
+  assert.match($('position-board').querySelector('[data-import-square="e8"]').getAttribute('aria-label'), /黑将/);
   assert.equal($('position-confirm').disabled,false);
-  $('position-confirm').checked=true;$('position-confirm').onchange();assert.equal($('position-solve').disabled,false);
+  $('position-confirm').checked=true;$('position-confirm').onchange();
+  $('position-turn').value='b';$('position-turn').onchange({target:$('position-turn')});
+  assert.equal($('position-confirm').checked,false);assert.equal($('position-save').disabled,true);
+  document.querySelector('[data-import-piece="P"]').click();
+  $('position-board').querySelector('[data-import-square="c4"]').onclick();
+  $('position-confirm').checked=true;$('position-confirm').onchange();
+  await Promise.all([$('position-save').onclick(),$('position-save').onclick()]);
+  assert.equal(savedGames.length,1);
+  assert.equal(savedGames[0].title,'any-board');
+  const saved=parseFen(savedGames[0].fen);
+  assert.equal(saved.turn,'b');assert.equal(saved.board[5][2],'P');
+  assert.equal($('position-open-game').hidden,false);
 });
 test('partially failed recognition leaves an editable draft without mandatory per-cell confirmations',async t=>{
   const {$,upstream,align}=await page(t,{partialFailure:true});
@@ -124,7 +136,7 @@ test('partially failed recognition leaves an editable draft without mandatory pe
   assert.equal(upstream.length,2);assert.match($('position-status').textContent,/45 个位置识别不确定/);
   assert.equal($('position-confirm').disabled,false);assert.equal($('position-review'),null);
   document.querySelector('[data-import-piece="k"]').click();$('position-board').querySelector('[data-import-square="e9"]').onclick();
-  assert.equal(parseFen($('position-fen').value).board[0][4],'k');
+  assert.match($('position-board').querySelector('[data-import-square="e9"]').getAttribute('aria-label'), /黑将/);
 });
 test('four-corner outline and grid redraw during pointer drags and coordinate input',()=>{
   const operations=[],ctx={drawImage(){},beginPath(){operations.push('path');},moveTo(x,y){operations.push(['move',x,y]);},lineTo(x,y){operations.push(['line',x,y]);},stroke(){operations.push(['stroke',this.strokeStyle,this.lineWidth]);},arc(){},fill(){},fillText(){}};

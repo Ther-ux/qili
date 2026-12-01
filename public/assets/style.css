@@ -168,11 +168,11 @@ select{background:var(--white);color:var(--ink);border:1px solid var(--line);bor
 .icon-button{display:grid;place-items:center;min-width:36px;min-height:36px;border:1px solid var(--line);background:#fff;border-radius:7px;padding:0 5px;font-size:20px;color:var(--green)}
 .icon-button:hover,.icon-button[aria-pressed="true"]{background:var(--green-light);border-color:#a6bfa9}
 .board-wrap{padding:10px 16px;background:#faf4e8}
-.training-layout .board-wrap{
+:is(.training-layout,.game-board-card) .board-wrap{
   padding:14px clamp(10px,2.1vw,26px);
   background:radial-gradient(ellipse at 50% 45%,#f9f3e7,#f1eadb);
 }
-#chessboard{
+:is(#chessboard,#game-board){
   display:block;
   width:min(100%, 465px);
   height:auto;
@@ -257,9 +257,9 @@ dialog a{font-size:12px}
 [hidden]{display:none!important}
 .board-cell{cursor:pointer}
 .board-cell:focus-visible rect{stroke:#b39457;stroke-width:2}
-#chessboard .board-cell:focus-visible{outline:none}
-#chessboard .board-cell:focus-visible>rect{stroke:#7b5722;stroke-width:3}
-#chessboard[aria-disabled="true"] .board-cell{cursor:default}
+:is(#chessboard,#game-board) .board-cell:focus-visible{outline:none}
+:is(#chessboard,#game-board) .board-cell:focus-visible>rect{stroke:#7b5722;stroke-width:3}
+:is(#chessboard,#game-board)[aria-disabled="true"] .board-cell{cursor:default}
 .piece{transition:transform .16s}
 .selected-ring{fill:none;stroke:#5f8766;stroke-width:3}
 .legal-dot{fill:#729767;opacity:.6}
@@ -291,7 +291,7 @@ to{opacity:1;transform:translateY(0)}
   .sidebar{position:static;width:100%;display:grid;grid-template-columns:1fr auto;gap:8px 12px;padding:11px var(--gutter) 8px;overflow:visible}
   .brand{padding:0;font-size:20px}
   .brand img{width:36px;height:36px}
-  .sidebar nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .sidebar nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
   .nav-item{justify-content:center;min-height:42px;padding:5px 3px;margin:0;font-size:13px}
   .nav-item small{margin-left:0}
   .nav-item.active::before{inset:auto 15% -1px;width:auto;height:2px}
@@ -342,7 +342,7 @@ to{opacity:1;transform:translateY(0)}
   .board-toolbar{padding:7px 12px;min-height:54px}
   .board-heading{display:block}
   .board-heading span{display:block}
-  .training-layout .board-wrap{padding:10px}
+  :is(.training-layout,.game-board-card) .board-wrap{padding:10px}
   .board-footer,.coordinate-guide,.variation-panel,.feedback{padding-inline:12px}
   .board-footer button{min-height:40px}
   .variation-panel ol{grid-template-columns:1fr}
@@ -414,3 +414,17 @@ to{opacity:1;transform:translateY(0)}
 .api-actions .text-button{width:100%;text-align:left;margin-top:3px}
 .api-field:disabled{background:#f3f5ef;color:#929b8b}
 @media(max-width:680px){dialog,#api-dialog{padding:22px 16px}}
+
+.import-save{padding:0 18px 16px}
+.import-save .import-options{margin:8px 0 0}
+.game-library{margin-bottom:16px}
+.game-library select{width:min(100%,32rem)}
+.game-library .caption{margin-bottom:0}
+.game-library .button{margin-top:12px}
+.game-board-card{margin-bottom:20px}
+.game-board-card .board-footer{flex-wrap:wrap}
+.game-board-card .board-footer span{flex:1 1 190px}
+.game-board-card .board-heading{min-width:0}
+#game-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#game-feedback{margin:0}
+.turn-badge.black{background:#e3eae5;color:#34483e}
