@@ -9,7 +9,7 @@
 3. 展开棋盘坐标说明，点棋子查看坐标；翻转棋盘后同一棋位名称不变。导出 JSON 检查 10×9 矩阵、棋子清单与当前棋盘一致。
 4. 导入残局与自由摆谱沿用档案。摆谱输入独立的走棋计划，点击分析时一起提交；不会自动调用。
 
-新增数据约定和测试范围见 `docs/PERSONAL-COACH.md`。
+新增数据约定和测试范围见 `docs/coach/PERSONAL-COACH.md`。
 
 ## 1. 快速启动（Windows）
 
@@ -21,7 +21,7 @@
 若双击启动被系统策略阻止，可在该文件夹打开终端，依次运行：
 
 ```powershell
-node scripts/prepare-engine.js
+node scripts/engine/prepare-engine.js
 node --env-file-if-exists=.env server.js
 ```
 
@@ -78,17 +78,17 @@ Key 仅保留在本页内存，经本机服务发送至固定的 DeepSeek 官方
 
 ## 4. 自动检查
 
-先运行一次 `node scripts/prepare-engine.js`，再运行：
+先运行一次 `node scripts/engine/prepare-engine.js`，再运行：
 
 ```powershell
 npm ci --ignore-scripts
 npm test
-node scripts/verify-curriculum.js
+node scripts/qa/verify-curriculum.js
 ```
 
-v0.3.0 共 **180 项自动测试**，并保留 **20 题可解性检查**；本轮 Windows 验证无失败或跳过，伙伴应以自己的运行结果为准。自动模型测试使用模拟接口，不产生模型费用。图片识别在历史版本完成过一个真实样例联调，其中黑马错位一行，经人工校正后成功分析；见 `docs/IMAGE-ENDGAMES-REAL-VALIDATION.md`。真实识图质量仍须结合所用图片核对。若引擎不可用，相关真实引擎测试可能跳过，请同时反馈操作系统和错误提示。个性化教练说明见 `docs/PERSONAL-COACH.md`，提醒模式见 `docs/ADVISORY-COACH.md`，手动裁剪见 `docs/MANUAL-VISION.md`。
+v0.3.0 共 **180 项自动测试**，并保留 **20 题可解性检查**；本轮 Windows 验证无失败或跳过，伙伴应以自己的运行结果为准。自动模型测试使用模拟接口，不产生模型费用。图片识别在历史版本完成过一个真实样例联调，其中黑马错位一行，经人工校正后成功分析；见 `docs/validation/IMAGE-ENDGAMES-REAL-VALIDATION.md`。真实识图质量仍须结合所用图片核对。若引擎不可用，相关真实引擎测试可能跳过，请同时反馈操作系统和错误提示。个性化教练说明见 `docs/coach/PERSONAL-COACH.md`，提醒模式见 `docs/coach/ADVISORY-COACH.md`，手动裁剪见 `docs/import/MANUAL-VISION.md`。
 
-在安装开发依赖之前，可先执行 `node scripts/verify-package.js` 校验包内路径和哈希；该检查会拒绝 `node_modules` 等开发或私密文件，安装依赖后应对未修改的另一份解压目录执行包检查。
+在安装开发依赖之前，可先执行 `node scripts/release/verify-package.js` 校验包内路径和哈希；该检查会拒绝 `node_modules` 等开发或私密文件，安装依赖后应对未修改的另一份解压目录执行包检查。
 
 ## 5. 问题反馈模板
 
@@ -111,4 +111,8 @@ Node.js 版本：
 - 不包含 `.env`、日志、私人界面截图、学习记录、Node.js、缓存和开发者私人文件；测试包含一张纯棋盘像素夹具。
 - 第三方规则、引擎、权重的许可不同，见 `THIRD_PARTY.md`。权重附带非商业使用限制，请用于本次非商业学习测试，并保留原许可和对应源码。
 
-`SOURCE-MANIFEST.json` 列出打包文件及其 SHA-256。运行 `node scripts/verify-package.js` 可核对文件是否齐全、哈希是否一致，以及是否混入 `.env` 等文件；初次运行后生成的完整权重也会与四个分卷核对。打包摘要见 `SUBMISSION.md`。
+`SOURCE-MANIFEST.json` 列出打包文件及其 SHA-256。运行 `node scripts/release/verify-package.js` 可核对文件是否齐全、哈希是否一致，以及是否混入 `.env` 等文件；初次运行后生成的完整权重也会与四个分卷核对。打包摘要见 `docs/guides/SUBMISSION.md`。
+
+## 浏览器走查
+
+在项目根目录运行 `node scripts/qa/visual-qa.mjs`。脚本需要 Playwright 和 Chromium，可在开发机运行 `npm install --no-save --package-lock=false playwright` 和 `npx playwright install chromium` 准备环境。使用已安装的 Chrome 或 Edge 时，可将 `PLAYWRIGHT_CHROMIUM_CHANNEL` 设为 `chrome` 或 `msedge`。桌面与手机截图写入 `artifacts/visual-qa/`。

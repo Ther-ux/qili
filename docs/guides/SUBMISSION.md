@@ -28,23 +28,23 @@
 
 基础训练、手动摆棋/FEN 和本地求解不需要 Key。图片 AI 识别、AI 讲解和连接测试需要使用者自己的 DeepSeek Key，并可能产生费用；本次打包检查不追加付费模型请求。
 
-图片识别必须对照原图核对。历史版本已有真实样例出现黑马相邻横线定位误差，人工校正后才进行分析；记录见 `docs/IMAGE-ENDGAMES-REAL-VALIDATION.md`。引擎参考线路不等于对所有防守的必胜证明。
+图片识别必须对照原图核对。历史版本已有真实样例出现黑马相邻横线定位误差，人工校正后才进行分析；记录见 `docs/validation/IMAGE-ENDGAMES-REAL-VALIDATION.md`。引擎参考线路不等于对所有防守的必胜证明。
 
 ## 核验方法
 
-在本文件所在目录运行：
+解压源码包后，在包含 `package.json` 的项目根目录运行以下命令。
 
 ```powershell
-node scripts/verify-package.js
-node scripts/prepare-engine.js
+node scripts/release/verify-package.js
+node scripts/engine/prepare-engine.js
 npm ci --ignore-scripts
 npm test
-node scripts/verify-curriculum.js
+node scripts/qa/verify-curriculum.js
 ```
 
 第一项核对文件清单、SHA-256、必需文件和意外私密文件；第二项校验固定上游文件并生成完整权重。请在安装开发依赖之前执行包检查；检查器会拒绝提交包中出现 `node_modules`、`.env` 或日志。生成完整权重后也可再次检查，核对其与分卷一致。`SOURCE-MANIFEST.json` 记录打包时间和所有提交文件的哈希。压缩包名称时间采用北京时间。
 
-v0.3.0 已通过 180 项自动测试和 20 题可解性检查，无失败或跳过，包含真实本地引擎检查。整页交互使用 jsdom，模型接口分支使用隔离模拟响应，没有追加付费调用。新增范围与验证见 `docs/PERSONAL-COACH.md`。本轮没有微调模型权重，也未验证真实儿童学习效果。真实识图质量仍须对照所用图片核对，手动裁剪说明见 `docs/MANUAL-VISION.md`。
+v0.3.0 已通过 180 项自动测试和 20 题可解性检查，无失败或跳过，包含真实本地引擎检查。整页交互使用 jsdom，模型接口分支使用隔离模拟响应，没有追加付费调用。新增范围与验证见 `docs/coach/PERSONAL-COACH.md`。本轮没有微调模型权重，也未验证真实儿童学习效果。真实识图质量仍须对照所用图片核对，手动裁剪说明见 `docs/import/MANUAL-VISION.md`。
 
 ## 分享与许可
 
@@ -54,4 +54,4 @@ v0.3.0 已通过 180 项自动测试和 20 题可解性检查，无失败或跳�
 - 当前用途为非商业课程学习测试。公开多人服务的权重授权范围应先向上游确认，商业使用须取得相应许可。
 - 本次只生成本地提交包，不上传 GitHub、不公开部署、不发布博客。
 
-伙伴具体测试步骤见 `TESTING.md`。`docs/PPT-OUTLINE.md` 为汇报大纲草案，并非已完成的 PPT；团队成员信息、真实调研和最终演示材料由团队按实际情况补充。
+伙伴具体测试步骤见 `docs/guides/TESTING.md`。`docs/course/PPT-OUTLINE.md` 为汇报大纲草案，并非已完成的 PPT；团队成员信息、真实调研和最终演示材料由团队按实际情况补充。

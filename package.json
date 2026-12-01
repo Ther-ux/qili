@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test \"tests/*/*.test.js\"",
-    "verify": "node scripts/verify-curriculum.js"
+    "verify": "node scripts/qa/verify-curriculum.js"
   },
   "devDependencies": { "jsdom": "26.1.0", "pngjs": "7.0.0" },
   "engines": { "node": ">=22.9" },

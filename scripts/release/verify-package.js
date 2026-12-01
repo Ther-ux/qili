@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 const manifest = JSON.parse(await readFile(path.join(root, 'SOURCE-MANIFEST.json'), 'utf8'));
 if (manifest.application !== 'qili-study' || !Array.isArray(manifest.files)) throw new Error('Invalid source manifest');
@@ -18,10 +18,10 @@ for (const entry of manifest.files) {
       !/^[a-f0-9]{64}$/.test(entry.sha256)) throw new Error('Invalid or duplicate manifest entry');
   expected.set(name, entry);
 }
-for (const name of ['README.md', 'SUBMISSION.md', 'TESTING.md', 'server.js', 'package.json',
+for (const name of ['README.md', 'docs/guides/SUBMISSION.md', 'docs/guides/TESTING.md', 'server.js', 'package.json',
   'public/import/import-lab.js', 'src/import/position-vision.js', 'src/import/position-worker.js', 'tests/import/import-position.test.js',
   'THIRD_PARTY.md', 'engine/Pikafish-GPL-3.0.txt', 'engine/NNUE-License.md',
-  'engine/source/Pikafish-2026-09-06-source.zip']) {
+  'engine/source/Pikafish-2026-09-06-source.zip', 'prototype-design/qili-prototype.zip']) {
   if (!expected.has(name)) throw new Error(`Missing required package entry: ${name}`);
 }
 const actual = new Set();
@@ -61,4 +61,4 @@ if (actual.has('engine/pikafish.nnue')) {
 }
 console.log(`Package verified: ${expected.size} manifest files; SHA-256 and expected paths match.`);
 console.log('No .env, evidence directory, logs or obvious API credentials found.');
-console.log('Run node scripts/prepare-engine.js before tests when using a fresh extraction.');
+console.log('Run node scripts/engine/prepare-engine.js before tests when using a fresh extraction.');

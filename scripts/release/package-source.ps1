@@ -1,7 +1,7 @@
 param([string]$OutputDirectory)
 
 $ErrorActionPreference = 'Stop'
-$qiliRoot = Split-Path -Parent $PSScriptRoot
+$qiliRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $qiliRoot 'artifacts'
 }
@@ -18,9 +18,9 @@ $qiliStage = Join-Path $qiliTemp 'qili-study'
 [IO.Directory]::CreateDirectory($qiliStage) | Out-Null
 
 # Explicit allowlist: never recursively copy the whole working directory.
-$qiliRootFiles = @('README.md','SUBMISSION.md','TESTING.md','package.json','package-lock.json','server.js','start.ps1','启动棋理学伴.cmd','LICENSE','THIRD_PARTY.md','.env.example','.gitignore')
+$qiliRootFiles = @('README.md','package.json','package-lock.json','server.js','start.ps1','启动棋理学伴.cmd','LICENSE','THIRD_PARTY.md','.env.example','.gitignore')
 $qiliFiles = @($qiliRootFiles | ForEach-Object { Get-Item -LiteralPath (Join-Path $qiliRoot $_) })
-foreach ($qiliDirectory in @('public','src','tests','scripts','docs','engine')) {
+foreach ($qiliDirectory in @('public','src','tests','scripts','docs','engine','prototype-design')) {
     $qiliFiles += @(Get-ChildItem -LiteralPath (Join-Path $qiliRoot $qiliDirectory) -Recurse -File)
 }
 $qiliManifest = @()
@@ -42,7 +42,7 @@ else {
     $qiliNodePath = Join-Path $env:USERPROFILE '.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe'
     if (-not (Test-Path -LiteralPath $qiliNodePath)) { throw 'Node.js is required for pre-package validation.' }
 }
-& $qiliNodePath (Join-Path $qiliStage 'scripts\verify-package.js')
+& $qiliNodePath (Join-Path $qiliStage 'scripts\release\verify-package.js')
 if ($LASTEXITCODE -ne 0) { throw 'Package validation failed. No archive was produced.' }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($qiliTemp, $qiliZip, [IO.Compression.CompressionLevel]::Optimal, $false, [Text.Encoding]::UTF8)

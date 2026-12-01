@@ -14,7 +14,7 @@ if errorlevel 1 (
     )
 )
 if not exist "engine\pikafish.nnue" (
-    "%QILI_NODE%" scripts/prepare-engine.js
+    "%QILI_NODE%" scripts/engine/prepare-engine.js
     if errorlevel 1 echo Engine unavailable. Rules training, local hints and solution playback can still be used.
 )
 echo Open the Local URL below. Press Ctrl+C to stop the server.

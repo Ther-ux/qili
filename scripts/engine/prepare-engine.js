@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const commit = '96ec030c4f502bcf96b3234f918b3405fbd73199';
 const files = [
   ['engine/Pikafish-Windows-x86-64-universal.exe',6944256,'92610a60c00e2c1a2e9ce1b0b34f8de6f8bc2361'],
@@ -19,7 +19,7 @@ for (const [relative, size, expected] of files) {
   let buffer;
   try { if ((await stat(target)).size === size) buffer = await readFile(target); } catch {}
   if (!buffer || hashBlob(buffer) !== expected) {
-    if (!process.argv.includes('--download')) throw new Error(`${relative} 缺失或校验失败。运行 node scripts/prepare-engine.js --download 补齐。`);
+    if (!process.argv.includes('--download')) throw new Error(`${relative} 缺失或校验失败。运行 node scripts/engine/prepare-engine.js --download 补齐。`);
     for (let retry = 0; retry < 3; retry++) {
       console.log(`Downloading ${relative} (${retry + 1}/3)`);
       try {
