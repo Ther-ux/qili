@@ -97,7 +97,19 @@
         <div class="page-heading"><div><h1 tabindex="-1">我的对局</h1><p class="muted">自己轮流走红黑双方，落子进度保存在本机。</p></div></div>
         <section class="plain-card game-library" aria-label="已保存对局">
           <label class="field-label" for="game-select">选择对局</label>
-          <select id="game-select" disabled></select>
+          <div class="game-select-row">
+            <select id="game-select" disabled></select>
+            <button id="game-rename" type="button" class="button secondary" aria-controls="game-rename-form" aria-expanded="false" disabled>更改名称</button>
+          </div>
+          <form id="game-rename-form" class="game-rename-form" hidden>
+            <label class="field-label" for="game-name">对局名称</label>
+            <div class="game-select-row">
+              <input id="game-name" type="text" maxlength="120" required>
+              <button id="game-rename-save" type="submit" class="button primary">保存名称</button>
+              <button id="game-rename-cancel" type="button" class="button secondary">取消</button>
+            </div>
+          </form>
+          <p id="game-rename-status" class="caption game-rename-status" role="status" hidden></p>
           <p id="game-details" class="caption" hidden></p>
           <p id="game-library-status" class="caption" role="status">正在读取本机对局…</p>
           <button id="game-open-import" class="button secondary" hidden>前往图片残局</button>
@@ -105,10 +117,21 @@
         <div id="game-content" hidden>
           <section class="board-card game-board-card" aria-label="对局练习棋盘">
             <div class="board-toolbar"><div class="board-heading"><strong>练习棋盘</strong><span id="game-title" class="muted"></span></div><span class="turn-badge" id="game-turn"></span><button id="game-flip" class="icon-button" title="翻转棋盘" aria-label="翻转棋盘" aria-pressed="false">⇅</button></div>
-            <div class="board-wrap"><svg id="game-board" viewBox="0 28 540 560" role="group" aria-label="对局练习棋盘" aria-describedby="game-keyboard-help"></svg></div>
-            <div class="board-footer"><span id="game-caption"></span><button id="position-origin" class="text-button" hidden>返回实走局面</button><button id="game-reset" class="text-button">↺ 回到初始局面</button></div>
+            <p id="game-keyboard-help" hidden>按方向键移动焦点，按回车或空格选子和落子，按 Esc 取消选子。</p>
+            <div class="board-wrap"><svg id="game-board" viewBox="0 28 540 560" role="group" aria-label="对局练习棋盘" aria-describedby="game-caption game-keyboard-help"></svg></div>
+            <div class="board-footer"><span id="game-caption"></span><button id="position-origin" class="text-button" hidden>返回实走局面</button>
+              <div id="game-actions" class="game-actions" role="group" aria-label="走棋操作">
+                <button id="game-undo" class="text-button" disabled>悔棋</button>
+                <button id="game-redo" class="text-button" disabled>重做</button>
+                <button id="game-reset" class="text-button">↺ 回到初始局面</button>
+              </div>
+            </div>
             <p id="game-feedback" class="feedback" role="status" hidden></p>
-            <details class="coordinate-guide"><summary>棋盘坐标与键盘操作</summary><p id="game-keyboard-help">按方向键移动焦点，按回车或空格选子、落子，按 Esc 取消选子。翻转棋盘后，同一个位置的坐标不变。</p></details>
+            <details class="coordinate-guide game-history" open>
+              <summary>对局记录 <span id="game-move-count" class="caption"></span></summary>
+              <p id="game-move-notice" class="caption" hidden></p>
+              <ol id="game-moves" aria-label="红黑双方走棋记录" tabindex="0" hidden></ol>
+            </details>
           </section>
           <section class="plain-card import-controls"><details><summary>FEN 文本导入 / 复制当前局面</summary><label class="field-label" for="position-fen">当前局面 FEN</label><textarea id="position-fen" rows="3" maxlength="220" spellcheck="false"></textarea><button id="position-load-fen" class="button secondary">导入 FEN</button></details><div class="import-options"><button id="position-solve" aria-describedby="position-action-status" class="button primary" disabled>分析当前局面（本地，无需 Key）</button><button id="position-explain" class="button secondary" disabled>DS 逐步讲解（1 次调用）</button><button id="position-export" class="button secondary" disabled>导出分析</button></div><p id="position-action-status" class="import-status" role="status" aria-live="polite">点击“分析当前局面”查看规则核验与引擎参考。</p><details class="short-mate-options"><summary>高级：短杀验证范围</summary><label>最多轮到行棋方走几次？<select id="position-depth"><option value="1">1 次（每次都将军）</option><option value="2">2 次（每次都将军）</option><option value="3" selected>3 次（每次都将军）</option></select></label><p class="caption">例如红先 3 次：红走、黑应、红走、黑应、红走。这是额外的连续将军短杀检查，不限制引擎参考线路或 DS 讲解步数。未找到短杀不等于和棋；引擎参考不等于完整必胜证明。</p></details><p class="caption">先分析当前局面，查看本地核验和引擎参考；再点击“DS 逐步讲解”，生成走棋原因、对手应对和局面结果。DS 按钮灰色时，先在 API 设置应用 Key。</p></section>
           <section id="position-report" class="plain-card" role="region" aria-labelledby="position-conclusion" tabindex="-1" hidden><p id="position-proof-label" class="eyebrow"></p><h2 id="position-conclusion"></h2><p id="position-engine-detail" class="small muted"></p><label class="field-label" for="position-playback">4. 逐步查看参考线路</label><select id="position-playback" aria-label="残局解法步骤"></select><ol id="position-line" class="position-line"></ol><div id="position-evidence"></div><button id="position-study" class="button secondary" disabled>从当前参考局面开始摆谱</button><section id="position-ai-report" class="position-ai-report" hidden><h3>5. AI 解法讲解</h3><div id="position-ai-content"></div></section><div id="position-walkthrough" hidden></div></section>

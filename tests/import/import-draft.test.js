@@ -191,3 +191,73 @@ test('FEN import changes the active practice position and a finished game blocks
   await $('game-reset').onclick();
   assert.equal($('position-fen').value, fen);
 });
+
+test('a saved game can be renamed and reloaded with both sides of its editable move history', async t => {
+  const factory = memoryFactory();
+  const noRequest = async () => assert.fail('Game operations use local rules only');
+  const first = await page(t, null, noRequest, false, factory);
+  const game = await first.games.saveGame({ title: '原名', fen });
+  await first.games.show(game.id);
+  const { $, dom } = first;
+  const click = name => $('game-board').querySelector('[data-square="' + name + '"]')
+    .dispatchEvent(new dom.window.MouseEvent('click'));
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const rows = () => [...$('game-moves').children].map(row => row.textContent);
+  click('a6'); click('a8'); await settle();
+  click('e8'); click('e9'); await settle();
+  assert.equal(rows().length, 2);
+  assert.match(rows()[0], /红方.*车九进二.*a6 → a8/);
+  assert.match(rows()[1], /黑方.*将.*e8 → e9/);
+  const played = $('position-fen').value;
+  await $('game-undo').onclick();
+  assert.equal(rows().length, 1);
+  assert.match($('game-turn').textContent, /黑方/);
+  assert.equal($('game-redo').disabled, false);
+  $('game-rename').onclick();
+  $('game-name').value = '   ';
+  const submit = () => $('game-rename-form').onsubmit(new dom.window.Event('submit'));
+  await submit();
+  assert.match($('game-rename-status').textContent, /1–120/);
+  $('game-name').value = ' 双车练习 ';
+  await submit();
+  assert.equal($('game-title').textContent, '双车练习');
+  assert.equal($('game-select').selectedOptions[0].textContent, '双车练习');
+  const undone = $('position-fen').value;
+  first.close();
+
+  const fresh = await page(t, null, noRequest, false, factory);
+  await fresh.games.show(game.id);
+  const find = fresh.$;
+  assert.equal(find('game-title').textContent, '双车练习');
+  assert.equal(find('position-fen').value, undone);
+  assert.equal(find('game-moves').children.length, 1);
+  await find('game-redo').onclick();
+  assert.equal(find('position-fen').value, played);
+  assert.equal(find('game-moves').children.length, 2);
+  await find('game-undo').onclick();
+  await find('game-undo').onclick();
+  for (const name of ['a6', 'a5']) find('game-board').querySelector('[data-square="' + name + '"]')
+    .dispatchEvent(new fresh.dom.window.MouseEvent('click'));
+  await settle();
+  assert.equal(find('game-redo').disabled, true);
+  assert.match(find('game-moves').textContent, /a6 → a5/);
+});
+
+test('old saved positions keep their board and become the start of their new move history', async t => {
+  const current = await page(t, null, async () => assert.fail('Legacy positions should still open locally'));
+  const game = await current.games.saveGame({ title: '旧对局', fen });
+  const oldPosition = '5a3/R3k4/1R7/9/9/4P4/9/9/9/4K4 b - - 0 1';
+  await current.gameStore.update(game, { fen: oldPosition, lastMove: 'a6a8' });
+  await current.games.show(game.id);
+  const { $, dom } = current;
+  assert.equal($('position-fen').value, oldPosition);
+  assert.equal($('game-undo').disabled, true);
+  assert.match($('game-move-notice').textContent, /更新前的走棋未保存明细/);
+  for (const name of ['e8', 'e9']) $('game-board').querySelector('[data-square="' + name + '"]')
+    .dispatchEvent(new dom.window.MouseEvent('click'));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match($('game-moves').textContent, /黑方.*e8 → e9/);
+  await $('game-undo').onclick();
+  assert.equal($('position-fen').value, oldPosition);
+  assert.equal($('game-undo').disabled, true);
+});

@@ -1,4 +1,5 @@
 import { applyMove, boardToFen, gameStatus, generateLegalMoves, moveToUci, opposite, parseFen, pieceSide } from '../vendor/xiangqi.js';
+import { formatMoveNotation } from '../vendor/xiangqi-notation.js';
 import { mountTrainingBoard } from '../training/training-board.js';
 import { createGameStore } from './game-store.js';
 import { gameAnalysisStore, mountGameAnalysis } from './game-analysis.js';
@@ -7,10 +8,12 @@ const $ = id => document.getElementById(id);
 const sideName = turn => turn === 'w' ? '红方' : '黑方';
 const exactSquare = (square, row, col) => square?.[0] === row && square[1] === col;
 
+const newLine = (baseFen, baseLastMove = null) => ({ baseFen, baseLastMove, moves: [], cursor: 0 });
+
 export function mountGames(model, { openImport, store = createGameStore() }) {
   let games = [], game = null, selected = null, flipped = false;
   let position = null, outcome = null, legal = [], reference = null, step = 0;
-  let listRequest = 0;
+  let line = null, listRequest = 0;
   const writes = new Set();
   const isWriting = () => writes.has(game?.id);
 
@@ -33,7 +36,7 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       selected = null;
       render();
     },
-    applyFen: fen => persist(fen, null, 'FEN 已导入，现可从这个位置继续走棋。')
+    applyFen: fen => persist({ fen, lastMove: null, line: newLine(fen) }, 'FEN 已导入，将从此局面开始记录走棋。')
   });
 
   function render() {
@@ -50,18 +53,66 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       : (result.reason ? result.reason + ' · ' : '') + '点选' + sideName(shown.turn) + '棋子，再选择目标位置';
     $('game-board').setAttribute('aria-disabled', String(Boolean(reference || isWriting() || ended)));
     $('position-origin').hidden = !reference;
-    $('game-reset').hidden = Boolean(reference);
-    $('game-reset').disabled = isWriting() || (game.currentFen === game.initialFen && !game.lastMove);
+    $('game-actions').hidden = Boolean(reference);
+    $('game-undo').disabled = isWriting() || line.cursor === 0;
+    $('game-redo').disabled = isWriting() || line.cursor === line.moves.length;
+    $('game-reset').disabled = isWriting() || (!line.moves.length && game.currentFen === game.initialFen && !game.lastMove);
+    $('game-rename').disabled = isWriting() || !$('game-rename-form').hidden;
+    for (const id of ['game-name', 'game-rename-save', 'game-rename-cancel']) $(id).disabled = isWriting();
     renderBoard({
       board: shown.board, selected, legal: reference || ended ? [] : legal,
       lastMove: reference?.move || game.lastMove, flipped, activeSide: reference || ended ? null : shown.turn
     });
   }
+  function renameStatus(message, kind = 'idle') {
+    const note = $('game-rename-status');
+    note.textContent = message;
+    note.dataset.state = kind;
+    note.hidden = !message;
+  }
+
+  function toggleRename(open) {
+    $('game-rename-form').hidden = !open;
+    $('game-rename').setAttribute('aria-expanded', String(open));
+    renameStatus('');
+    render();
+    if (open) {
+      const input = $('game-name');
+      input.value = game.title;
+      input.focus();
+      input.select();
+    }
+  }
+
+  function renderHistory() {
+    const list = $('game-moves');
+    const empty = line.cursor === 0;
+    $('game-move-count').textContent = line.cursor + ' 步';
+    list.hidden = empty;
+    const notice = $('game-move-notice');
+    notice.hidden = !empty && !line.baseLastMove;
+    notice.textContent = line.baseLastMove ? '更新前的走棋未保存明细。此处记录从上次保存局面开始的走法。'
+      : empty ? '走一步后，这里会显示红黑双方的着法。' : '';
+    const items = line.moves.slice(0, line.cursor).map((entry, index) => {
+      const row = document.createElement('li');
+      row.textContent = sideName(entry.side) + ' · ' + entry.notation;
+      const coordinates = document.createElement('span');
+      coordinates.className = 'caption';
+      coordinates.textContent = entry.move.slice(0, 2) + ' → ' + entry.move.slice(2);
+      row.append(coordinates);
+      if (index === line.cursor - 1) row.setAttribute('aria-current', 'step');
+      return row;
+    });
+    list.replaceChildren(...items);
+    list.scrollTop = list.scrollHeight;
+  }
+
   function renderList() {
     const select = $('game-select');
     select.replaceChildren(...games.map(item => new Option(item.title, item.id)));
     if (game) select.value = game.id;
     select.disabled = games.length === 0;
+    $('game-rename').disabled = !game || isWriting() || !$('game-rename-form').hidden;
     $('game-content').hidden = !game;
     $('game-details').hidden = !game;
     $('game-open-import').hidden = games.length > 0;
@@ -78,11 +129,18 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       $('game-flip').setAttribute('aria-pressed', 'false');
     }
     game = next;
+    if (changed) {
+      $('game-rename-form').hidden = true;
+      $('game-rename').setAttribute('aria-expanded', 'false');
+      renameStatus('');
+    }
     selected = null;
     if (game) {
+      line = game.line ?? newLine(game.currentFen, game.lastMove);
       position = parseFen(game.currentFen);
       outcome = gameStatus(position.board, position.turn);
       legal = outcome.state === 'playing' ? generateLegalMoves(position.board, position.turn) : [];
+      renderHistory();
     }
     analysis.setGame(game);
     feedback('');
@@ -112,7 +170,7 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       $('game-open-import').hidden = Boolean(game);
     }
   }
-  async function persist(fen, lastMove, message = '') {
+  async function persist(changes, message = '') {
     if (!game || isWriting()) return;
     const previous = game;
     writes.add(previous.id);
@@ -120,12 +178,18 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
     render();
     feedback('');
     try {
-      const next = await store.update(previous, { fen, lastMove });
+      const rename = 'title' in changes;
+      const next = await (rename ? store.rename(previous, changes.title) : store.update(previous, changes));
       const index = games.findIndex(item => item.id === next.id);
       if (index >= 0 && games[index].revision < next.revision) games[index] = next;
       if (game?.id === previous.id && game.revision === previous.revision) {
-        selectGame(next);
-        feedback(message);
+        if (rename) {
+          game = next;
+          renderList();
+        } else {
+          selectGame(next);
+          feedback(message);
+        }
       }
     } finally {
       writes.delete(previous.id);
@@ -135,10 +199,10 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       }
     }
   }
-  async function play(fen, lastMove, message) {
+  async function play(changes, message) {
     const displayed = game;
     try {
-      await persist(fen, lastMove, message);
+      await persist(changes, message);
     } catch (error) {
       if (game === displayed) feedback(error.message, 'error');
     }
@@ -163,7 +227,11 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       feedback('这步不符合当前局面的走棋规则。', 'error');
       return;
     }
-    return play(boardToFen(applyMove(board, move), opposite(turn)), moveToUci(move));
+    const fen = boardToFen(applyMove(board, move), opposite(turn));
+    const token = moveToUci(move);
+    const entry = { fen, move: token, side: turn, notation: formatMoveNotation(board, move) };
+    const moves = [...line.moves.slice(0, line.cursor), entry];
+    return play({ fen, lastMove: token, line: { ...line, moves, cursor: moves.length } });
   }
 
   $('game-select').onchange = event => {
@@ -171,7 +239,41 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
     const next = games.find(item => item.id === event.target.value);
     if (next) selectGame(next);
   };
-  $('game-reset').onclick = () => game && play(game.initialFen, null, '已回到初始局面。');
+  function restorePly(cursor, message) {
+    if (!game || reference || cursor < 0 || cursor > line.moves.length) return;
+    const previous = line.moves[cursor - 1];
+    return play({
+      fen: previous?.fen ?? line.baseFen,
+      lastMove: previous?.move ?? line.baseLastMove,
+      line: { ...line, cursor }
+    }, message);
+  }
+
+  $('game-rename').onclick = () => game && !isWriting() && toggleRename(true);
+  $('game-rename-cancel').onclick = () => {
+    toggleRename(false);
+    $('game-rename').focus();
+  };
+  $('game-rename-form').onsubmit = async event => {
+    event.preventDefault();
+    if (!game || isWriting()) return;
+    const id = game.id;
+    try {
+      await persist({ title: $('game-name').value });
+      if (game?.id === id) {
+        toggleRename(false);
+        $('game-rename').focus();
+        renameStatus('对局名称已更新。');
+      }
+    } catch (error) {
+      if (game?.id === id) renameStatus(error.message, 'error');
+    }
+  };
+  $('game-undo').onclick = () => game && restorePly(line.cursor - 1, '已悔棋一步。');
+  $('game-redo').onclick = () => game && restorePly(line.cursor + 1, '已重做一步。');
+  $('game-reset').onclick = () => game && !reference && play({
+    fen: game.initialFen, lastMove: null, line: newLine(game.initialFen)
+  }, '已回到初始局面。');
   $('game-flip').onclick = () => {
     flipped = !flipped;
     $('game-flip').setAttribute('aria-pressed', String(flipped));

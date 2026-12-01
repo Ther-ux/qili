@@ -48,6 +48,22 @@ export function createGameStore({ factory = () => window.indexedDB } = {}) {
     });
   }
 
+  function update(previous, changes) {
+    return transaction('readwrite', (store, done, abort) => {
+      const request = store.get(previous.id);
+      request.onsuccess = () => {
+        const saved = request.result;
+        if (!saved || saved.revision !== previous.revision) {
+          abort(new Error('这盘棋已在另一个页面更新，请重新打开对局后继续。'));
+          return;
+        }
+        const game = { ...saved, ...changes, updatedAt: new Date().toISOString(), revision: saved.revision + 1 };
+        store.put(game);
+        done(game);
+      };
+    });
+  }
+
   return {
     list() {
       return transaction('readonly', (store, done) => {
@@ -63,20 +79,13 @@ export function createGameStore({ factory = () => window.indexedDB } = {}) {
         done(game);
       });
     },
-    update(previous, { fen, lastMove }) {
-      return transaction('readwrite', (store, done, abort) => {
-        const request = store.get(previous.id);
-        request.onsuccess = () => {
-          const saved = request.result;
-          if (!saved || saved.revision !== previous.revision) {
-            abort(new Error('这盘棋已在另一个页面更新，请重新打开对局后继续。'));
-            return;
-          }
-          const game = { ...saved, currentFen: fen, lastMove, updatedAt: new Date().toISOString(), revision: saved.revision + 1 };
-          store.put(game);
-          done(game);
-        };
-      });
+    update(previous, { fen, lastMove, line }) {
+      return update(previous, { currentFen: fen, lastMove, ...(line && { line }) });
+    },
+    async rename(previous, title) {
+      const name = title.trim();
+      if (!name || name.length > 120) throw new Error('请输入 1–120 字的对局名称。');
+      return update(previous, { title: name });
     }
   };
 }
