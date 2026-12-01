@@ -38,7 +38,7 @@
 node scripts/verify-package.js
 node scripts/prepare-engine.js
 npm ci --ignore-scripts
-node --test tests/*.test.js
+npm test
 node scripts/verify-curriculum.js
 ```
 

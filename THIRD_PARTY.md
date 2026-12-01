@@ -5,9 +5,9 @@
 - 项目：WildWriter/ChineseChess-with-deepseek
 - 固定提交：`96ec030c4f502bcf96b3234f918b3405fbd73199`
 - 来源：https://github.com/WildWriter/ChineseChess-with-deepseek
-- 复用文件：`src/xiangqi.js`、`src/xiangqi-notation.js`，保存于 `public/vendor/`，以及 `tests/xiangqi.test.js`，保存为 `tests/upstream-xiangqi.test.js`。
+- 复用文件：`src/xiangqi.js`、`src/xiangqi-notation.js`，保存于 `public/vendor/`，以及 `tests/xiangqi.test.js`，保存为 `tests/training/upstream-xiangqi.test.js`。
 - MIT 原文保留于 `public/vendor/LICENSE-ChineseChess.txt`。
-- 规则与记谱文件未修改；`src/xiangqi.js` 是为上游测试提供的重导出入口。
+- 规则与记谱文件未修改；上游测试直接导入保留在 public/vendor/ 的规则模块。
 
 ## Pikafish 引擎
 

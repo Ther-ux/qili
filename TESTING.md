@@ -82,7 +82,7 @@ Key 仅保留在本页内存，经本机服务发送至固定的 DeepSeek 官方
 
 ```powershell
 npm ci --ignore-scripts
-node --test tests/*.test.js
+npm test
 node scripts/verify-curriculum.js
 ```
 

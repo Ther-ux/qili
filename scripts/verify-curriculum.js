@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { PUZZLES } from '../src/puzzles.js';
-import { checkedPosition, solutionsFor, makeEvidence, attempt, getHint } from '../src/training.js';
+import { PUZZLES } from '../src/training/puzzles.js';
+import { checkedPosition, solutionsFor, makeEvidence, attempt, getHint } from '../src/training/training.js';
 for (const puzzle of PUZZLES) {
   checkedPosition(puzzle.fen);
   const solutions = solutionsFor(puzzle);

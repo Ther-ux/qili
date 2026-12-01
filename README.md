@@ -140,7 +140,7 @@ node scripts/prepare-engine.js --download
 
 ```powershell
 npm ci
-node --test tests/*.test.js
+npm test
 node scripts/verify-curriculum.js
 ```
 
@@ -161,23 +161,23 @@ node scripts/verify-curriculum.js
 | 位置 | 作用 |
 | --- | --- |
 | `server.js` | 静态资源、训练 API、调用限制与访问边界 |
-| `src/puzzles.js` | 题目、初始 FEN、目标、提示与教案 |
-| `src/training.js` | 合法性、目标判定、多解枚举、证据生成 |
-| `src/knowledge.js` | 领域知识与来源 |
-| `src/engine.js` | 独立 UCI 引擎进程、队列、主变化校验 |
-| `src/coach.js` | 定制/基础提示、模型调用与输出校验 |
-| `src/walkthrough.js`、`src/training-walkthrough.js` | 全线路证据、变化抽样、短将杀验证和逐步模型输出校验 |
-| `src/study-coach.js` | 自由摆谱历史重放、当前局面 DS 分析 |
-| `public/walkthrough-view.js`、`public/study-board.js` | 共享逐步讲解棋盘、变化回放、自由走棋及最新分析队列 |
+| `src/training/puzzles.js` | 题目、初始 FEN、目标、提示与教案 |
+| `src/training/training.js` | 合法性、目标判定、多解枚举、证据生成 |
+| `src/training/knowledge.js` | 领域知识与来源 |
+| `src/analysis/engine.js` | 独立 UCI 引擎进程、队列、主变化校验 |
+| `src/coach/coach.js` | 定制/基础提示、模型调用与输出校验 |
+| `src/walkthrough/walkthrough.js`、`src/walkthrough/training-walkthrough.js` | 全线路证据、变化抽样、短将杀验证和逐步模型输出校验 |
+| `src/coach/study-coach.js` | 自由摆谱历史重放、当前局面 DS 分析 |
+| `public/walkthrough/walkthrough-view.js`、`public/walkthrough/study-board.js` | 共享逐步讲解棋盘、变化回放、自由走棋及最新分析队列 |
 | `public/app.js` | 棋盘交互、学习记录、报告与评测展示 |
-| `public/learning-store.js` | IndexedDB 事务记录、旧记录迁移与字段清洗 |
-| `public/import-lab.js` | 图片导入、校正棋盘、解法回放与结果导出 |
-| `src/position-vision.js` | 固定 DeepSeek 接口的棋盘定位、图片转录、分格合并与结构校验 |
-| `public/vision-grid.js`、`public/vision-cells.js`、`public/vision-pixels.js` | 手动四角、实时边框网格、本机裁片和文字颜色辅助 |
-| `src/coach-prompt.js`、`src/position-facts.js`、`src/outcome.js` | 统一因果教学提示词、真实局面事实与胜负结论 |
-| `src/position-search.js` | 有预算限制、支持红黑先行的短将杀搜索 |
-| `src/import-analysis.js` | 独立线程搜索、引擎参考和短时结果缓存 |
-| `public/style.css` | 响应式界面 |
+| `public/learning/learning-store.js` | IndexedDB 事务记录、旧记录迁移与字段清洗 |
+| `public/import/import-lab.js` | 图片导入、校正棋盘、解法回放与结果导出 |
+| `src/import/position-vision.js` | 固定 DeepSeek 接口的棋盘定位、图片转录、分格合并与结构校验 |
+| `public/import/vision-grid.js`、`public/import/vision-cells.js`、`public/import/vision-pixels.js` | 手动四角、实时边框网格、本机裁片和文字颜色辅助 |
+| `src/coach/coach-prompt.js`、`src/analysis/position-facts.js`、`src/analysis/outcome.js` | 统一因果教学提示词、真实局面事实与胜负结论 |
+| `src/import/position-search.js` | 有预算限制、支持红黑先行的短将杀搜索 |
+| `src/import/import-analysis.js` | 独立线程搜索、引擎参考和短时结果缓存 |
+| `public/assets/style.css` | 响应式界面 |
 | `public/vendor/` | 保留许可的上游规则与记谱代码 |
 | `engine/` | 独立棋力引擎、权重许可与对应源码 |
 | `tests/` | 本项目与上游测试 |

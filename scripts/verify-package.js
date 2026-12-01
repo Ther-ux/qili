@@ -19,7 +19,7 @@ for (const entry of manifest.files) {
   expected.set(name, entry);
 }
 for (const name of ['README.md', 'SUBMISSION.md', 'TESTING.md', 'server.js', 'package.json',
-  'public/import-lab.js', 'src/position-vision.js', 'src/position-worker.js', 'tests/import-position.test.js',
+  'public/import/import-lab.js', 'src/import/position-vision.js', 'src/import/position-worker.js', 'tests/import/import-position.test.js',
   'THIRD_PARTY.md', 'engine/Pikafish-GPL-3.0.txt', 'engine/NNUE-License.md',
   'engine/source/Pikafish-2026-09-06-source.zip']) {
   if (!expected.has(name)) throw new Error(`Missing required package entry: ${name}`);

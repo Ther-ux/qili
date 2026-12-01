@@ -1,12 +1,12 @@
 import { parseFen, generateLegalMoves, moveToUci, pieceSide, pieceName, gameStatus } from './vendor/xiangqi.js';
-import { createModelSession, pageKeyAllowed } from './model-session.js';
-import { filterCurriculum, recordAttempt } from './curriculum.js';
-import { createLearningStore, sanitizeLearningRecords } from './learning-store.js';
-import { mountImportLab } from './import-lab.js';
-import { mountWalkthrough } from './walkthrough-view.js';
-import { loadLearnerProfile, saveLearnerProfile, AGE_LABELS, LEVEL_LABELS, GOAL_LABELS } from './learner-profile.js';
-import { COORDINATE_SYSTEM, serializeBoard } from './board-state.js';
-import { mountTrainingBoard } from './training-board.js';
+import { createModelSession, pageKeyAllowed } from './coach/model-session.js';
+import { filterCurriculum, recordAttempt } from './training/curriculum.js';
+import { createLearningStore, sanitizeLearningRecords } from './learning/learning-store.js';
+import { mountImportLab } from './import/import-lab.js';
+import { mountWalkthrough } from './walkthrough/walkthrough-view.js';
+import { loadLearnerProfile, saveLearnerProfile, AGE_LABELS, LEVEL_LABELS, GOAL_LABELS } from './coach/learner-profile.js';
+import { COORDINATE_SYSTEM, serializeBoard } from './board/board-state.js';
+import { mountTrainingBoard } from './training/training-board.js';
 
 let trainingBoard;
 let trainingWalkthroughView = null;
