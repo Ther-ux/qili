@@ -3,11 +3,11 @@
 !.env.example
 node_modules/
 engine/pikafish.nnue
-evidence/*.png
-evidence/*.json
+evidence/
 *.log
 artifacts/
 coverage/
 dist/
-.env.local
 *.tmp
+/SOURCE-MANIFEST.json
+/docs/

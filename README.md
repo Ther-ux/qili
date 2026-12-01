@@ -4,6 +4,8 @@
 
 当前是 **v0.3.0 个性化教练版**。不需要注册，不依赖前端框架或运行时 npm 第三方包。Node.js 22.9+ 即可运行；开发测试另需 `npm ci` 安装 jsdom 和 pngjs（仅开发依赖）。应用支持本地运行；原型设计离线交付包见下方说明。
 
+文中 `docs/` 路径指本地文档。Git 检出只包含应用源码和随仓库发布的资料，源码包可随附本地文档。
+
 ## Windows x64 便携版
 
 [下载 v0.3.0 Windows x64 便携版](https://github.com/Ther-ux/qili/releases/download/v0.3.0/qili-study-v0.3.0-windows-x64.zip)。完整解压后，进入 `qili-study` 文件夹，双击 `启动棋理学伴.cmd`，再用浏览器打开终端显示的本地地址。包内已包含 Node.js、Pikafish 和权重；练习、分级提示、本地解法回放及手动摆棋/FEN 分析均可离线使用。
@@ -28,7 +30,7 @@
 
 棋盘统一建立红方固定坐标系：a0 为红方左下角，横向 a–i、纵向 0–9，数值坐标 x=0–8、y=0–9；翻转显示、黑方先行都不改变坐标。提供给模型的 `boardState` 包含 10×9 矩阵、红黑棋子清单、坐标定义、主线及分支的起终点、走前走后 FEN 和棋位变化。矩阵下标 `row=9-y`、`col=x`，空位为 `.`。训练棋盘下可展开坐标说明、查看选中棋子位置或导出结构化棋盘 JSON。
 
-2026-11-03：180 项自动测试全部通过，无失败或跳过，20 题可解性检查通过，包含真实本地 Pikafish 检查；模型分支使用模拟接口。本版通过结构化上下文和教学提示实现个性化，没有对模型权重进行微调，也没有用真实付费模型验证儿童理解效果。新字段与验收方式见 `docs/PERSONAL-COACH.md`。
+2026-11-03：180 项自动测试全部通过，无失败或跳过，20 题可解性检查通过，包含真实本地 Pikafish 检查；模型分支使用模拟接口。本版通过结构化上下文和教学提示实现个性化，没有对模型权重进行微调，也没有用真实付费模型验证儿童理解效果。新字段与验收方式见 `docs/coach/PERSONAL-COACH.md`。
 
 ## 摆谱状态与回放核验同步（v0.2.10）
 
@@ -44,11 +46,11 @@
 
 AI 有一致性提醒时，顶部状态、训练讲解和对照结果均显示“调用成功（有提醒）”，对照两组分别保留提醒明细。AI 输出结构失败或网络失败时，不再自动展示本地答案，也不会仅因调用失败而改变独立作答资格；之前已查看提示或答案的练习仍计作提示后完成。原提示词和 v0.2.8 的提醒模式保持不变。
 
-2026-10-22 验证：166 项自动测试通过，无失败或跳过；20 题可解性检查通过。浏览器检查了车兵残局的步骤回放、走前／走后、进入和退出摆谱、未填写 Key 的操作反馈。模型成功、提醒、结构失败和网络失败使用模拟接口验证，没有追加付费调用。详见 `docs/LOCAL-PLAYBACK-FIX.md`。
+2026-10-22 验证：166 项自动测试通过，无失败或跳过；20 题可解性检查通过。浏览器检查了车兵残局的步骤回放、走前／走后、进入和退出摆谱、未填写 Key 的操作反馈。模型成功、提醒、结构失败和网络失败使用模拟接口验证，没有追加付费调用。详见 `docs/training/LOCAL-PLAYBACK-FIX.md`。
 
 ## 讲解一致性改为提醒（v0.2.8）
 
-按使用者要求保留原提示词，着法引用、证据编号、候选着法或胜负措辞不一致时先显示模型原文，并附黄色一致性提醒，不再仅因此拦截整份讲解或要求付费补写。可阅读但略短的文字同样先显示。棋盘、参考着法与可回放线路继续来自本地工具，不采纳模型在正文中临时提出的着法。损坏 JSON、缺失步骤、重复编号或不可显示的字段结构仍返回错误。本轮 162 项测试全部通过，无失败或跳过，20 题可解性检查通过；没有追加真实模型调用。具体范围见 `docs/ADVISORY-COACH.md`。
+按使用者要求保留原提示词，着法引用、证据编号、候选着法或胜负措辞不一致时先显示模型原文，并附黄色一致性提醒，不再仅因此拦截整份讲解或要求付费补写。可阅读但略短的文字同样先显示。棋盘、参考着法与可回放线路继续来自本地工具，不采纳模型在正文中临时提出的着法。损坏 JSON、缺失步骤、重复编号或不可显示的字段结构仍返回错误。本轮 162 项测试全部通过，无失败或跳过，20 题可解性检查通过；没有追加真实模型调用。具体范围见 `docs/coach/ADVISORY-COACH.md`。
 
 ## 逐步讲解与自由摆谱（v0.2）
 
@@ -60,19 +62,19 @@ AI 有一致性提醒时，顶部状态、训练讲解和对照结果均显示�
 
 先在 API 设置填写并应用当前页面的 DeepSeek Key。实时反馈先给出本步观察和下一步建议，详细解释与变化可展开。DS 使用服务端重建的当前局面和实际着法；引擎只给当前局面参考，未进行走前走后独立评分时，不声称本步损失了多少分。摆谱分支最多 80 步，单客户端每分钟最多 30 次分析请求。
 
-本轮验证包括规则、真实 Windows 引擎、HTTP 接口和 jsdom 页面交互，模型输出使用 mock；未使用真实 Key 验证本版长讲解的生成效果。详细行为和验收记录见 `docs/DETAILED-COACH.md`。
+本轮验证包括规则、真实 Windows 引擎、HTTP 接口和 jsdom 页面交互，模型输出使用 mock；未使用真实 Key 验证本版长讲解的生成效果。详细行为和验收记录见 `docs/coach/DETAILED-COACH.md`。
 
 讲解失败修复：提供每步完整合法候选，并区分有事实依据的“不能走”反例与实际可执行后续，避免坐标误拦；一次检查全部字段、精确补写有问题的分支，DS 少写分支时暂存结构化草稿，10 分钟内再次点击只补缺失或有误的部分。每次讲解请求仍只调用一次模型，补写后通过完整校验才显示；不需要刷新页面。
 
 ## 手动裁剪和棋位识别（v0.2.6）
 
-v0.2.7 修复刷新后后台仍占用模型的问题：离开页面会中断对应请求并释放占用，后续阶段不会继续发起模型调用。残局、图片与四角、已完成的参考分析和 DS 讲解暂存在本标签页的 sessionStorage，刷新后恢复，不恢复忙碌标志、不自动重试；API Key 仍只在页面内存。存储不足时优先保留棋盘，页面提示是否需要导出。自由摆谱中的未保存分支不在此次暂存范围。详见 `docs/REFRESH-RECOVERY.md`。
+v0.2.7 修复刷新后后台仍占用模型的问题：离开页面会中断对应请求并释放占用，后续阶段不会继续发起模型调用。残局、图片与四角、已完成的参考分析和 DS 讲解暂存在本标签页的 sessionStorage，刷新后恢复，不恢复忙碌标志、不自动重试；API Key 仍只在页面内存。存储不足时优先保留棋盘，页面提示是否需要导出。自由摆谱中的未保存分支不在此次暂存范围。详见 `docs/import/REFRESH-RECOVERY.md`。
 
 选择图片后，按左上、右上、右下、左下选四个最外侧交叉点。边框与 9×10 网格实时显示；可拖动角点，或用百分比输入微调。原图方向由用户明确选择。没有自动定位调用，也没有逐格确认清单。
 
-点击“裁剪识别＋字形复核”后，在浏览器内裁剪、透视校正，为 90 个固定棋位生成原色与黑白放大字形对照，先分两次请求交给 DS 转录文字与棋子，再独立复核最多 36 个已占用或可疑棋位，总计最多 3 次调用。棋位由程序绑定编号，DS 不能重新决定行列或旋转棋盘；本地颜色辅助校正红黑。冲突保留提示，可直接摆棋校正，无逐格确认。不会仅因缺少帅就凭位置补帅；须有复核字形支持。详见 `docs/MANUAL-VISION.md`。
+点击“裁剪识别＋字形复核”后，在浏览器内裁剪、透视校正，为 90 个固定棋位生成原色与黑白放大字形对照，先分两次请求交给 DS 转录文字与棋子，再独立复核最多 36 个已占用或可疑棋位，总计最多 3 次调用。棋位由程序绑定编号，DS 不能重新决定行列或旋转棋盘；本地颜色辅助校正红黑。冲突保留提示，可直接摆棋校正，无逐格确认。不会仅因缺少帅就凭位置补帅；须有复核字形支持。详见 `docs/import/MANUAL-VISION.md`。
 
-v0.2.6 参考真人棋评的“目的—应对—具体结果—其他选择”组织统一内置提示词，研究出处与自编示范见 `docs/COACH-RESEARCH.md`。规则程序提供子力、炮架／马腿／象眼、合法吃子机会、帅将退路和具体攻击者；引擎补充同根局面、同深度的候选评分及可重放变化，不以规则合法性充当选着理由。每步分别展示其他走法和对手应对，避免只报合法走法数量。总结先给胜负结论：已证明时明确红胜或黑胜；缺少完整胜和负依据时标明胜负暂未确定，不把无短将杀、引擎零分或一条胜线当成和棋／必胜证明。当前未接入完整残局库及长将长捉和棋裁定。
+v0.2.6 参考真人棋评的“目的—应对—具体结果—其他选择”组织统一内置提示词，研究出处与自编示范见 `docs/coach/COACH-RESEARCH.md`。规则程序提供子力、炮架／马腿／象眼、合法吃子机会、帅将退路和具体攻击者；引擎补充同根局面、同深度的候选评分及可重放变化，不以规则合法性充当选着理由。每步分别展示其他走法和对手应对，避免只报合法走法数量。总结先给胜负结论：已证明时明确红胜或黑胜；缺少完整胜和负依据时标明胜负暂未确定，不把无短将杀、引擎零分或一条胜线当成和棋／必胜证明。当前未接入完整残局库及长将长捉和棋裁定。
 
 “分析当前局面”在本地执行规则核验和引擎参考；“DS 逐步讲解”才调用模型。两者在页面明确标注。短杀范围收在高级设置，表示原行棋方最多走 1–3 次且每次都将军，不限制引擎或 DS 讲解长度。
 
@@ -80,19 +82,19 @@ v0.2.6 参考真人棋评的“目的—应对—具体结果—其他选择”�
 
 Windows 双击 `启动棋理学伴.cmd`，在浏览器打开 **http://127.0.0.1:8787/**。
 
-新版源码包的内容、核验结果与分享边界见 `SUBMISSION.md`，伙伴操作清单见 `TESTING.md`。首次解压可运行 `node scripts/verify-package.js`，检查文件清单及 SHA-256。
+新版源码包的内容、核验结果与分享边界见 `docs/guides/SUBMISSION.md`，伙伴操作清单见 `docs/guides/TESTING.md`。首次解压可运行 `node scripts/release/verify-package.js`，检查文件清单及 SHA-256。
 
 也可以在此目录打开终端：
 
 ```powershell
-node scripts/prepare-engine.js
+node scripts/engine/prepare-engine.js
 node --env-file-if-exists=.env server.js
 ```
 
 若权重缺失或损坏，可从固定上游提交补齐并校验：
 
 ```powershell
-node scripts/prepare-engine.js --download
+node scripts/engine/prepare-engine.js --download
 ```
 
 规则训练和教案不要求引擎就绪；点击“查看引擎参考分析”才启动 Pikafish。每次分析独立进程，单线程、64 MiB 哈希，搜索默认 600 ms，最多同时一个分析，避免持续占用 CPU。
@@ -102,7 +104,7 @@ node scripts/prepare-engine.js --download
 ## 已实现
 
 - 20 个自编教学局面：8 道基础题 + 12 道残局，其中 4 道一步残局、8 道两至三步连续将杀。
-- 图片残局研究：上传 PNG/JPEG/WebP，使用 deepseek-flash 识别，人工校正并确认；支持 FEN、红黑先行、1–3 步短将杀核验、Pikafish 参考、逐步演示、AI 解法讲解与分析导出。使用与验证边界见 `docs/IMAGE-ENDGAMES.md`。
+- 图片残局研究：上传 PNG/JPEG/WebP，使用 deepseek-flash 识别，人工校正并确认；支持 FEN、红黑先行、1–3 步短将杀核验、Pikafish 参考、逐步演示、AI 解法讲解与分析导出。使用与验证边界见 `docs/import/IMAGE-ENDGAMES.md`。
 - 展开“筛选与题库”，可切换基础／残局分类、按主题筛选并查看完成标记；下一题遵循当前筛选。
 - 多步残局执红，黑方自动选择规则搜索内坚持最久的合法防守；记录双方着法，最后绝杀才计通关。不是只播放固定棋谱。
 - SVG 棋盘，鼠标点击、键盘方向键与 Enter 操作、翻转棋盘、合法落点标记。
@@ -120,9 +122,9 @@ node scripts/prepare-engine.js --download
 
 “应用并测试连接”会向所选模型发送一次短请求，显示等待、成功、失败与原因。只应用设置不算测试成功。讲解和对照调用也会显示实际成功或失败，失败时不继续展示上一次的 AI 结果。
 
-页面密钥只放在当前页面内存，经本机后端转发到 DeepSeek 官方接口，不写入浏览器存储或文件。清除按钮立即停用本页模型调用；刷新或重新打开页面后必须重新输入 Key，同一页面内连续调用无需重复填写。具体操作与验收见 `docs/API-PAGE-SETTINGS.md`。
+页面密钥只放在当前页面内存，经本机后端转发到 DeepSeek 官方接口，不写入浏览器存储或文件。清除按钮立即停用本页模型调用；刷新或重新打开页面后必须重新输入 Key，同一页面内连续调用无需重复填写。具体操作与验收见 `docs/coach/API-PAGE-SETTINGS.md`。
 
-本机已完成 DeepSeek API 基础联调，真实验证了车吃子和炮将杀两个代表局面，网页已能显示模型讲解。详见 `docs/API-VALIDATION.md`。其他电脑需要自行配置密钥；未配置时可查看本地参考着法和核验信息，详细讲解等待 DS 生成。
+本机已完成 DeepSeek API 基础联调，真实验证了车吃子和炮将杀两个代表局面，网页已能显示模型讲解。详见 `docs/validation/API-VALIDATION.md`。其他电脑需要自行配置密钥；未配置时可查看本地参考着法和核验信息，详细讲解等待 DS 生成。
 
 模型功能无需配置 `.env`。该文件只可选用于端口、监听地址、访问口令和引擎路径；即使旧文件留有 `LLM_API_KEY`、`LLM_MODEL` 或 `LLM_BASE_URL`，程序也不会使用它们。
 
@@ -140,13 +142,13 @@ node scripts/prepare-engine.js --download
 
 ```powershell
 npm ci
-node --test tests/*.test.js
-node scripts/verify-curriculum.js
+npm test
+node scripts/qa/verify-curriculum.js
 ```
 
 自动测试包含基础规则、20 题可解性、多解、多步残局、困毙与绝杀区别、接口错误处理、访问口令、跨站请求、模型结构校验、记录迁移与事务更新，以及可用时的真实引擎调用。模型测试使用 mock，不产生 API 费用。
 
-初次基础浏览器验收记录见 `docs/ACCEPTANCE.md`，该阶段使用独立端口 8788。残局扩展见 `docs/ENDGAMES.md`，稳定性优化见 `docs/ROBUSTNESS.md`，图片残局检查见 `docs/IMAGE-ENDGAMES.md`。新功能使用独立测试端口 8791，不覆盖 8787 的用户作答记录。v0.2.7 共 154 项自动测试；2026-10-22 Windows 全部通过，无跳过，包含真实 Pikafish 检查。模型使用 mock；实际截图像素只验证裁片映射与颜色，不代表已测得 DS 识字准确率。详见 `docs/DETAILED-COACH.md` 与 `docs/MANUAL-VISION.md`。
+初次基础浏览器验收记录见 `docs/validation/ACCEPTANCE.md`，该阶段使用独立端口 8788。残局扩展见 `docs/training/ENDGAMES.md`，稳定性优化见 `docs/validation/ROBUSTNESS.md`，图片残局检查见 `docs/import/IMAGE-ENDGAMES.md`。新功能使用独立测试端口 8791，不覆盖 8787 的用户作答记录。v0.2.7 共 154 项自动测试；2026-10-22 Windows 全部通过，无跳过，包含真实 Pikafish 检查。模型使用 mock；实际截图像素只验证裁片映射与颜色，不代表已测得 DS 识字准确率。详见 `docs/coach/DETAILED-COACH.md` 与 `docs/import/MANUAL-VISION.md`。
 
 ## 题目设计边界
 
@@ -156,35 +158,27 @@ node scripts/verify-curriculum.js
 
 预置内容适合局部规则与短战术练习，不提供完整比赛裁判功能，例如长将长捉和循环局面裁定。图片与 FEN 可导入自定义残局；暂不包含 XQF/CBR 二进制棋谱、整盘文字棋谱导入、完整对局复盘、在线双人对战和语音。图片识别必须人工核对，不能凭模型输出直接判胜。
 
-## 文件结构
+## 项目结构
 
-| 位置 | 作用 |
-| --- | --- |
-| `server.js` | 静态资源、训练 API、调用限制与访问边界 |
-| `src/puzzles.js` | 题目、初始 FEN、目标、提示与教案 |
-| `src/training.js` | 合法性、目标判定、多解枚举、证据生成 |
-| `src/knowledge.js` | 领域知识与来源 |
-| `src/engine.js` | 独立 UCI 引擎进程、队列、主变化校验 |
-| `src/coach.js` | 定制/基础提示、模型调用与输出校验 |
-| `src/walkthrough.js`、`src/training-walkthrough.js` | 全线路证据、变化抽样、短将杀验证和逐步模型输出校验 |
-| `src/study-coach.js` | 自由摆谱历史重放、当前局面 DS 分析 |
-| `public/walkthrough-view.js`、`public/study-board.js` | 共享逐步讲解棋盘、变化回放、自由走棋及最新分析队列 |
-| `public/app.js` | 棋盘交互、学习记录、报告与评测展示 |
-| `public/learning-store.js` | IndexedDB 事务记录、旧记录迁移与字段清洗 |
-| `public/import-lab.js` | 图片导入、校正棋盘、解法回放与结果导出 |
-| `src/position-vision.js` | 固定 DeepSeek 接口的棋盘定位、图片转录、分格合并与结构校验 |
-| `public/vision-grid.js`、`public/vision-cells.js`、`public/vision-pixels.js` | 手动四角、实时边框网格、本机裁片和文字颜色辅助 |
-| `src/coach-prompt.js`、`src/position-facts.js`、`src/outcome.js` | 统一因果教学提示词、真实局面事实与胜负结论 |
-| `src/position-search.js` | 有预算限制、支持红黑先行的短将杀搜索 |
-| `src/import-analysis.js` | 独立线程搜索、引擎参考和短时结果缓存 |
-| `public/style.css` | 响应式界面 |
-| `public/vendor/` | 保留许可的上游规则与记谱代码 |
-| `engine/` | 独立棋力引擎、权重许可与对应源码 |
-| `tests/` | 本项目与上游测试 |
-| `docs/` | 范围、作业映射、验收和部署准备说明 |
+启动入口为 `server.js` 和 `public/app.js`。按功能查找实现时，可以从下表进入同一功能的前端、后端和测试。
+
+| 功能 | 浏览器端 | Node.js 端 | 测试 |
+| --- | --- | --- | --- |
+| 题库、走棋与判题 | `public/training/`、`public/board/` | `src/training/` | `tests/training/` |
+| 个性化讲解与模型调用 | `public/coach/` | `src/coach/`、`src/model/` | `tests/coach/`、`tests/model/` |
+| 图片、FEN 与残局搜索 | `public/import/` | `src/import/` | `tests/import/` |
+| 解法回放与自由摆谱 | `public/walkthrough/` | `src/walkthrough/` | `tests/walkthrough/` |
+| 学习记录与页面集成 | `public/learning/`、`public/app.js` | `server.js` | `tests/web/` |
+
+局面事实和引擎适配在 `src/analysis/`，Pikafish 程序、权重分片和许可证在 `engine/`。前后端共用的上游象棋规则和中文记谱在 `public/vendor/`，页面样式和图标在 `public/assets/`。
+
+- `scripts/engine/` 准备本地引擎，`scripts/qa/` 校验题库及页面，`scripts/release/` 打包并检查交付文件。
+- 测试指南（`docs/guides/TESTING.md`）和源码包说明（`docs/guides/SUBMISSION.md`）收录运行与验收步骤。源码包内的 `SOURCE-MANIFEST.json` 在打包时生成。
+- `docs/training/`、`docs/coach/`、`docs/import/` 按功能保存设计说明，`docs/validation/` 保存验收记录，部署说明（`docs/operations/DEPLOYMENT.md`）介绍服务配置。
+- Alpha 冲刺计划（`docs/ALPHA-SPRINT-PLAN.md`）、`docs/course/` 和 [Pencil 原型](prototype-design/README.md)收录课程交付材料。
 
 ## 作业推进
 
-项目针对 [团队第一次作业](https://edu.cnblogs.com/campus/fzu/202601SofwareEngineering/homework/16758) 中的领域 Agent 与软件演示要求构建。当前程序完成度不能替代真实需求调研、团队成员资料、合照、需求分析图件、答辩 PPT 或最终公开上线。详见 `docs/ASSIGNMENT-AND-PLAN.md`。
+项目针对 [团队第一次作业](https://edu.cnblogs.com/campus/fzu/202601SofwareEngineering/homework/16758) 中的领域 Agent 与软件演示要求构建。当前程序完成度不能替代真实需求调研、团队成员资料、合照、需求分析图件、答辩 PPT 或最终公开上线。详见 `docs/course/ASSIGNMENT-AND-PLAN.md`。
 
 开源复用与新增贡献见 `THIRD_PARTY.md`。主项目的 MIT 不覆盖 Pikafish GPLv3 引擎及独立许可的权重。
