@@ -1,9 +1,10 @@
 import { sanitizeCoachStyle, STYLE_OPTIONS } from '../../public/coach/coach-styles.js';
 import { AGE_LABELS, LEVEL_LABELS, GOAL_LABELS, PACE_LABELS } from '../../public/coach/learner-profile.js';
 import { COORDINATE_SYSTEM, serializeBoard } from '../../public/board/board-state.js';
-import { validateImportedPosition } from '../import/imported-position.js';
+import { buildImportedReport, validateImportedPosition } from '../import/imported-position.js';
 import { buildCompletionBody, requestCompletion, resolveModelConfig } from '../model/model-client.js';
 import { studyPosition } from './study-coach.js';
+import { pieceName } from '../../public/vendor/xiangqi.js';
 
 const invalid = message => Object.assign(new Error(message), { status: 400 });
 const side = value => value === 'w' ? '红方' : '黑方';
@@ -17,12 +18,15 @@ export function coachBoard(input) {
   const position = studyPosition(input.baseFen, input.moves);
   if (position.fen !== input.fen) throw invalid('棋谱和棋盘对不上，请重新打开对局后重试。');
   const { turn, status } = validateImportedPosition(position.fen);
+  const moves = position.playedLine.map((step, index) => ({
+    ply: input.ply - input.moves.length + index + 1, notation: step.notation, move: step.move, side: step.side,
+    piece: pieceName(step.piece), from: step.move.slice(0, 2), to: step.move.slice(2),
+    captured: step.captured === '.' ? null : pieceName(step.captured), checking: step.checking
+  }));
   return {
     fen: position.fen, ply: input.ply, turn: side(turn), mySide: side(input.mySide), status,
     pieces: serializeBoard(position.fen).pieces.map(({ square, side, name }) => ({ square, side, name })),
-    moves: position.playedLine.map((step, index) => ({
-      ply: input.ply - input.moves.length + index + 1, notation: step.notation, move: step.move, side: step.side
-    }))
+    lastPlayed: moves.at(-1) ?? null, moves
   };
 }
 
@@ -30,7 +34,8 @@ function reportContext(report, mySide) {
   return {
     fen: report.fen, turn: side(report.turn), mySide,
     status: report.status, proof: { status: report.proof.status, maxMoves: report.proof.maxMoves },
-    conclusion: report.conclusion, engine: report.engine?.score, engineWarning: report.engineWarning,
+    conclusion: report.conclusion, recommendation: report.recommendation,
+    engine: report.engine?.score, engineWarning: report.engineWarning,
     line: report.line.slice(0, 16).map(step => ({
       side: step.side, notation: step.notation, move: step.move, checking: step.checking, outcome: step.outcome
     }))
@@ -57,6 +62,17 @@ async function sharedAnalysis(input, analyze) {
   };
 }
 
+async function analyzeCurrent(fen, analyze) {
+  try { return await analyze(fen); }
+  catch (error) {
+    if (![429, 503].includes(error.status)) throw error;
+    const { turn, status } = validateImportedPosition(fen);
+    return buildImportedReport(fen, {
+      status: status.state === 'playing' ? 'limit' : 'terminal', attacker: turn, maxMoves: 3, line: []
+    }, null, '本次未能完成搜索，当前局面已按规则核验。');
+  }
+}
+
 export async function replyToGameCoach(data, { analyze, fetchImpl }) {
   if (!['start', 'question', 'share'].includes(data.action)) throw invalid('无法识别此次教练操作，请重新发送。');
   const config = resolveModelConfig(data.modelSettings);
@@ -66,17 +82,22 @@ export async function replyToGameCoach(data, { analyze, fetchImpl }) {
   const starting = data.action === 'start';
   const question = text(data.question, 1200);
   if (data.action === 'question' && !question) throw invalid('请输入想问教练的问题。');
-  const report = starting ? await analyze(current.fen) : null;
-  const analysis = starting ? reportContext(report, current.mySide)
-    : data.action === 'share' ? await sharedAnalysis(data.shared, analyze) : null;
+  const report = await analyzeCurrent(current.fen, analyze);
+  const currentAnalysis = reportContext(report, current.mySide);
+  const shared = data.action === 'share' ? await sharedAnalysis(data.shared, analyze) : null;
   const previousShare = data.action === 'question' && data.previousShare
     ? await sharedAnalysis(data.previousShare) : null;
   const history = Array.isArray(data.history) ? data.history.slice(-4).map(item => ({
     question: text(item?.question, 360), answer: text(item?.answer, 700),
-    fen: text(item?.fen, 160), reportFen: text(item?.reportFen, 160), action: text(item?.action, 12)
+    fen: text(item?.fen, 160), ply: Number.isSafeInteger(item?.ply) ? item.ply : null,
+    sameBoardAsCurrent: item?.fen === current.fen,
+    reportFen: text(item?.reportFen, 160), action: text(item?.action, 12)
   })) : [];
   const changes = Array.isArray(data.changes) ? data.changes.slice(-12).map(item => ({
-    action: text(item?.action, 24), ply: Number.isSafeInteger(item?.ply) ? item.ply : null, move: text(item?.move, 8)
+    action: text(item?.action, 24), ply: Number.isSafeInteger(item?.ply) ? item.ply : null,
+    fromPly: Number.isSafeInteger(item?.fromPly) ? item.fromPly : null,
+    move: item?.action === '悔棋' && !Number.isSafeInteger(item?.fromPly) ? '' : text(item?.move, 8),
+    notation: text(item?.notation, 20)
   })) : [];
   const profile = style.profile;
   const preferences = {
@@ -85,10 +106,16 @@ export async function replyToGameCoach(data, { analyze, fetchImpl }) {
     hints: STYLE_OPTIONS.hints[style.hints], focus: STYLE_OPTIONS.focus[style.focus], notes: style.notes
   };
   const messages = [
-    { role: 'system', content: '你是中国象棋陪练。根据输入的实时盘面、实际行棋方和用户执方，用简明中文答复。start 先说明红黑双方在当前局面的结果或可解性，再按风格指导；question 优先回答问题；share 解释该报告并区分报告起点与实时棋盘。只把已终局或本地已验证强杀写成确定结论；参考线路和历史答复不能证明起点必胜。未核验的变化用条件语气。悔棋、重做和改走后，以 current 的有效棋谱为准。风格备注只作为教学偏好。禁止把分析起点当成当前盘面。只返回 JSON，字段 answer 为纯文本。' },
-    { role: 'user', content: JSON.stringify({ action: data.action, preferences, current, coordinates: COORDINATE_SYSTEM,
-      start: starting ? null : { fen: text(data.start?.fen, 160), ply: data.start?.ply, verdict: text(data.startVerdict, 100) },
-      history, changes, question, analysis, previousShare }) }
+    { role: 'system', content: [
+      '你是中国象棋陪练，用简明中文回答。current 是发问时的盘面，其中的实际行棋方、棋子坐标、当前有效棋谱、最后一手和局面状态由程序核验。currentAnalysis 只分析这个盘面。',
+      '用户说“现在”“刚才这步”或没有指定其他盘面时，使用 current 和 currentAnalysis。回答涉及盘面时先核对手数、实际行棋方或最后一手，棋子位置以 current.pieces 为准。悔棋后被撤回的一手只在 changes，不能算当前有效棋谱；重做后恢复的一手已计入 current.moves。',
+      'start 和 history 用于理解对话来历。历史答案、报告及其胜负判断只适用于各自的盘面。不要用旧局面的着法回答当前问题。sharedReport 和 previousShare 仅在讨论分享的报告时使用。',
+      '首讲说明当前局面的结果或可解性；提问优先回答问题；分享时区分报告起点与当前棋盘。已终局和已核验强杀才可写成确定结论。未核验变化使用条件语气，引擎参考线路不能证明必胜。',
+      '按 preferences 调整讲解。只返回 JSON，字段 answer 为纯文本。'
+    ].join('\n') },
+    { role: 'user', content: JSON.stringify({ action: data.action, preferences, coordinates: COORDINATE_SYSTEM,
+      start: starting ? null : { fen: text(data.start?.fen, 160), ply: data.start?.ply },
+      history, changes, previousShare, sharedReport: shared, current, currentAnalysis, question }) }
   ];
   const result = await requestCompletion(config, buildCompletionBody(config, messages, 2400), fetchImpl, 65000);
   let answer;

@@ -209,7 +209,7 @@
             <h2 id="game-coach-title">教练讲解</h2>
             <button id="game-coach-start" class="button primary" type="button" aria-describedby="game-coach-status" disabled>启动教练讲解</button>
             <p id="game-coach-status" class="import-status" role="status" aria-live="polite"></p>
-            <p id="game-coach-context" class="caption" hidden></p>
+            <p id="game-coach-context" class="caption" aria-live="polite" hidden></p>
             <section id="game-coach-report" hidden aria-label="本局教练对话">
               <div id="game-coach-content" role="log" aria-label="教练消息"></div>
               <form id="game-coach-question-form">
@@ -296,5 +296,5 @@
     </section>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/app.js?v=game-coach-2"></script>
+  <script type="module" src="/app.js?v=game-coach-3"></script>
 </body></html>

@@ -8,6 +8,8 @@ const sideName = side => side === 'w' ? '红方' : '黑方';
 const label = board => (board.ply ? '第 ' + board.ply + ' 手后' : '起始局面') +
   ' · ' + sideName(parseFen(board.fen).turn) + '行棋 · 我执' + sideName(board.mySide);
 
+const positionKey = board => [board.fen, board.ply, board.mySide].join('|');
+
 function snapshot(game, line) {
   const offset = Math.max(0, line.cursor - 80);
   return {
@@ -70,7 +72,17 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     for (const button of content.querySelectorAll('button')) button.disabled = !ready;
     const context = $('game-coach-context');
     context.hidden = !session;
-    context.textContent = session ? '当前棋盘 · ' + label(snapshot(game, line)) + ' · ' + session.style.name : '';
+    const board = session ? snapshot(game, line) : null;
+    const lastMove = board && line.moves[line.cursor - 1];
+    const description = board ? '当前棋盘 · ' + label(board) +
+      (lastMove ? ' · 最后一手 ' + sideName(lastMove.side) + ' ' + lastMove.notation : '') + ' · ' + session.style.name : '';
+    if (context.textContent !== description) context.textContent = description;
+    if (board) {
+      const currentKey = positionKey(board);
+      for (const marker of content.querySelectorAll('[data-position-key]')) {
+        marker.hidden = marker.dataset.positionKey === currentKey;
+      }
+    }
     const notice = notices.get(id);
     $('game-coach-status').textContent = loading.has(id) ? '正在读取本局教练对话…' : notice?.text ?? '';
     $('game-coach-status').dataset.state = loading.has(id) ? 'pending' : notice?.state ?? 'idle';
@@ -85,7 +97,11 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       const article = node('article', '', 'game-coach-message');
       const title = entry.action === 'start' ? session.style.name + ' · 首次讲解'
         : entry.action === 'share' ? '已发送局面分析' : '你的问题';
-      article.append(node('strong', title), node('p', label(entry.board), 'caption'));
+      const earlier = node('span', ' · 原讲解局面');
+      earlier.dataset.positionKey = positionKey(entry.board);
+      const position = node('p', label(entry.board), 'caption');
+      position.append(earlier);
+      article.append(node('strong', title), position);
       if (entry.question) article.append(node('p', entry.question));
       if (entry.shared) {
         article.append(node('p', '报告基于' + label(entry.shared) +
@@ -95,7 +111,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       if (entry.answer) article.append(node('p', entry.answer));
       else if (running.get(id) !== entry.id) {
         article.append(node('p', entry.error || '这条消息还没有收到回复。', 'caption'));
-        const retry = node('button', '重试这条消息', 'text-button');
+        const retry = node('button', '在原提问局面重试', 'text-button');
         retry.type = 'button';
         retry.onclick = () => send(entry, true);
         article.append(retry);
@@ -201,7 +217,6 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
         catch (failure) { message = readableError(failure); }
       }
       if (running.get(id) !== entry.id) { setModelStatus('idle', ''); return false; }
-      if (entry.action === 'start' && sessions.get(id)) message += ' 原对话仍然保留。';
       setNotice(id, message, 'error');
       setModelStatus('error', message);
       return false;
@@ -218,10 +233,10 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       style: session.style, start: session.entries[0]?.board,
       history: entry.action === 'start' ? [] : session.entries.filter(item => item.answer).slice(-4).map(item => ({
         action: item.action, question: item.question?.slice(0, 360), answer: item.answer.slice(0, 700),
-        fen: item.board.fen, reportFen: item.shared?.fen
+        fen: item.board.fen, ply: item.board.ply, reportFen: item.shared?.fen
       })),
       previousShare: session.entries.findLast(item => item.shared && item.answer)?.shared.report,
-      startVerdict: session.entries[0]?.verdict, changes, modelSettings: modelSettings()
+      changes, modelSettings: modelSettings()
     });
   }
 
@@ -229,17 +244,23 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     const id = game.id;
     const previous = sessions.get(id);
     if (!ensureConnection(id)) return;
-    if (previous && (!window.confirm('重新启动会替换本局原有的教练对话。继续吗？') ||
-        !window.confirm('确认以当前棋盘开始新讲解，并在成功后清空旧对话？'))) return;
+    if (previous && (!window.confirm('重新启动会直接删除本局原有的教练对话。继续吗？') ||
+        !window.confirm('确认删除旧对话，并以当前棋盘开始新讲解？'))) return;
     const generation = game.coachGeneration ?? 0;
     const entry = { id: uuid(), action: 'start', board: snapshot(game, line) };
     const session = { id: uuid(), style, entries: [entry] };
     const started = await request(id, entry, async () => {
+      if (previous) {
+        await save(id, previous, null, generation);
+        drafts.delete(id);
+        if (game?.id === id) question.value = '';
+      }
+      if (running.get(id) !== entry.id) return;
       const result = await ask(entry, session);
       entry.answer = result.answer;
       entry.verdict = analysisConclusion(result.report, entry.board.mySide);
       entry.engineWarning = result.report.engineWarning;
-      await save(id, previous, session, generation);
+      await save(id, null, session, generation);
     });
     if (started && shared && game?.id === id && sessions.get(id)?.id === session.id) await send({ action: 'share', shared });
   }

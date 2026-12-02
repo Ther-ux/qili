@@ -13,6 +13,7 @@ import { findPuzzle } from '../../src/training/puzzles.js';
 import { searchImportedMate } from '../../src/import/position-search.js';
 import { buildImportedReport } from '../../src/import/imported-position.js';
 import { importedWalkthrough } from '../../src/coach/position-coach.js';
+import { replyToGameCoach } from '../../src/coach/game-coach.js';
 
 const fen = findPuzzle('ending-ladder-two').fen;
 const settings = {apiKey:'draft-private-mock-only',model:'deepseek-flash'};
@@ -550,4 +551,87 @@ test('starting the coach requires selecting a saved style and preserves the inde
   assert.equal($('position-report').hidden, true);
   assert.equal($('game-coach').contains($('game-coach-report')), true);
   assert.equal($('game-move-count').textContent, '0 步');
+});
+
+test('coach reanalyzes the actual position after manual moves, undo and redo, then clears the old chat before restart', async t => {
+  const contexts = [];
+  let restartFails = false;
+  let previousAtRestart;
+  const current = await page(t, null, async (path, data) => {
+    assert.equal(path, '/api/games/coach');
+    if (restartFails) {
+      previousAtRestart = await current.gameStore.readCoach(saved.id);
+      throw Object.assign(new Error('Simulated timeout'), { code: 'MODEL_TIMEOUT' });
+    }
+    return replyToGameCoach(data, {
+      analyze: async fen => buildImportedReport(fen, searchImportedMate(fen, 3)),
+      fetchImpl: async (url, options) => {
+        const context = JSON.parse(JSON.parse(options.body).messages[1].content);
+        contexts.push(context);
+        const answer = '当前轮到' + context.current.turn + '。';
+        return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ answer }) } }] }) };
+      }
+    });
+  }, true);
+  const { $, games, gameStore, dom } = current;
+  const saved = await games.saveGame({ title: '教练跟盘', fen: practiceFen });
+  await games.show(saved.id);
+  await current.startCoach();
+  assert.equal(contexts[0].currentAnalysis.fen, practiceFen);
+
+  for (const move of practiceMoves.slice(0, 3)) await playMove(current, move);
+  const currentFen = $('position-fen').value;
+  assert.match($('game-coach-context').textContent, /第 3 手后.*黑方行棋.*最后一手 红方/);
+  assert.equal(contexts.length, 1, 'manual moves must not request the model');
+  assert.equal($('game-coach-content').querySelector('[data-position-key]').hidden, false);
+
+  async function ask(question, moves, turn) {
+    $('game-coach-question').value = question;
+    $('game-coach-question').oninput();
+    await $('game-coach-question-form').onsubmit({ preventDefault() {} });
+    const context = contexts.at(-1);
+    assert.equal(context.question, question);
+    assert.equal(context.current.fen, $('position-fen').value);
+    assert.equal(context.currentAnalysis.fen, context.current.fen);
+    assert.equal(context.current.ply, moves.length);
+    assert.equal(context.current.turn, turn);
+    assert.equal(context.currentAnalysis.turn, turn);
+    assert.deepEqual(context.current.moves.map(step => step.move), moves);
+    assert.equal(context.current.lastPlayed.move, moves.at(-1));
+    return context;
+  }
+
+  const afterThree = await ask('刚才这步走到哪里？', practiceMoves.slice(0, 3), '黑方');
+  assert.deepEqual(afterThree.current.pieces.find(piece => piece.square === 'f4'), { square: 'f4', side: 'red', name: '车' });
+  assert.equal(afterThree.current.lastPlayed.checking, true);
+  assert.equal(afterThree.history[0].sameBoardAsCurrent, false);
+  assert.equal($('game-coach-content').lastElementChild.querySelector('[data-position-key]').hidden, true);
+  await $('game-undo').onclick();
+  assert.match($('game-coach-context').textContent, /第 2 手后.*红方行棋.*最后一手 黑方/);
+  const afterUndo = await ask('悔棋后红车在哪？', practiceMoves.slice(0, 2), '红方');
+  assert.equal(afterUndo.current.pieces.find(piece => piece.name === '车').square, 'i4');
+  assert.deepEqual(afterUndo.changes.map(({ action, fromPly, ply, move }) => ({ action, fromPly, ply, move })),
+    [{ action: '悔棋', fromPly: 3, ply: 2, move: 'i4f4' }]);
+
+  await $('game-redo').onclick();
+  const afterRedo = await ask('重做后轮到谁？', practiceMoves.slice(0, 3), '黑方');
+  assert.equal(afterRedo.current.fen, currentFen);
+  assert.deepEqual(afterRedo.changes.map(({ action, fromPly, ply, move }) => ({ action, fromPly, ply, move })),
+    [{ action: '重做', fromPly: 2, ply: 3, move: 'i4f4' }]);
+  assert.match($('game-coach-content').lastElementChild.textContent, /当前轮到黑方/);
+
+  const old = await gameStore.readCoach(saved.id);
+  assert.equal(old.entries.length, 4);
+  const answers = [true, false];
+  dom.window.confirm = () => answers.shift();
+  await current.startCoach();
+  assert.equal((await gameStore.readCoach(saved.id)).id, old.id);
+  dom.window.confirm = () => true;
+  restartFails = true;
+  await current.startCoach();
+  assert.equal(previousAtRestart, null);
+  assert.equal(await gameStore.readCoach(saved.id), null);
+  assert.equal($('game-coach-content').textContent, '');
+  assert.match($('game-coach-status').textContent, /超时/);
+  assert.equal($('position-fen').value, currentFen);
 });

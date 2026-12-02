@@ -73,9 +73,12 @@ export function createGameStore({ factory = () => window.indexedDB } = {}) {
         const events = resetCoach ? [] : (saved.coachEvents ?? []);
         const currentLine = boardChanges.line ?? saved.line;
         const ply = currentLine?.cursor ?? 0;
+        const fromPly = saved.line?.cursor ?? 0;
+        const changedMove = coachAction === '悔棋' ? saved.line?.moves[fromPly - 1]
+          : ['走棋', '重做'].includes(coachAction) ? currentLine?.moves[ply - 1] : null;
         const coachEvents = coachAction && !resetCoach ? [...events.slice(-15), {
           action: coachAction, revision: saved.revision + 1,
-          ply, move: currentLine?.moves[ply - 1]?.move
+          fromPly, ply, move: changedMove?.move, notation: changedMove?.notation
         }] : events;
         const game = { ...saved, ...boardChanges, coachEvents, ...(resetCoach && { coachSession: null, coachGeneration: (saved.coachGeneration ?? 0) + 1 }), updatedAt: new Date().toISOString(), revision: saved.revision + 1 };
         store.put(game);
@@ -118,7 +121,7 @@ export function createGameStore({ factory = () => window.indexedDB } = {}) {
             abort(Object.assign(new Error('这局教练对话已在另一个页面更新，请刷新后继续。'), { code: 'COACH_CONFLICT' }));
             return;
           }
-          const next = { ...session, version: (previous?.version ?? 0) + 1 };
+          const next = session && { ...session, version: (previous?.version ?? 0) + 1 };
           store.put({ ...game, coachSession: next });
           done(next);
         };
