@@ -9,9 +9,9 @@ import { coachAnswerFailure } from './coach-validation.js';
 import { buildLearnerContext } from './learner-context.js';
 import { buildBoardContext } from '../analysis/board-context.js';
 
-export function studyPosition(baseFen, moves = []) {
+export function studyPosition(baseFen, moves = [], limit = 80) {
   const base = validateImportedPosition(baseFen);
-  if (!Array.isArray(moves) || moves.length > 80 || moves.some(move => typeof move !== 'string' || !/^[a-i][0-9][a-i][0-9]$/.test(move))) throw Object.assign(new Error('摆谱记录无效，最多保留 80 步。'), { status: 400 });
+  if (!Array.isArray(moves) || moves.length > limit || moves.some(move => typeof move !== 'string' || !/^[a-i][0-9][a-i][0-9]$/.test(move))) throw Object.assign(new Error(`棋谱格式有误或超过本次可核验的 ${limit} 手。`), { status: 400 });
   let line;
   try { line = replayLine(base.fen, moves); }
   catch { throw Object.assign(new Error('摆谱包含非法走法或局面结束后的步骤，请悔棋后重试。'), { status: 400 }); }

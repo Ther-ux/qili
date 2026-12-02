@@ -64,7 +64,7 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
       if (req.method === 'GET' && url.pathname === '/api/knowledge') return json(res, 200, { knowledge: KNOWLEDGE });
       if (req.method === 'GET' && url.pathname === '/api/coach/diagnostics') return json(res,publicMode?404:200,publicMode?{error:'接口不存在。'}:{busy:modelRequests.busy(),failures:coachFailures});
       if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
-        const data = await bodyJson(req, url.pathname === '/api/import/recognize' ? 4300000 : url.pathname === '/api/import/locate' ? 2200000 : url.pathname === '/api/games/coach' ? 32768 : 16384);
+        const data = await bodyJson(req, url.pathname === '/api/import/recognize' ? 4300000 : url.pathname === '/api/import/locate' ? 2200000 : url.pathname === '/api/games/coach' ? 64 * 1024 : 16384);
         if(url.pathname === '/api/import/recognize' && !['enhanced','mapped'].includes(data.recognitionMode) && Buffer.byteLength(JSON.stringify(data)) > 2200000) return json(res,413,{error:'请求内容过大。'});
         if (costlyPaths.has(url.pathname)) {
           const now = Date.now();

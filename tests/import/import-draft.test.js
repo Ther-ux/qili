@@ -601,14 +601,22 @@ test('coach reanalyzes the actual position after manual moves, undo and redo, th
     return context;
   }
 
+  $('game-range-from').value = '2';
+  $('game-range-to').value = '3';
+  $('game-range').onsubmit({ preventDefault() {} });
   const afterThree = await ask('刚才这步走到哪里？', practiceMoves.slice(0, 3), '黑方');
   assert.deepEqual(afterThree.current.pieces.find(piece => piece.square === 'f4'), { square: 'f4', side: 'red', name: '车' });
   assert.equal(afterThree.current.lastPlayed.checking, true);
+  assert.equal(afterThree.current.selectedRange.from, 2);
+  assert.equal(afterThree.current.selectedRange.to, 3);
+  assert.equal(afterThree.current.selectedRange.afterFen, currentFen);
   assert.equal(afterThree.history[0].sameBoardAsCurrent, false);
   assert.equal($('game-coach-content').lastElementChild.querySelector('[data-position-key]').hidden, true);
   await $('game-undo').onclick();
   assert.match($('game-coach-context').textContent, /第 2 手后.*红方行棋.*最后一手 黑方/);
   const afterUndo = await ask('悔棋后红车在哪？', practiceMoves.slice(0, 2), '红方');
+  assert.equal(afterUndo.current.selectedRange, undefined);
+  assert.equal($('game-selected-range').hidden, true);
   assert.equal(afterUndo.current.pieces.find(piece => piece.name === '车').square, 'i4');
   assert.deepEqual(afterUndo.changes.map(({ action, fromPly, ply, move }) => ({ action, fromPly, ply, move })),
     [{ action: '悔棋', fromPly: 3, ply: 2, move: 'i4f4' }]);

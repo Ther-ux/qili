@@ -107,6 +107,20 @@ export function mountGameLayout() {
   const workspace = $('game-content');
   let mode = 'stacked', budget = 0;
 
+  const tabs = $('game-tabs');
+  let selected = 'history', mobile = false;
+  tabs.onclick = event => {
+    const target = event.target.closest('button[data-panel]');
+    if (!target) return;
+    selected = target.dataset.panel;
+    render();
+  };
+  document.addEventListener('game-reveal-coach', () => {
+    selected = 'coach';
+    coach.open = true;
+    render();
+  });
+
   function createPanel(name, label, minimum, preferred) {
     const id = 'game-' + name;
     return {
@@ -125,9 +139,9 @@ export function mountGameLayout() {
   function renderPanel(panel, beside, available) {
     const { content, rail, splitter, toggle, stackToggle, open, label, width } = panel;
     workspace.style.setProperty('--game-' + panel.name + '-width', width + 'px');
-    content.hidden = !open;
+    content.hidden = mobile ? selected !== panel.name : !open;
     rail.hidden = !beside;
-    stackToggle.hidden = beside;
+    stackToggle.hidden = beside || mobile;
     splitter.setAttribute('aria-valuenow', String(width));
     splitter.setAttribute('aria-valuemax', String(available));
     splitter.setAttribute('aria-valuetext', width ? width + ' 像素' : label + '已收起');
@@ -141,6 +155,9 @@ export function mountGameLayout() {
     coach.width = coachBeside() && coach.open ? clamp(coach.preferred, coach.minimum, budget - reserve) : 0;
     analysis.width = analysisBeside() && analysis.open
       ? clamp(analysis.preferred, analysis.minimum, budget - coach.width) : 0;
+    tabs.hidden = !mobile;
+    $('game-history').hidden = mobile && selected !== 'history';
+    for (const button of tabs.children) button.setAttribute('aria-pressed', String(button.dataset.panel === selected));
     workspace.dataset.layout = mode;
     renderPanel(analysis, analysisBeside(), capacity(analysis, coach));
     renderPanel(coach, coachBeside(), capacity(coach, analysis));
@@ -148,6 +165,7 @@ export function mountGameLayout() {
 
   function measure() {
     const available = Math.floor(workspace.getBoundingClientRect().width) - BOARD_MIN;
+    mobile = available + BOARD_MIN > 0 && available + BOARD_MIN < BOARD_MIN + PANEL_MIN + RAIL_WIDTH;
     const navCollapsed = document.body.classList.contains('nav-collapsed');
     if (navCollapsed && available >= analysis.minimum + coach.minimum + 2 * RAIL_WIDTH) {
       mode = 'triple';

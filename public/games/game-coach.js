@@ -8,15 +8,30 @@ const sideName = side => side === 'w' ? '红方' : '黑方';
 const label = board => (board.ply ? '第 ' + board.ply + ' 手后' : '起始局面') +
   ' · ' + sideName(parseFen(board.fen).turn) + '行棋 · 我执' + sideName(board.mySide);
 
-const positionKey = board => [board.fen, board.ply, board.mySide].join('|');
+const positionKey = board => [board.baseFen, board.moves.join(' '), board.fen, board.ply, board.mySide].join('|');
 
 function snapshot(game, line) {
-  const offset = Math.max(0, line.cursor - 80);
   return {
-    fen: game.currentFen, baseFen: offset ? line.moves[offset - 1].fen : line.baseFen,
-    moves: line.moves.slice(offset, line.cursor).map(step => step.move), ply: line.cursor,
+    fen: game.currentFen, baseFen: line.baseFen, incompleteHistory: Boolean(line.baseLastMove),
+    moves: line.moves.slice(0, line.cursor).map(step => step.move), ply: line.cursor,
     mySide: game.playerSide ?? parseFen(game.initialFen).turn, revision: game.revision
   };
+}
+
+export function relatedHistory(entries, board) {
+  const completed = entries.filter(item => item.answer);
+  const matchesBranch = ({ board: previous }) => previous.baseFen === board.baseFen &&
+    previous.moves.length === previous.ply && previous.ply <= board.ply &&
+    previous.moves.every((move, index) => move === board.moves[index]);
+  const recent = completed.slice(-4);
+  const anchor = board.range?.from ?? board.ply;
+  const older = completed.slice(0, -4).filter(matchesBranch)
+    .sort((a, b) => Math.abs(a.board.ply - anchor) - Math.abs(b.board.ply - anchor)).slice(0, 2);
+  return completed.filter(item => recent.includes(item) || older.includes(item)).map(item => ({
+    action: item.action, question: item.question?.slice(0, 360),
+    answer: item.answer.slice(0, recent.includes(item) ? 700 : 220),
+    fen: item.board.fen, ply: item.board.ply, reportFen: item.shared?.fen, sameBranch: matchesBranch(item)
+  }));
 }
 
 function readableError(error) {
@@ -54,6 +69,9 @@ function node(tag, text, className) {
 export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, setModelBusy, setModelStatus, openApiDialog, openCoachStyles, store, isWriting, onRefresh }) {
   let game = null, line = null, picker = null;
   const sessions = new Map(), drafts = new Map(), notices = new Map();
+  const ranges = new Map();
+  const fromInput = $('game-range-from'), toInput = $('game-range-to');
+  const selectedRange = $('game-selected-range');
   const running = new Map(), loading = new Map();
   const start = $('game-coach-start');
   const dialog = $('game-coach-picker');
@@ -64,6 +82,13 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     const id = game?.id;
     const session = sessions.get(id);
     const ready = sessions.has(id) && !loading.has(id) && !isWriting() && !running.has(id) && !modelBusy();
+    const cursor = line?.cursor ?? 0;
+    $('game-range').hidden = !cursor;
+    $('game-range').querySelector('button').disabled = !ready;
+    fromInput.max = toInput.max = String(cursor);
+    const range = ranges.get(id);
+    selectedRange.hidden = !range;
+    selectedRange.querySelector('span').textContent = range ? '所选棋谱 · 第 ' + range.from + ' 至 ' + range.to + ' 手' : '';
     start.disabled = !ready;
     start.textContent = session ? '重新启动教练分析' : '启动教练讲解';
     start.setAttribute('aria-busy', String(running.has(id)));
@@ -72,7 +97,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     for (const button of content.querySelectorAll('button')) button.disabled = !ready;
     const context = $('game-coach-context');
     context.hidden = !session;
-    const board = session ? snapshot(game, line) : null;
+    const board = session && game && line ? snapshot(game, line) : null;
     const lastMove = board && line.moves[line.cursor - 1];
     const description = board ? '当前棋盘 · ' + label(board) +
       (lastMove ? ' · 最后一手 ' + sideName(lastMove.side) + ' ' + lastMove.notation : '') + ' · ' + session.style.name : '';
@@ -102,6 +127,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       const position = node('p', label(entry.board), 'caption');
       position.append(earlier);
       article.append(node('strong', title), position);
+      if (entry.board.range) article.append(node('p', '选段 · 第 ' + entry.board.range.from + ' 至 ' + entry.board.range.to + ' 手', 'caption'));
       if (entry.question) article.append(node('p', entry.question));
       if (entry.shared) {
         article.append(node('p', '报告基于' + label(entry.shared) +
@@ -125,6 +151,15 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     const changed = next?.id !== game?.id;
     game = next;
     line = nextLine;
+    const range = ranges.get(game?.id);
+    if (range && (reset || range.baseFen !== line?.baseFen || range.to > line.cursor ||
+        range.path !== line.moves.slice(0, range.to).map(item => item.move).join(' '))) ranges.delete(game.id);
+    if (changed || toInput.dataset.cursor !== String(line?.cursor)) {
+      fromInput.value = '1';
+      toInput.value = String(line?.cursor || '');
+      toInput.dataset.cursor = String(line?.cursor);
+      toInput.setCustomValidity('');
+    }
     if (changed) {
       if (dialog.open) dialog.close();
       question.value = drafts.get(game?.id) ?? '';
@@ -230,11 +265,10 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
   function ask(entry, session, changes = []) {
     return api('/api/games/coach', {
       action: entry.action, board: entry.board, question: entry.question, shared: entry.shared?.report,
-      style: session.style, start: session.entries[0]?.board,
-      history: entry.action === 'start' ? [] : session.entries.filter(item => item.answer).slice(-4).map(item => ({
-        action: item.action, question: item.question?.slice(0, 360), answer: item.answer.slice(0, 700),
-        fen: item.board.fen, ply: item.board.ply, reportFen: item.shared?.fen
-      })),
+      style: session.style, start: session.entries.length ? {
+        fen: session.entries[0].board.fen, ply: session.entries[0].board.ply
+      } : null,
+      history: entry.action === 'start' ? [] : relatedHistory(session.entries, entry.board),
       previousShare: session.entries.findLast(item => item.shared && item.answer)?.shared.report,
       changes, modelSettings: modelSettings()
     });
@@ -253,6 +287,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       if (previous) {
         await save(id, previous, null, generation);
         drafts.delete(id);
+        ranges.delete(id);
         if (game?.id === id) question.value = '';
       }
       if (running.get(id) !== entry.id) return;
@@ -271,6 +306,8 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     if (!previous || start.disabled || !ensureConnection(id)) return;
     const generation = game.coachGeneration ?? 0;
     const entry = retry ? { ...message, error: '' } : { ...message, id: uuid(), board: snapshot(game, line) };
+    const range = ranges.get(id);
+    if (!retry && message.action === 'question' && range) entry.board.range = { from: range.from, to: range.to };
     entry.changes = retry ? entry.changes : (game.coachEvents ?? [])
       .filter(event => event.revision > (previous.entries.findLast(item => item.answer)?.board.revision ?? -1)).slice(-12);
     const entries = retry ? previous.entries.map(item => item.id === entry.id ? entry : item) : [...previous.entries, entry];
@@ -290,6 +327,28 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     }, error => waiting && replaceEntry({ error }));
   }
 
+  selectedRange.querySelector('button').onclick = () => { ranges.delete(game?.id); refresh(); };
+  fromInput.oninput = toInput.oninput = () => toInput.setCustomValidity('');
+  const revealCoach = () => document.dispatchEvent(new window.Event('game-reveal-coach'));
+  $('game-range').onsubmit = event => {
+    event.preventDefault();
+    const from = fromInput.valueAsNumber, to = toInput.valueAsNumber;
+    if (!game || start.disabled) return;
+    if (!(from >= 1 && from <= to && to <= line.cursor)) {
+      toInput.setCustomValidity('结束手数须介于起始手数和当前手数之间。');
+      toInput.reportValidity();
+      return;
+    }
+    ranges.set(game.id, { from, to, baseFen: line.baseFen, path: line.moves.slice(0, to).map(item => item.move).join(' ') });
+    if (!question.value.trim()) {
+      question.value = '这几手红黑双方怎样配合和应对？';
+      drafts.set(game.id, question.value);
+    }
+    refresh();
+    revealCoach();
+    if (!sessions.get(game.id)) return openPicker();
+    question.focus();
+  };
   start.onclick = () => openPicker();
   $('game-coach-picker-cancel').onclick = () => dialog.close();
   $('game-coach-picker-configure').onclick = () => { dialog.close(); openCoachStyles(); };
@@ -316,6 +375,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     setGame, refresh,
     share(shared) {
       if (!game || start.disabled) return;
+      revealCoach();
       if ($('game-coach').hidden) {
         const handle = ['game-coach-toggle', 'game-coach-stack-toggle'].map($).find(button => !button.closest('[hidden]'));
         handle?.click();

@@ -157,9 +157,19 @@
               </div>
             </div>
             <p id="game-feedback" class="feedback" role="status" hidden></p>
-            <details class="coordinate-guide game-history" open>
+            <nav id="game-tabs" aria-label="练习面板" hidden>
+              <button type="button" data-panel="history" aria-controls="game-history">棋谱</button>
+              <button type="button" data-panel="analysis" aria-controls="game-analysis">分析</button>
+              <button type="button" data-panel="coach" aria-controls="game-coach">教练</button>
+            </nav>
+            <details id="game-history" class="coordinate-guide game-history" open>
               <summary>对局记录 <span id="game-move-count" class="caption"></span></summary>
               <p id="game-move-notice" class="caption" hidden></p>
+              <form id="game-range" class="import-options" hidden>
+                <label>从第几手<input id="game-range-from" type="number" min="1" value="1" required></label>
+                <label>到第几手<input id="game-range-to" type="number" min="1" required></label>
+                <button class="button secondary" type="submit">向教练问这几手</button>
+              </form>
               <ol id="game-moves" aria-label="红黑双方走棋记录" tabindex="0" hidden></ol>
             </details>
           </section>
@@ -213,6 +223,7 @@
             <section id="game-coach-report" hidden aria-label="本局教练对话">
               <div id="game-coach-content" role="log" aria-label="教练消息"></div>
               <form id="game-coach-question-form">
+                <div id="game-selected-range" hidden><span></span> <button type="button" class="text-button">取消选段</button></div>
                 <label for="game-coach-question">向教练提问</label>
                 <textarea id="game-coach-question" rows="3" maxlength="1200" required></textarea>
                 <button id="game-coach-send" class="button primary" type="submit">发送问题</button>
@@ -241,16 +252,9 @@
         <label for="coach-style-list">已保存的教练</label>
         <select id="coach-style-list"></select>
         <form id="coach-style-form">
-        <div class="learner-fields">
-          <label for="coach-style-name">教练名称<input id="coach-style-name" maxlength="40" required></label>
-          <label for="learner-age">年龄段<select id="learner-age"><option value="6-8">6–8 岁</option><option value="9-12" selected>9–12 岁</option><option value="13-17">13–17 岁</option><option value="adult">成人</option></select></label>
-          <label for="learner-level">学到哪一步<select id="learner-level"><option value="starter">刚开始学</option><option value="beginner">会走棋，练战术</option><option value="improving">能算几步，想提高</option></select></label>
-          <label for="learner-goal">这次想练<select id="learner-goal"><option value="safety">先保护好帅将</option><option value="tactics" selected>看懂棋子配合</option><option value="explain">能说出走棋理由</option></select></label>
-          <label for="learner-pace">讲解节奏<select id="learner-pace"><option value="gentle">慢一点，一次想一点</option><option value="standard">讲清原因，再看变化</option><option value="challenge">多比较，自己推演</option></select></label>
-          <label for="coach-style-method">教学方式<select id="coach-style-method"><option value="explain">直接讲解</option><option value="guide">提问引导</option></select></label>
-          <label for="coach-style-hints">提示程度<select id="coach-style-hints"><option value="subtle">先给一个线索</option><option value="balanced">给方向和关键着法</option><option value="explicit">展开说明变化</option></select></label>
-          <label for="coach-style-focus">讲解重点<select id="coach-style-focus"><option value="overall">整体判断</option><option value="attack">进攻与杀法</option><option value="defense">防守与应将</option><option value="review">实战复盘</option></select></label>
-        </div>
+        <label for="coach-style-name">教练名称</label>
+        <input id="coach-style-name" maxlength="40" required>
+        <div id="coach-preferences"></div>
         <label for="coach-style-notes">自定义执教要求（选填）</label>
         <textarea id="coach-style-notes" rows="3" maxlength="600" placeholder="例如，先让我说出对方的威胁，再给一个提示。"></textarea>
         <div class="import-options">

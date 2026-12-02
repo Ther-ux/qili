@@ -521,7 +521,7 @@ body:has(#view-games:not([hidden])) main{max-width:none}
 #game-content[data-layout="triple"]{grid-template-columns:minmax(0,1fr) var(--game-panel-rail) var(--game-analysis-width) var(--game-panel-rail) var(--game-coach-width)}
 .game-board-card,#game-analysis,#game-coach{min-width:0}
 #game-content:is([data-layout="wide"],[data-layout="triple"]) #game-analysis,
-#game-content[data-layout="triple"] #game-coach{position:absolute;inset:0 0 var(--game-board-bottom-gap);margin:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#game-content[data-layout="triple"] #game-coach{position:absolute;inset:0 0 var(--game-board-bottom-gap);margin:0;overflow:auto;scrollbar-gutter:stable}
 #game-content:is([data-layout="wide"],[data-layout="triple"]) #game-analysis{grid-area:1 / 3 / 2 / 4}
 #game-content[data-layout="triple"] #game-coach{grid-area:1 / 5 / 2 / 6}
 #game-analysis-rail{grid-area:1 / 2 / 2 / 3}
@@ -569,3 +569,28 @@ body:has(#view-games:not([hidden])) main{max-width:none}
 #game-editor-board{display:block;width:min(100%,320px);height:auto;margin:auto;touch-action:manipulation}
 #game-editor :is(input,textarea){width:100%;border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit}
 #game-editor .board-wrap{margin-top:8px}
+#coach-preferences fieldset,#coach-preferences details{margin:14px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;min-width:0}
+#coach-preferences :is(legend,summary){color:var(--green);font-weight:650}
+#coach-preferences .learner-fields{margin:8px 0}
+#coach-preferences input{margin-top:6px}
+#coach-style-form :is(input,select,textarea),#game-range input{box-sizing:border-box;width:100%;max-width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit}
+#game-range{align-items:end;flex-wrap:wrap;margin:10px 0}
+#game-range label{display:grid;gap:4px;font-size:13px}
+#game-range input{width:6em}
+#game-tabs{display:flex;padding:6px;gap:4px;border-top:1px solid var(--line)}
+#game-tabs button{flex:1;min-height:42px;border:0;border-radius:6px;background:transparent;color:var(--green);font:inherit}
+#game-tabs button[aria-pressed="true"]{background:var(--green-light);font-weight:700}
+dialog{overscroll-behavior:contain}
+@media(max-width:800px){
+  #game-content[data-layout="stacked"] :is(#game-analysis,#game-coach){margin-bottom:12px}
+  #view-coach input,#view-coach select,#view-coach textarea,#view-games textarea,dialog input,dialog select{font-size:16px}
+  .view,input,select,textarea,.plain-card{min-width:0}
+  .view p,dialog p,.game-coach-message,.item-grid,.board-heading{overflow-wrap:anywhere}
+  #game-range button{flex:1 1 auto}
+  #game-moves{max-height:none}
+  #position-grid-editor{padding-inline:12px}
+  #position-grid-editor .grid-controls label{min-width:72px}
+  .board-footer,.board-toolbar,.game-actions{flex-wrap:wrap}
+  .learner-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}
+  dialog{max-width:calc(100% - 16px);max-height:calc(100dvh - 16px);overflow:auto}
+}

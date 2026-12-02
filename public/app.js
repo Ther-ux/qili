@@ -33,7 +33,7 @@ function updateCoachFocus(report) {
   const goal = { safety: '先找自己的帅，再看对方哪枚棋子正在威胁它。', tactics: '先找一枚能进攻的棋子，再找能帮助它的同伴。', explain: '落子前先说一句：我走这步，是想让哪一处发生变化？' }[learnerProfile.goal];
   const record = state.records[state.current.id];
   const context = report ? report.correct ? (report.complete ?? true) ? '这次已经完成题目目标。再用自己的话说说，关键是哪一步？' : '这步符合目标，黑方已经应对。先看它改变了哪条线路。' : report.legal ? '这步可以走，但还没完成题目目标。比较一下：你想做到什么，棋盘上实际变了什么？' : '这步没有走到棋盘上。先检查路径和自己的帅将安全，再试一次。' : record?.mistakes && !record.resolved ? '这道题还有待重练的记录。这次先检查一个关键点。' : '先自己观察，再试着走一步。';
-  $('coach-focus').textContent = `${context} ${goal}`;
+  $('coach-focus').textContent = [context, goal].filter(Boolean).join(' ');
 }
 function initLearnerProfile() {
   learnerProfile = loadLearnerProfile();
