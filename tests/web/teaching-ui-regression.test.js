@@ -178,10 +178,10 @@ test('sandbox calls synchronize pending, failure, advisory success and success i
   $('position-open-game').onclick();await until(()=>!$('game-content').hidden);
   await $('position-solve').onclick();
   mode='failure';release=null;
-  const explain=$('position-explain').onclick();
+  const explain=$('game-coach-start').onclick();
   await until(()=>Boolean(release));checkGlobal('pending');release();
   await explain;
-  assert.equal($('position-action-status').dataset.state,'error');checkGlobal('error');
+  assert.equal($('game-coach-status').dataset.state,'error');checkGlobal('error');
   assert.match($('position-fen').value,/ w /);
 });
 

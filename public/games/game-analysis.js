@@ -50,13 +50,19 @@ export function analysisConclusion(report, mySide) {
   return '胜负尚未确定，当前没有可靠推荐';
 }
 
-export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, setModelBusy, setModelStatus, applyFen, adoptReference, isWriting }) {
+export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, setModelBusy, setModelStatus, openApiDialog, applyFen, adoptReference, isWriting }) {
   let game = null, line = null, report = null, origin = null, explanation = null;
   let pending = null, solveTail = Promise.resolve();
   const side = () => game.playerSide ?? parseFen(game.initialFen).turn;
 
   function status(message = '', kind = 'idle') {
     const note = $('position-action-status');
+    note.textContent = message;
+    note.dataset.state = kind;
+  }
+
+  function coachStatus(message = '', kind = 'idle') {
+    const note = $('game-coach-status');
     note.textContent = message;
     note.dataset.state = kind;
   }
@@ -85,7 +91,17 @@ export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, 
     const solving = pending?.kind === 'solve';
     $('position-solve').textContent = solving ? '正在分析当前局面…' : '分析当前局面';
     $('position-solve').setAttribute('aria-busy', String(solving));
-    $('position-explain').disabled = locked || modelBusy() || activeStep() < 0 || !report?.recommendation || !canUseModel();
+    const coaching = pending?.kind === 'explain';
+    const start = $('game-coach-start');
+    start.disabled = locked || modelBusy();
+    start.setAttribute('aria-busy', String(coaching));
+    start.textContent = coaching ? '教练讲解进行中…' : explanation ? '重新生成讲解' : '启动教练讲解';
+    const context = $('game-coach-context');
+    context.hidden = !explanation;
+    context.textContent = explanation && origin
+      ? (origin.cursor ? '讲解基于对局第 ' + origin.cursor + ' 手后的局面' : '讲解基于对局起始局面') +
+        (activeStep() < 0 ? ' · 棋盘已走到另一局面' : '')
+      : '';
     $('position-export').disabled = !report;
     for (const id of ['game-side-red', 'game-side-black']) $(id).disabled = !game || isWriting();
     for (const button of $('position-line').querySelectorAll('button')) button.disabled = isWriting();
@@ -171,14 +187,14 @@ export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, 
   }
 
   function renderExplanation() {
-    const root = $('position-ai-content');
+    const root = $('game-coach-content');
     root.replaceChildren();
-    $('position-ai-report').hidden = !explanation;
+    $('game-coach-report').hidden = !explanation;
     if (!explanation) return;
     const walkthrough = explanation.walkthrough;
     const panel = el('details');
     panel.open = true;
-    panel.append(el('summary', 'DS 逐步讲解'), el('p', explanation.observation));
+    panel.append(el('summary', '讲解要点'), el('p', explanation.observation), el('p', explanation.reason));
     for (const [index, step] of walkthrough.steps.entries()) {
       const detail = el('details', undefined, 'game-explanation-step');
       detail.append(el('summary', '第 ' + (index + 1) + ' 手 · ' + step.side + '方'),
@@ -213,6 +229,7 @@ export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, 
       $('position-fen').value = game?.currentFen || '';
       $('position-fen-status').textContent = '';
       status();
+      coachStatus();
     }
     if (changedGame || resetAnalysis || (origin && nextLine?.baseFen !== origin.baseFen)) {
       report = origin = explanation = null;
@@ -242,13 +259,14 @@ export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, 
     const request = { kind };
     pending = request;
     const current = () => pending === request;
-    status(message, 'pending');
+    const setStatus = kind === 'explain' ? coachStatus : status;
+    setStatus(message, 'pending');
     refresh();
     return (async () => {
       try {
         await task(current);
       } catch (error) {
-        if (current()) status(error.message, 'error');
+        if (current()) setStatus(error.message, 'error');
       } finally {
         if (current()) {
           pending = null;
@@ -281,39 +299,63 @@ export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, 
       note.textContent = '已选中当前 FEN，请按 Ctrl+C 复制。';
     }
   };
-  $('position-solve').onclick = () => {
-    if (!game || pending || isWriting()) return;
+  async function analyzeCurrent(current) {
     const fen = game.currentFen;
     const snapshot = { ...line, moves: atCursor(line) };
     report = origin = explanation = null;
     renderReport();
     renderExplanation();
     remember();
+    refresh();
+
+    // Keep local requests in order when the board changes during a search.
+    const request = solveTail.then(() => current() && api('/api/import/solve', { fen }));
+    solveTail = request.catch(() => {});
+    const result = await request;
+    if (!current()) return;
+    if (result.fen !== fen) throw new Error('分析返回的局面与当前请求不一致，请重试。');
+    report = result;
+    origin = snapshot;
+    renderReport();
+    remember();
+  }
+
+  $('position-solve').onclick = () => {
+    if (!game || pending || isWriting()) return;
+    coachStatus();
     return run('solve', '正在核验局面并搜索参考着法…', async current => {
-      const request = solveTail.then(() => current() && api('/api/import/solve', { fen }));
-      solveTail = request.catch(() => {});
-      const result = await request;
-      if (!current()) return;
-      if (result.fen !== fen) throw new Error('分析返回的局面与当前请求不一致，请重试。');
-      report = result;
-      origin = snapshot;
-      renderReport();
-      remember();
-      status();
+      await analyzeCurrent(current);
+      if (current()) status();
     });
   };
-  $('position-explain').onclick = () => {
-    if (!game || activeStep() < 0 || !report.recommendation || modelBusy() || !canUseModel()) return;
-    const data = {
-      fen: report.fen, maxMoves: report.proof.maxMoves, referenceMoves: report.line.map(step => step.move),
-      modelSettings: modelSettings()
-    };
+  $('game-coach-start').onclick = () => {
+    if (!game || pending || isWriting() || modelBusy()) return;
+    if (!canUseModel()) {
+      coachStatus('请在「连接与数据设置」配置 API Key 后启动教练。', 'error');
+      openApiDialog();
+      return;
+    }
+    const needsAnalysis = activeStep() < 0;
     explanation = null;
     renderExplanation();
     remember();
-    return run('explain', '正在根据参考线路生成讲解…', async current => {
+    return run('explain', needsAnalysis ? '正在核验当前局面…' : '正在根据参考线路生成讲解…', async current => {
+      if (needsAnalysis) {
+        await analyzeCurrent(current);
+        if (!current()) return;
+      }
+      if (!report.recommendation) {
+        coachStatus(analysisConclusion(report, side()) + '。当前没有可供逐步讲解的线路。');
+        return;
+      }
+      if (modelBusy()) throw new Error('模型正在处理其他请求，请稍后重试。');
+      const data = {
+        fen: report.fen, maxMoves: report.proof.maxMoves, referenceMoves: report.line.map(step => step.move),
+        modelSettings: modelSettings()
+      };
+      coachStatus('正在根据参考线路生成讲解…', 'pending');
       setModelBusy(true);
-      setModelStatus('pending', '残局解法讲解调用中');
+      setModelStatus('pending', '教练讲解调用中');
       try {
         const result = await api('/api/import/explain', data);
         const kind = result.validationWarnings?.length ? 'warning' : 'success';
@@ -321,11 +363,11 @@ export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, 
           explanation = result;
           renderExplanation();
           remember();
-          status(kind === 'warning' ? '讲解已完成，可查看一致性提醒。' : '', kind);
+          coachStatus(kind === 'warning' ? '讲解已完成，可查看一致性提醒。' : '', kind);
         }
-        setModelStatus(kind, '残局讲解调用完成 · ' + (result.elapsedMs / 1000).toFixed(1) + ' 秒');
+        setModelStatus(kind, '教练讲解调用完成 · ' + (result.elapsedMs / 1000).toFixed(1) + ' 秒');
       } catch (error) {
-        setModelStatus('error', '残局讲解失败：' + error.message);
+        setModelStatus('error', '教练讲解失败：' + error.message);
         throw error;
       } finally {
         setModelBusy(false);
@@ -348,7 +390,7 @@ export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, 
     clearExplanation() {
       if (pending?.kind === 'explain') {
         pending = null;
-        status();
+        coachStatus();
       }
       explanation = null;
       renderExplanation();

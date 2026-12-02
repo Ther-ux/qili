@@ -64,15 +64,15 @@ test('reload resumes the actual position and restores a completed DS explanation
   },true,factory);
   first.$('position-example').onclick();first.$('position-confirm').checked=true;
   await first.$('position-save').onclick();await first.$('position-open-game').onclick();
-  await first.$('position-solve').onclick();await first.$('position-explain').onclick();
+  await first.$('position-solve').onclick();await first.$('game-coach-start').onclick();
   await first.$('position-line').querySelector('[data-step="2"]').onclick();
   const draft=first.save();assert.ok(!JSON.stringify(draft).includes(settings.apiKey));first.close();
   const fresh=await page(t,draft,async()=>assert.fail('Reload must not call any API'),false,factory);
   await fresh.games.show();
   assert.equal(fresh.session.canCall(),false);assert.equal(fresh.$('position-fen').value,report.line[1].afterFen);
   assert.equal(fresh.$('position-report').hidden,false);assert.equal(fresh.$('position-line').querySelector('[aria-current=step]').dataset.step, '2');
-  assert.equal(fresh.$('position-ai-report').hidden,false);assert.match(fresh.$('position-ai-content').textContent,/DS 逐步讲解/);
-  assert.equal(fresh.$('position-explain').disabled,true);assert.equal(fresh.$('position-solve').getAttribute('aria-busy'),'false');assert.equal(calls,1);
+  assert.equal(fresh.$('game-coach-report').hidden,false);assert.match(fresh.$('game-coach-content').textContent,/讲解要点/);
+  assert.equal(fresh.$('game-coach-start').disabled,false);assert.equal(fresh.$('position-solve').getAttribute('aria-busy'),'false');assert.equal(calls,1);
 });
 
 test('reloading during analysis restores a usable board and reference line without a fake pending state or local teaching', async t => {
@@ -83,12 +83,12 @@ test('reloading during analysis restores a usable board and reference line witho
   },true,factory);
   first.$('position-example').onclick();first.$('position-confirm').checked=true;await first.$('position-save').onclick();
   await first.$('position-open-game').onclick();await first.$('position-solve').onclick();
-  void first.$('position-explain').onclick();
+  void first.$('game-coach-start').onclick();
   const draft=first.save();first.close();
   const fresh=await page(t,draft,async()=>assert.fail('No automatic retry after reload'),false,factory);
   await fresh.games.show();
-  assert.equal(fresh.$('position-report').hidden,false);assert.equal(fresh.$('position-ai-report').hidden,true);
-  assert.equal(fresh.$('position-ai-content').textContent,'');assert.equal(fresh.$('position-solve').disabled,false);
+  assert.equal(fresh.$('position-report').hidden,false);assert.equal(fresh.$('game-coach-report').hidden,true);
+  assert.equal(fresh.$('game-coach-content').textContent,'');assert.equal(fresh.$('position-solve').disabled,false);
   assert.equal(fresh.$('position-solve').getAttribute('aria-busy'),'false');assert.equal(fresh.$('position-action-status').textContent,'');
   fresh.$('position-clear').onclick(); const cleared=fresh.save();fresh.close();
   const empty=await page(t,cleared,async()=>assert.fail('No request on empty draft'));
@@ -516,4 +516,30 @@ test('the game picker stays available when empty and only reopens by request aft
   await games.show();
   assert.equal(panel.dataset.expanded, 'false');
   assert.equal($('game-move-count').textContent, '1 步');
+});
+
+test('starting the coach finds a local line first, then explains it in the coaching panel', async t => {
+  const report = localReport();
+  const requests = [];
+  const current = await page(t, null, async (path, data) => {
+    requests.push({ path, data });
+    if (path === '/api/import/solve') return report;
+    return explainImportedPosition(report, settings, async (url, options) => {
+      const context = JSON.parse(JSON.parse(options.body).messages[1].content);
+      const message = { content: JSON.stringify(detailedAnswer(context)) };
+      return { ok: true, json: async () => ({ choices: [{ message }] }) };
+    });
+  }, true);
+  const { $, games } = current;
+  const saved = await games.saveGame({ title: '教练讲解', fen });
+  await games.show(saved.id);
+  assert.equal($('position-report').hidden, true);
+  await $('game-coach-start').onclick();
+  assert.deepEqual(requests.map(item => item.path), ['/api/import/solve', '/api/import/explain']);
+  assert.equal(requests[0].data.fen, fen);
+  assert.deepEqual(requests[1].data.referenceMoves, report.line.map(step => step.move));
+  assert.equal($('game-coach-report').hidden, false);
+  assert.equal($('position-report').hidden, false);
+  assert.equal($('game-coach').contains($('game-coach-report')), true);
+  assert.equal($('game-move-count').textContent, '0 步');
 });

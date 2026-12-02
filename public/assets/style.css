@@ -283,7 +283,7 @@ to{opacity:1;transform:translateY(0)}
   .sidebar{position:static;width:100%;display:grid;grid-template-columns:1fr auto;gap:8px 12px;padding:11px var(--gutter) 8px;overflow:visible}
   .brand{padding:0;font-size:20px}
   .brand img{width:36px;height:36px}
-  .sidebar nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+  .sidebar nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
   .nav-item{justify-content:center;min-height:42px;padding:5px 3px;margin:0;font-size:13px}
   .nav-item small{margin-left:0}
   .nav-item.active::before{inset:auto 15% -1px;width:auto;height:2px}
@@ -296,6 +296,7 @@ to{opacity:1;transform:translateY(0)}
 @media(max-width:680px){
   :root{--gutter:14px}
   .sidebar{gap:6px 12px}
+  .sidebar nav{grid-template-columns:repeat(3,minmax(0,1fr))}
   .settings-link{font-size:12px;padding:4px 6px}
   .nav-item{font-size:12px;gap:3px}
   .nav-item>span{display:none}
@@ -375,7 +376,6 @@ to{opacity:1;transform:translateY(0)}
 .short-mate-options label{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px;font-size:12px}
 .teaching-source{margin-bottom:18px}
 .position-line{font-size:13px;line-height:2;margin:15px 0}
-.position-ai-report{border-top:1px solid var(--line);padding-top:20px;margin-top:20px;overflow-wrap:anywhere}
 #position-conclusion{font-size:17px;line-height:1.8}
 #position-playback{width:100%}
 @media(max-width:900px){.import-layout{grid-template-columns:1fr}.import-original{min-height:0}#position-image-preview{max-height:480px}.import-options .button{flex:1 1 180px}}
@@ -505,7 +505,7 @@ body.nav-collapsed #toast{left:50%}
 .panel-handle::before{content:"";width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg)}
 .panel-handle:hover,.panel-handle:focus-visible{background:var(--green-light)}
 #nav-toggle{position:fixed;z-index:4;top:50%;left:0;transform:translateY(-50%);border-radius:0 6px 6px 0}
-#nav-toggle[aria-expanded="true"]::before,#game-analysis-toggle[aria-expanded="false"]::before{transform:rotate(135deg)}
+#nav-toggle[aria-expanded="true"]::before,.game-panel-toggle[aria-expanded="false"]::before{transform:rotate(135deg)}
 @media(min-width:901px){
   .sidebar{transform:translateX(calc(var(--nav-reveal-width) - var(--sidebar-width)));transition:transform .16s ease-out}
   .workspace{margin-left:var(--nav-reveal-width);transition:margin-left .16s ease-out}
@@ -515,14 +515,25 @@ body.nav-collapsed #toast{left:50%}
 @media(max-width:900px){body.nav-collapsed .sidebar{display:none}}
 @media(prefers-reduced-motion:reduce){:is(.sidebar,.workspace,#nav-toggle){transition:none}}
 body:has(#view-games:not([hidden])) main{max-width:none}
-#game-content{--game-board-bottom-gap:20px;--game-analysis-rail:32px;--game-analysis-width:0px}
-#game-content[data-layout="wide"]{position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--game-analysis-rail) var(--game-analysis-width);align-items:start}
-#game-content[data-layout="stacked"]{display:block}
-.game-board-card,#game-analysis{min-width:0}
-#game-content[data-layout="wide"] #game-analysis{position:absolute;grid-area:1 / 3 / 2 / 4;inset:0 0 var(--game-board-bottom-gap);margin:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
-#game-content[data-layout="stacked"] #game-analysis-stack-toggle{margin:0 0 10px}
+#game-content{--game-board-bottom-gap:20px;--game-panel-rail:32px;--game-analysis-width:0px;--game-coach-width:0px}
+#game-content:is([data-layout="wide"],[data-layout="triple"]){position:relative;display:grid;align-items:start}
+#game-content[data-layout="wide"]{grid-template-columns:minmax(0,1fr) var(--game-panel-rail) var(--game-analysis-width)}
+#game-content[data-layout="triple"]{grid-template-columns:minmax(0,1fr) var(--game-panel-rail) var(--game-analysis-width) var(--game-panel-rail) var(--game-coach-width)}
+.game-board-card,#game-analysis,#game-coach{min-width:0}
+#game-content:is([data-layout="wide"],[data-layout="triple"]) #game-analysis,
+#game-content[data-layout="triple"] #game-coach{position:absolute;inset:0 0 var(--game-board-bottom-gap);margin:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#game-content:is([data-layout="wide"],[data-layout="triple"]) #game-analysis{grid-area:1 / 3 / 2 / 4}
+#game-content[data-layout="triple"] #game-coach{grid-area:1 / 5 / 2 / 6}
+#game-analysis-rail{grid-area:1 / 2 / 2 / 3}
+#game-coach-rail{grid-area:1 / 4 / 2 / 5}
+#game-content[data-layout="wide"] :is(#game-coach,#game-coach-stack-toggle){grid-column:1/-1}
+.game-stack-toggle{justify-self:start;margin:0 0 10px}
+#game-coach{margin-top:0}
+#game-coach-report{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+#game-coach :is(p,summary){overflow-wrap:anywhere}
+#game-coach-status:empty{display:none}
 #game-analysis>details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
-#game-analysis details>summary{cursor:pointer;color:var(--green);padding:4px 0}
+:is(#game-analysis,#game-coach) details>summary{cursor:pointer;color:var(--green);padding:4px 0}
 #game-analysis :is(p,button){overflow-wrap:anywhere}
 #game-analysis .import-options{margin-top:8px}
 #position-recommendation:empty,#position-action-status:empty,#position-fen-status:empty{display:none}
@@ -540,7 +551,7 @@ body:has(#view-games:not([hidden])) main{max-width:none}
 .game-analysis-splitter{position:absolute;inset:0;cursor:col-resize;border-radius:6px}
 .game-analysis-splitter::before{content:"";position:absolute;inset:0 calc(50% - 1px);background:#cdd6ca;border-radius:2px}
 .game-analysis-splitter:hover::before,.game-analysis-splitter:focus-visible::before{background:var(--green)}
-#game-analysis-toggle{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%)}
+.game-panel-toggle{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%)}
 .game-picker-toggle{display:flex;align-items:center;gap:8px;min-height:32px;margin:0 auto 8px;padding:4px 14px;width:auto;height:auto;font-size:13px;cursor:ns-resize}
 .game-picker-toggle::before{transform:rotate(45deg);margin-top:-3px}
 .game-picker-toggle[aria-expanded="true"]::before{transform:rotate(225deg);margin-top:3px}

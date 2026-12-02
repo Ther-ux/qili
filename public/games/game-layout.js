@@ -1,7 +1,6 @@
 const BOARD_MIN = 420;
 const PANEL_MIN = 300;
 const RAIL_WIDTH = 32;
-const DEFAULT_WIDTH = 380;
 const SNAP_CLOSED = 115;
 const NAV_DRAG_THRESHOLD = 40;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -106,71 +105,100 @@ export function mountGamePicker(panel, handle) {
 export function mountGameLayout() {
   const $ = id => document.getElementById(id);
   const workspace = $('game-content');
-  const stackToggle = $('game-analysis-stack-toggle');
-  const rail = $('game-analysis-rail');
-  const splitter = $('game-analysis-splitter');
-  const toggle = $('game-analysis-toggle');
-  const analysis = $('game-analysis');
+  let mode = 'stacked', budget = 0;
 
-  let preferredWidth = DEFAULT_WIDTH, width = 0, maxWidth = 0;
-  let desktopOpen = true, stackedOpen = true, stacked = false;
+  function createPanel(name, label, minimum, preferred) {
+    const id = 'game-' + name;
+    return {
+      name, label, minimum, preferred, width: 0, open: true,
+      content: $(id), rail: $(id + '-rail'), splitter: $(id + '-splitter'),
+      toggle: $(id + '-toggle'), stackToggle: $(id + '-stack-toggle')
+    };
+  }
+
+  const analysis = createPanel('analysis', '局面分析', 300, 380);
+  const coach = createPanel('coach', '教练讲解', 280, 340);
+  const analysisBeside = () => mode !== 'stacked';
+  const coachBeside = () => mode === 'triple';
+  const capacity = (panel, other) => Math.max(panel.minimum, budget - other.width);
+
+  function renderPanel(panel, beside, available) {
+    const { content, rail, splitter, toggle, stackToggle, open, label, width } = panel;
+    workspace.style.setProperty('--game-' + panel.name + '-width', width + 'px');
+    content.hidden = !open;
+    rail.hidden = !beside;
+    stackToggle.hidden = beside;
+    splitter.setAttribute('aria-valuenow', String(width));
+    splitter.setAttribute('aria-valuemax', String(available));
+    splitter.setAttribute('aria-valuetext', width ? width + ' 像素' : label + '已收起');
+    setHandleLabel(toggle, open, (open ? '收起' : '展开') + label);
+    stackToggle.setAttribute('aria-expanded', String(open));
+    stackToggle.textContent = (open ? '收起' : '展开') + label;
+  }
 
   function render() {
-    const open = stacked ? stackedOpen : desktopOpen;
-    width = !stacked && open ? clamp(preferredWidth, PANEL_MIN, maxWidth) : 0;
-    workspace.dataset.layout = stacked ? 'stacked' : 'wide';
-    workspace.style.setProperty('--game-analysis-width', width + 'px');
-    analysis.hidden = !open;
-    stackToggle.hidden = !stacked;
-    rail.hidden = stacked;
-    splitter.setAttribute('aria-valuenow', String(width));
-    splitter.setAttribute('aria-valuemax', String(maxWidth));
-    splitter.setAttribute('aria-valuetext', width ? width + ' 像素' : '分析栏已收起');
-    setHandleLabel(toggle, desktopOpen, desktopOpen ? '收起分析栏' : '展开分析栏');
-    stackToggle.setAttribute('aria-expanded', String(stackedOpen));
-    stackToggle.textContent = stackedOpen ? '收起局面分析' : '展开局面分析';
+    const reserve = analysis.open ? analysis.minimum : 0;
+    coach.width = coachBeside() && coach.open ? clamp(coach.preferred, coach.minimum, budget - reserve) : 0;
+    analysis.width = analysisBeside() && analysis.open
+      ? clamp(analysis.preferred, analysis.minimum, budget - coach.width) : 0;
+    workspace.dataset.layout = mode;
+    renderPanel(analysis, analysisBeside(), capacity(analysis, coach));
+    renderPanel(coach, coachBeside(), capacity(coach, analysis));
   }
 
   function measure() {
-    const available = workspace.getBoundingClientRect().width;
-    if (!available) return;
-    maxWidth = Math.max(0, Math.floor(available - RAIL_WIDTH - BOARD_MIN));
-    stacked = maxWidth < PANEL_MIN;
+    const available = Math.floor(workspace.getBoundingClientRect().width) - BOARD_MIN;
+    const navCollapsed = document.body.classList.contains('nav-collapsed');
+    if (navCollapsed && available >= analysis.minimum + coach.minimum + 2 * RAIL_WIDTH) {
+      mode = 'triple';
+      budget = available - 2 * RAIL_WIDTH;
+    } else if (available >= analysis.minimum + RAIL_WIDTH) {
+      mode = 'wide';
+      budget = available - RAIL_WIDTH;
+    } else {
+      mode = 'stacked';
+      budget = 0;
+    }
     render();
+  }
+
+  function bindPanel(panel, other, beside) {
+    panel.toggle.onclick = panel.stackToggle.onclick = () => {
+      panel.open = !panel.open;
+      render();
+    };
+
+    function resize(target) {
+      panel.open = target >= SNAP_CLOSED;
+      if (panel.open) panel.preferred = clamp(target, panel.minimum, capacity(panel, other));
+      render();
+    }
+
+    trackPanelDrag(panel.rail, {
+      start: () => beside() ? { width: panel.width, preferred: panel.preferred } : null,
+      move(delta, initial) {
+        if (!beside()) return;
+        const target = initial.width - delta;
+        if (target < SNAP_CLOSED) panel.preferred = initial.preferred;
+        resize(target);
+      }
+    });
+    panel.splitter.addEventListener('keydown', event => {
+      const targets = {
+        ArrowLeft: panel.width ? panel.width + 32 : panel.preferred,
+        ArrowRight: panel.width <= panel.minimum ? 0 : panel.width - 32,
+        Home: 0,
+        End: capacity(panel, other)
+      };
+      if (!(event.key in targets)) return;
+      event.preventDefault();
+      resize(targets[event.key]);
+    });
   }
 
   mountNavigationHandle($('site-nav'), $('nav-toggle'), measure);
-  stackToggle.onclick = () => {
-    stackedOpen = !stackedOpen;
-    render();
-  };
-  toggle.onclick = () => {
-    desktopOpen = !desktopOpen;
-    render();
-  };
-
-  function resize(target) {
-    desktopOpen = target >= SNAP_CLOSED;
-    if (desktopOpen) preferredWidth = clamp(target, PANEL_MIN, maxWidth);
-    render();
-  }
-
-  trackPanelDrag(rail, {
-    start: () => stacked ? null : { width, preferredWidth },
-    move(delta, initial) {
-      if (stacked) return;
-      const target = initial.width - delta;
-      if (target < SNAP_CLOSED) preferredWidth = initial.preferredWidth;
-      resize(target);
-    }
-  });
-  splitter.addEventListener('keydown', event => {
-    const targets = { ArrowLeft: width ? width + 32 : preferredWidth, ArrowRight: width <= PANEL_MIN ? 0 : width - 32, Home: 0, End: maxWidth };
-    if (!(event.key in targets)) return;
-    event.preventDefault();
-    resize(targets[event.key]);
-  });
-
+  bindPanel(analysis, coach, analysisBeside);
+  bindPanel(coach, analysis, coachBeside);
   if (window.ResizeObserver) new window.ResizeObserver(measure).observe(workspace);
   else window.addEventListener('resize', measure);
   render();
