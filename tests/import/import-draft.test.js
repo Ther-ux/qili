@@ -64,15 +64,14 @@ test('reload resumes the actual position and restores a completed DS explanation
   },true,factory);
   first.$('position-example').onclick();first.$('position-confirm').checked=true;
   await first.$('position-save').onclick();await first.$('position-open-game').onclick();
-  first.$('position-depth').value='2';
   await first.$('position-solve').onclick();await first.$('position-explain').onclick();
-  first.$('position-playback').value='2';first.$('position-playback').onchange({target:first.$('position-playback')});
+  await first.$('position-line').querySelector('[data-step="2"]').onclick();
   const draft=first.save();assert.ok(!JSON.stringify(draft).includes(settings.apiKey));first.close();
   const fresh=await page(t,draft,async()=>assert.fail('Reload must not call any API'),false,factory);
   await fresh.games.show();
-  assert.equal(fresh.session.canCall(),false);assert.equal(fresh.$('position-fen').value,fen);
-  assert.equal(fresh.$('position-report').hidden,false);assert.equal(fresh.$('position-playback').value,'0');
-  assert.equal(fresh.$('position-ai-report').hidden,false);assert.match(fresh.$('position-walkthrough').querySelector('.teaching-source').textContent,/DS 逐步讲解/);
+  assert.equal(fresh.session.canCall(),false);assert.equal(fresh.$('position-fen').value,report.line[1].afterFen);
+  assert.equal(fresh.$('position-report').hidden,false);assert.equal(fresh.$('position-line').querySelector('[aria-current=step]').dataset.step, '2');
+  assert.equal(fresh.$('position-ai-report').hidden,false);assert.match(fresh.$('position-ai-content').textContent,/DS 逐步讲解/);
   assert.equal(fresh.$('position-explain').disabled,true);assert.equal(fresh.$('position-solve').getAttribute('aria-busy'),'false');assert.equal(calls,1);
 });
 
@@ -89,8 +88,8 @@ test('reloading during analysis restores a usable board and reference line witho
   const fresh=await page(t,draft,async()=>assert.fail('No automatic retry after reload'),false,factory);
   await fresh.games.show();
   assert.equal(fresh.$('position-report').hidden,false);assert.equal(fresh.$('position-ai-report').hidden,true);
-  assert.equal(fresh.$('position-walkthrough').textContent,'');assert.equal(fresh.$('position-solve').disabled,false);
-  assert.equal(fresh.$('position-solve').getAttribute('aria-busy'),'false');assert.match(fresh.$('position-action-status').textContent,/已恢复/);
+  assert.equal(fresh.$('position-ai-content').textContent,'');assert.equal(fresh.$('position-solve').disabled,false);
+  assert.equal(fresh.$('position-solve').getAttribute('aria-busy'),'false');assert.equal(fresh.$('position-action-status').textContent,'');
   fresh.$('position-clear').onclick(); const cleared=fresh.save();fresh.close();
   const empty=await page(t,cleared,async()=>assert.fail('No request on empty draft'));
   assert.equal(empty.$('position-confirm').checked,false);
@@ -123,6 +122,7 @@ test('selecting another game discards a late report and keeps both games indepen
   assert.notEqual(played, fen);
   assert.match($('game-turn').textContent, /黑方/);
   const request = $('position-solve').onclick();
+  await Promise.resolve();
   assert.equal(analyzed, played);
   select(second);
   assert.equal($('position-fen').value, fen);
@@ -165,8 +165,7 @@ test('a confirmed old draft carries its analysis into the newly saved game', asy
   await $('position-save').onclick();
   await $('position-open-game').onclick();
   assert.equal($('position-report').hidden, false);
-  assert.equal($('position-playback').value, '0');
-  assert.equal($('position-depth').value, '2');
+  assert.equal($('position-origin').getAttribute('aria-current'), 'step');
 });
 
 test('FEN import changes the active practice position and a finished game blocks further moves', async t => {
@@ -179,7 +178,6 @@ test('FEN import changes the active practice position and a finished game blocks
   const { $, dom } = current;
   const terminal = '1R2ka3/R8/9/9/9/4P4/9/9/9/4K4 b - - 0 1';
   $('position-fen').value = terminal;
-  $('position-fen').oninput();
   await $('position-load-fen').onclick();
   assert.equal($('position-fen').value, terminal);
   assert.equal($('game-board').getAttribute('aria-disabled'), 'true');
@@ -277,9 +275,11 @@ test('actual checkmate shows the winning side until the mate is undone', async t
   const preview = await games.saveGame({ title: '参考线路', fen });
   await games.show(preview.id);
   await $('position-solve').onclick();
-  $('position-playback').value = '3';
-  $('position-playback').onchange({ target: $('position-playback') });
-  assert.match($('game-caption').textContent, /参考线路.*绝杀/);
+  await $('position-line').querySelector('[data-step="3"]').onclick();
+  assert.match($('game-caption').textContent, /我方已胜.*绝杀/);
+  assert.equal(stage.dataset.mate, 'red');
+  assert.equal($('game-move-count').textContent, '3 步');
+  await $('game-undo').onclick();
   assert.equal(stage.dataset.mate, undefined);
 
   const cases = [
@@ -306,4 +306,176 @@ test('actual checkmate shows the winning side until the mate is undone', async t
   await games.show(game.id);
   assert.match($('game-caption').textContent, /困毙/);
   assert.equal(stage.dataset.mate, undefined);
+});
+
+const practiceFen = '4k4/9/9/9/9/8R/P8/9/9/3K5 w - - 0 1';
+const practiceMoves = ['a3a4', 'e9f9', 'i4f4', 'f9e9', 'f4f5'];
+const practiceReport = () => buildImportedReport(practiceFen, { status: 'not-found', maxMoves: 3, line: [] },
+  { bestMove: practiceMoves[0], pv: practiceMoves });
+const settle = () => new Promise(resolve => setImmediate(resolve));
+function playMove(page, move) {
+  for (const square of [move.slice(0, 2), move.slice(2)]) {
+    // SVG nodes in jsdom need a dispatched mouse event.
+    page.$('game-board').querySelector('[data-square="' + square + '"]').dispatchEvent(new page.dom.window.MouseEvent('click'));
+  }
+  return settle();
+}
+const adopt = (page, step) => page.$('position-line').querySelector('[data-step="' + step + '"]').onclick();
+
+test('adopting the third reference move writes it to the playable board and continues through reload', async t => {
+  const report = practiceReport(), factory = memoryFactory();
+  const first = await page(t, null, async (path, { fen }) => {
+    assert.equal(path, '/api/import/solve');
+    assert.equal(fen, practiceFen);
+    return report;
+  }, false, factory);
+  const game = await first.games.saveGame({ title: '车一平四', fen: practiceFen });
+  await first.games.show(game.id);
+  await first.$('position-solve').onclick();
+  await adopt(first, 3);
+  assert.match(first.$('game-board').querySelector('[data-square=i4]').getAttribute('aria-label'), /空位/);
+  assert.match(first.$('game-board').querySelector('[data-square=f4]').getAttribute('aria-label'), /车/);
+  assert.equal(first.$('game-move-count').textContent, '3 步');
+  assert.match(first.$('game-caption').textContent, /将军.*黑方/);
+  assert.match(first.$('game-moves').lastElementChild.textContent, /车一平四.*i4 → f4/);
+  await playMove(first, 'f9e9');
+  assert.equal(first.$('game-move-count').textContent, '4 步');
+  await first.$('game-undo').onclick();
+  assert.equal(first.$('game-move-count').textContent, '3 步');
+  await first.$('game-redo').onclick();
+  assert.equal(first.$('position-fen').value, report.line[3].afterFen);
+  const saved = first.save();
+  first.close();
+
+  const fresh = await page(t, saved, async () => assert.fail('Reload must stay local'), false, factory);
+  await fresh.games.show(game.id);
+  assert.equal(fresh.$('game-move-count').textContent, '4 步');
+  assert.equal(fresh.$('position-fen').value, report.line[3].afterFen);
+  await adopt(fresh, 1);
+  assert.equal(fresh.$('game-move-count').textContent, '1 步');
+});
+
+test('reference jumps replace the continuation from the two real moves at the analysis origin', async t => {
+  const current = await page(t, null, async (path, data) => {
+    assert.equal(path, '/api/import/solve');
+    assert.deepEqual(data, { fen: practiceFen });
+    return practiceReport();
+  });
+  const game = await current.games.saveGame({ title: '先走两手', fen: '9/4k4/9/9/9/9/P7R/9/9/3K5 w - - 0 1' });
+  await current.games.show(game.id);
+  await playMove(current, 'i3i4');
+  await playMove(current, 'e8e9');
+  assert.equal(current.$('position-fen').value, practiceFen);
+  await current.$('position-solve').onclick();
+  assert.match(current.$('position-report-origin').textContent, /第 2 手/);
+  for (const [step, count] of [[3, 5], [1, 3], [5, 7], [5, 7]]) {
+    await adopt(current, step);
+    assert.equal(current.$('game-move-count').textContent, count + ' 步');
+    assert.deepEqual((await current.gameStore.list())[0].line.moves.slice(0, 2).map(entry => entry.move), ['i3i4', 'e8e9']);
+  }
+  await current.$('position-origin').onclick();
+  assert.equal(current.$('game-move-count').textContent, '2 步');
+  assert.equal(current.$('position-fen').value, practiceFen);
+});
+
+test('moving while local analysis is pending replaces its request with an analysis of the board now shown', async t => {
+  let release;
+  const requests = [];
+  const current = await page(t, null, async (path, { fen }) => {
+    requests.push(fen);
+    if (requests.length === 1) return new Promise(resolve => { release = resolve; });
+    return buildImportedReport(fen, searchImportedMate(fen));
+  });
+  await current.games.show((await current.games.saveGame({ title: '请求顺序', fen: practiceFen })).id);
+  const stale = current.$('position-solve').onclick();
+  await Promise.resolve();
+  await playMove(current, 'a3a4');
+  const newest = current.$('position-fen').value;
+  const running = current.$('position-solve').onclick();
+  release(practiceReport());
+  await stale;
+  await running;
+  assert.deepEqual(requests, [practiceFen, newest]);
+  assert.equal(current.$('position-report').hidden, false);
+  assert.match(current.$('position-report-origin').textContent, /第 1 手/);
+});
+
+test('perspective changes presentation for a terminal board, proof and an engine-only winning line', async t => {
+  const forced = localReport();
+  const moves = forced.line.map(step => step.move);
+  const sample = buildImportedReport(fen, { maxMoves: 3, status: 'not-found', line: [] }, { bestMove: moves[0], pv: moves });
+  const terminal = buildImportedReport(forced.line.at(-1).afterFen, { maxMoves: 3, status: 'terminal', line: [] });
+  const stalemate = buildImportedReport('3k5/4R4/2P6/9/2C6/9/9/9/9/5K3 b - - 0 1', { maxMoves: 3, status: 'terminal', line: [] });
+  let response, requests = 0;
+  const current = await page(t, null, async () => { requests++; return response; });
+  const { $, games } = current;
+  const cases = [
+    [forced, '我方可强制将杀', '对方可强制将杀'],
+    [sample, '按此参考线路，我方最终将杀', '按此参考线路，对方最终将杀'],
+    [terminal, '我方已胜 · 绝杀', '我方已负 · 绝杀'],
+    [stalemate, '我方已胜 · 困毙', '我方已负 · 困毙']
+  ];
+  for (const [report, red, black] of cases) {
+    response = report;
+    await games.show((await games.saveGame({ title: '视角', fen: report.fen })).id);
+    await $('game-side-red').onclick();
+    $('game-flip').onclick();
+    await $('position-solve').onclick();
+    assert.equal($('position-conclusion').textContent, red);
+    const positionBefore = $('position-fen').value;
+    const square = $('game-board').querySelector('[data-square=i4]');
+    const coordinates = square.getAttribute('transform');
+    await $('game-side-black').onclick();
+    assert.equal($('position-conclusion').textContent, black);
+    assert.equal($('position-fen').value, positionBefore);
+    assert.equal(square.getAttribute('transform'), coordinates);
+    if (report.recommendation) assert.match($('position-recommendation').textContent, /对方推荐着法/);
+    assert.match($('game-perspective-turn').textContent, new RegExp('我执黑方 · 当前' + (report.turn === 'w' ? '红' : '黑') + '方行棋'));
+  }
+  assert.equal(requests, cases.length);
+  assert.equal((await current.gameStore.list()).find(game => game.initialFen === stalemate.fen).playerSide, 'b');
+});
+
+test('a black-to-move reference starts in the black column and reads in actual ply order', async t => {
+  const root = practiceReport().line[0].afterFen;
+  const moves = practiceMoves.slice(1);
+  const report = buildImportedReport(root, { status: 'not-found', maxMoves: 3, line: [] }, { bestMove: moves[0], pv: moves });
+  const current = await page(t, null, async () => report);
+  const { $ } = current;
+  await current.games.show((await current.games.saveGame({ title: '黑先', fen: root })).id);
+  assert.equal($('game-side-black').getAttribute('aria-pressed'), 'true');
+  await $('position-solve').onclick();
+  const rows = $('position-line').rows;
+  assert.equal(rows[0].cells[1].textContent, '');
+  assert.equal(rows[0].cells[2].firstChild.dataset.step, '1');
+  assert.equal(rows[1].cells[1].firstChild.dataset.step, '2');
+});
+
+test('new game supports manual placement, a FEN preset and independent initial turn', async t => {
+  const current = await page(t, null, async (path, data) => {
+    assert.equal(path, '/api/import/validate');
+    return validateImportedPosition(data.fen);
+  });
+  const { $, dom } = current;
+  const dialog = $('game-editor');
+  dialog.showModal = () => dialog.setAttribute('open', '');
+  dialog.close = () => dialog.removeAttribute('open');
+  $('game-new').onclick();
+  $('game-editor-name').value = '手动摆棋';
+  for (const [piece, square] of [['K', 'd0'], ['k', 'e9'], ['R', 'i4']]) {
+    $('game-editor-palette').querySelector('[data-piece=' + piece + ']').click();
+    $('game-editor-board').querySelector('[data-square=' + square + ']').dispatchEvent(new dom.window.MouseEvent('click'));
+  }
+  $('game-editor-turn').value = 'b';
+  await $('game-editor-save').onclick();
+  assert.equal(dialog.open, false);
+  assert.equal($('game-title').textContent, '手动摆棋');
+  assert.equal($('game-side-black').getAttribute('aria-pressed'), 'true');
+  $('game-new').onclick();
+  $('game-editor-fen').value = practiceFen;
+  await $('game-editor-load').onclick();
+  $('game-editor-name').value = 'FEN 新局';
+  await $('game-editor-save').onclick();
+  assert.equal($('position-fen').value, practiceFen);
+  assert.equal($('game-select').options.length, 2);
 });

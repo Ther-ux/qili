@@ -153,7 +153,7 @@ test('local replay never changes the exercise board and previously viewed answer
   assert.match($('feedback').textContent,/本次为提示后完成/);assert.match($('complete-count').textContent,/0 \/ 20/);
 });
 
-test('sandbox calls synchronize pending, failure, advisory success and success in training and imports',async t=>{
+test('sandbox calls synchronize pending, failure, advisory success and success in training and saved-game explanations',async t=>{
   let mode='failure',release;
   const {$,apply,until}=await page(t,async(url,options)=>{
     const context=JSON.parse(JSON.parse(options.body).messages[1].content);
@@ -176,10 +176,12 @@ test('sandbox calls synchronize pending, failure, advisory success and success i
   document.querySelector('[data-view="import"]').onclick();$('position-example').onclick();
   $('position-confirm').checked=true;$('position-confirm').onchange();await $('position-save').onclick();
   $('position-open-game').onclick();await until(()=>!$('game-content').hidden);
-  await $('position-solve').onclick();$('position-study').click();
-  const imported=$('position-walkthrough');mode='failure';release=null;click(imported,'AI 分析当前局面');
+  await $('position-solve').onclick();
+  mode='failure';release=null;
+  const explain=$('position-explain').onclick();
   await until(()=>Boolean(release));checkGlobal('pending');release();
-  await until(()=>imported.querySelector('.study-status').dataset.state==='error');checkGlobal('error');
+  await explain;
+  assert.equal($('position-action-status').dataset.state,'error');checkGlobal('error');
   assert.match($('position-fen').value,/ w /);
 });
 
@@ -252,7 +254,7 @@ test('connection and data settings contain learning records and all API controls
   for (const id of ['export-button', 'import-file', 'api-key-input', 'model-select', 'api-remember', 'test-api-button', 'api-test-status']) {
     assert.ok(dialog.contains($(id)), id);
   }
-  assert.equal(dom.window.document.querySelectorAll('dialog').length, 2);
+  assert.equal(dom.window.document.querySelectorAll('dialog[open]').length, 1);
   $('api-key-input').value = 'typed-not-applied';
   dialog.dispatchEvent(new dom.window.Event('close'));
   assert.equal($('api-key-input').value, '');

@@ -97,6 +97,7 @@
           <label class="field-label" for="game-select">选择对局</label>
           <div class="game-select-row">
             <select id="game-select" disabled></select>
+            <button id="game-new" type="button" class="button primary">新建对局</button>
             <button id="game-rename" type="button" class="button secondary" aria-controls="game-rename-form" aria-expanded="false" disabled>更改名称</button>
           </div>
           <form id="game-rename-form" class="game-rename-form" hidden>
@@ -112,6 +113,27 @@
           <p id="game-library-status" class="caption" role="status">正在读取本机对局…</p>
           <button id="game-open-import" class="button secondary" hidden>前往图片残局</button>
         </section>
+        <dialog id="game-editor" aria-labelledby="game-editor-title">
+          <h2 id="game-editor-title">新建对局</h2>
+          <label class="field-label" for="game-editor-name">对局名称</label>
+          <input id="game-editor-name" maxlength="120" placeholder="新对局">
+          <div class="board-wrap"><svg id="game-editor-board" viewBox="0 0 540 600" role="group" aria-label="摆棋棋盘"></svg></div>
+          <div id="game-editor-palette" class="position-palette" role="group" aria-label="选择棋子"></div>
+          <div class="import-options">
+            <label>初始行棋方<select id="game-editor-turn"><option value="w">红方</option><option value="b">黑方</option></select></label>
+            <button id="game-editor-standard" class="text-button" type="button">摆成标准开局</button>
+            <button id="game-editor-clear" class="text-button" type="button">清空棋盘</button>
+          </div>
+          <details><summary>导入 FEN</summary><label class="field-label" for="game-editor-fen">FEN 文本</label>
+            <textarea id="game-editor-fen" rows="2" maxlength="220" spellcheck="false"></textarea>
+            <button id="game-editor-load" type="button" class="button secondary">导入到摆棋棋盘</button>
+          </details>
+          <p id="game-editor-status" role="status" class="import-status"></p>
+          <div class="import-options">
+            <button id="game-editor-save" type="button" class="button primary">保存对局</button>
+            <button id="game-editor-cancel" type="button" class="button secondary">取消</button>
+          </div>
+        </dialog>
         <div id="game-content" hidden>
           <section class="board-card game-board-card" aria-label="对局练习棋盘">
             <div class="board-toolbar"><div class="board-heading"><strong>练习棋盘</strong><span id="game-title" class="muted"></span></div><span class="turn-badge" id="game-turn"></span><button id="game-flip" class="icon-button" title="翻转棋盘" aria-label="翻转棋盘" aria-pressed="false">⇅</button></div>
@@ -121,7 +143,7 @@
               <svg id="game-board" viewBox="0 28 540 560" role="group" aria-label="对局练习棋盘" aria-describedby="game-caption game-keyboard-help"></svg>
               <span class="game-mate-label" id="game-mate-winner" aria-hidden="true"><span class="game-mate-glyph" id="game-mate-side"></span><span class="game-mate-glyph">勝</span></span>
             </div>
-            <div class="board-footer"><span id="game-caption"></span><button id="position-origin" class="text-button" hidden>返回实走局面</button>
+            <div class="board-footer"><span id="game-caption"></span>
               <div id="game-actions" class="game-actions" role="group" aria-label="走棋操作">
                 <button id="game-undo" class="text-button" disabled>悔棋</button>
                 <button id="game-redo" class="text-button" disabled>重做</button>
@@ -135,8 +157,39 @@
               <ol id="game-moves" aria-label="红黑双方走棋记录" tabindex="0" hidden></ol>
             </details>
           </section>
-          <section class="plain-card import-controls"><details><summary>FEN 文本导入 / 复制当前局面</summary><label class="field-label" for="position-fen">当前局面 FEN</label><textarea id="position-fen" rows="3" maxlength="220" spellcheck="false"></textarea><button id="position-load-fen" class="button secondary">导入 FEN</button></details><div class="import-options"><button id="position-solve" aria-describedby="position-action-status" class="button primary" disabled>分析当前局面（本地，无需 Key）</button><button id="position-explain" class="button secondary" disabled>DS 逐步讲解（1 次调用）</button><button id="position-export" class="button secondary" disabled>导出分析</button></div><p id="position-action-status" class="import-status" role="status" aria-live="polite">点击“分析当前局面”查看规则核验与引擎参考。</p><details class="short-mate-options"><summary>高级：短杀验证范围</summary><label>最多轮到行棋方走几次？<select id="position-depth"><option value="1">1 次（每次都将军）</option><option value="2">2 次（每次都将军）</option><option value="3" selected>3 次（每次都将军）</option></select></label><p class="caption">例如红先 3 次：红走、黑应、红走、黑应、红走。这是额外的连续将军短杀检查，不限制引擎参考线路或 DS 讲解步数。未找到短杀不等于和棋；引擎参考不等于完整必胜证明。</p></details><p class="caption">先分析当前局面，查看本地核验和引擎参考；再点击“DS 逐步讲解”，生成走棋原因、对手应对和局面结果。DS 按钮灰色时，先在「连接与数据设置」中应用 Key。</p></section>
-          <section id="position-report" class="plain-card" role="region" aria-labelledby="position-conclusion" tabindex="-1" hidden><p id="position-proof-label" class="eyebrow"></p><h2 id="position-conclusion"></h2><p id="position-engine-detail" class="small muted"></p><label class="field-label" for="position-playback">4. 逐步查看参考线路</label><select id="position-playback" aria-label="残局解法步骤"></select><ol id="position-line" class="position-line"></ol><div id="position-evidence"></div><button id="position-study" class="button secondary" disabled>从当前参考局面开始摆谱</button><section id="position-ai-report" class="position-ai-report" hidden><h3>5. AI 解法讲解</h3><div id="position-ai-content"></div></section><div id="position-walkthrough" hidden></div></section>
+          <section id="game-analysis" class="plain-card" aria-labelledby="game-analysis-title">
+            <h2 id="game-analysis-title">局面分析</h2>
+            <div class="game-perspective" role="group" aria-label="选择我方">
+              <button id="game-side-red" class="button secondary" type="button" aria-pressed="false">我执红方</button>
+              <button id="game-side-black" class="button secondary" type="button" aria-pressed="false">我执黑方</button>
+            </div>
+            <p id="game-perspective-turn" class="caption"></p>
+            <button id="position-solve" aria-describedby="position-action-status" class="button primary" disabled>分析当前局面</button>
+            <p id="position-action-status" class="import-status" role="status" aria-live="polite"></p>
+            <div id="position-report" role="region" aria-labelledby="position-conclusion" hidden>
+              <p id="position-report-origin" class="caption"></p>
+              <h3 id="position-conclusion"></h3>
+              <p id="position-recommendation"></p>
+              <section id="position-reference" aria-labelledby="position-reference-title" hidden>
+                <h3 id="position-reference-title">参考线路</h3>
+                <button id="position-origin" type="button" class="text-button">分析起始局面</button>
+                <table class="game-reference-table"><thead><tr><th scope="col">回合</th><th scope="col">红方</th><th scope="col">黑方</th></tr></thead><tbody id="position-line"></tbody></table>
+              </section>
+            </div>
+            <div class="import-options">
+              <button id="position-explain" class="button secondary" disabled>DS 逐步讲解</button>
+              <button id="position-export" class="button secondary" disabled>导出分析</button>
+            </div>
+            <section id="position-ai-report" class="position-ai-report" aria-label="DS 逐步讲解" hidden><div id="position-ai-content"></div></section>
+            <details>
+              <summary>FEN 导入与复制</summary>
+              <label class="field-label" for="position-fen">FEN 文本</label>
+              <textarea id="position-fen" rows="3" maxlength="220" spellcheck="false"></textarea>
+              <div class="import-options"><button id="position-load-fen" class="button secondary">导入 FEN</button><button id="position-copy-fen" class="button secondary">复制当前 FEN</button></div>
+              <p id="position-fen-status" class="caption" role="status"></p>
+            </details>
+            <details id="position-details" hidden><summary>分析详情</summary><p id="position-engine-detail"></p><div id="position-evidence"></div></details>
+          </section>
         </div>
       </section>
       <section id="view-mistakes" class="view" hidden><div class="page-heading"><div><h1 tabindex="-1">我的错题</h1><p class="muted">只保存在当前浏览器；可在设置中导出备份。</p></div></div><div id="mistake-list" class="item-grid"></div></section>

@@ -1,138 +1,249 @@
-import { createImportDraftStore } from '../import/import-draft.js';
-import { mountWalkthrough } from '../walkthrough/walkthrough-view.js';
+import { parseFen } from '../vendor/xiangqi.js';
+import { createImportDraftStore, omitCredentials } from '../import/import-draft.js';
 
 const $ = id => document.getElementById(id);
+const sideName = side => side === 'w' ? '红方' : '黑方';
+const winnerOf = status => ({ red_win: 'w', black_win: 'b' })[status?.state];
+const atCursor = line => line.moves.slice(0, line.cursor);
+const endingMark = step => step.outcome?.reason || (step.checking ? '将军' : '');
+
 function el(tag, text, className) {
   const node = document.createElement(tag);
-  node.textContent = text;
+  if (text !== undefined) node.textContent = text;
   if (className) node.className = className;
   return node;
+}
+
+function samePath(left, right) {
+  return Boolean(left && right && left.baseFen === right.baseFen && left.baseLastMove === right.baseLastMove &&
+    left.cursor === right.cursor && atCursor(left).every((entry, index) => entry.move === right.moves[index]?.move));
+}
+
+function referenceEntries(report) {
+  return report.line.map(step => ({
+    fen: step.afterFen, move: step.move, side: step.side === '红' ? 'w' : 'b', notation: step.notation
+  }));
 }
 
 export function gameAnalysisStore(id) {
   return createImportDraftStore(() => window.sessionStorage, 'qili-game-analysis-v1:' + id);
 }
 
-export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, setModelBusy, setModelStatus, openApiDialog, applyFen, onPreview, isWriting }) {
-  let game = null, report = null, explanation = null, playback = 0, walkthrough = null;
-  let operation = null, pending = null;
+export function analysisConclusion(report, mySide) {
+  const team = side => side === mySide ? '我方' : '对方';
+  const winner = winnerOf(report.status);
+  if (winner) return (winner === mySide ? '我方已胜' : '我方已负') + ' · ' + report.status.reason;
+  if (report.proof.status === 'proven') return team(report.proof.attacker ?? report.turn) + '可强制将杀';
+  const last = report.line.at(-1);
+  if (last?.outcome?.reason === '绝杀' && winnerOf(last.outcome)) {
+    return '按此参考线路，' + team(winnerOf(last.outcome)) + '最终将杀';
+  }
+  const score = report.engine?.score;
+  if (score?.type === 'cp') {
+    if (score.value === 0 && !score.bound) return '引擎暂评接近平衡';
+    if (score.value !== 0 && !score.bound) {
+      const favored = score.value > 0 ? report.turn : report.turn === 'w' ? 'b' : 'w';
+      return '引擎暂评' + team(favored) + '占优';
+    }
+  }
+  if (report.recommendation) return '胜负尚未确定，可参考引擎着法';
+  return '胜负尚未确定，当前没有可靠推荐';
+}
 
-  function status(message, kind = 'idle') {
+export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, setModelBusy, setModelStatus, applyFen, adoptReference, isWriting }) {
+  let game = null, line = null, report = null, origin = null, explanation = null;
+  let pending = null, solveTail = Promise.resolve();
+  const side = () => game.playerSide ?? parseFen(game.initialFen).turn;
+
+  function status(message = '', kind = 'idle') {
     const note = $('position-action-status');
     note.textContent = message;
     note.dataset.state = kind;
   }
+
   function remember() {
-    if (!game) return;
-    gameAnalysisStore(game.id).save({
-      fen: game.currentFen, maxMoves: Number($('position-depth').value), report, explanation
+    if (game) gameAnalysisStore(game.id).save({
+      fen: report?.fen ?? game.currentFen, report, origin, explanation
     });
   }
+
+  function activeStep() {
+    if (!report || !origin || line.cursor < origin.cursor) return -1;
+    const index = line.cursor - origin.cursor;
+    const reference = referenceEntries(report);
+    if (index > reference.length) return -1;
+    const entries = [...origin.moves, ...reference.slice(0, index)];
+    const expected = index ? reference[index - 1].fen : report.fen;
+    return expected === game.currentFen && samePath(line, { ...origin, moves: entries, cursor: entries.length }) ? index : -1;
+  }
+
   function refresh() {
-    const locked = !game || isWriting() || Boolean(operation);
-    for (const id of ['position-fen', 'position-load-fen', 'position-depth', 'position-solve']) $(id).disabled = locked;
-    $('position-solve').textContent = operation === 'solve' ? '正在分析当前局面…' : '分析当前局面（本地，无需 Key）';
-    $('position-solve').setAttribute('aria-busy', String(operation === 'solve'));
-    $('position-explain').disabled = locked || modelBusy() || !report?.recommendation || !canUseModel();
+    const locked = !game || isWriting() || Boolean(pending);
+    $('position-load-fen').disabled = locked;
+    $('position-copy-fen').disabled = !game;
+    $('position-solve').disabled = locked;
+    const solving = pending?.kind === 'solve';
+    $('position-solve').textContent = solving ? '正在分析当前局面…' : '分析当前局面';
+    $('position-solve').setAttribute('aria-busy', String(solving));
+    $('position-explain').disabled = locked || modelBusy() || activeStep() < 0 || !report?.recommendation || !canUseModel();
     $('position-export').disabled = !report;
-    $('position-study').disabled = modelBusy() || !report?.walkthrough?.steps.length;
+    for (const id of ['game-side-red', 'game-side-black']) $(id).disabled = !game || isWriting();
+    for (const button of $('position-line').querySelectorAll('button')) button.disabled = isWriting();
+    $('position-origin').disabled = isWriting();
   }
-  function preview(step) {
-    playback = step;
-    $('position-playback').value = String(step);
-    const reference = report?.line[step - 1] || null;
-    onPreview(reference, step);
-  }
-  function showWalkthrough(data, studyOnly = false) {
-    walkthrough?.dispose();
-    walkthrough = null;
-    const root = $('position-walkthrough');
-    root.replaceChildren();
-    root.classList.remove('walkthrough', 'is-studying');
-    root.hidden = !data || (!studyOnly && data.teachingSource !== 'model');
-    if (!root.hidden) {
-      const step = playback;
-      walkthrough = mountWalkthrough(root, data, {
-        api, canUseModel, modelSettings, modelBusy, setModelBusy, setModelStatus, studyOnly,
-        ...(studyOnly ? { focusIndex: Math.max(0, step - 1), initialPhase: step ? 'after' : 'before' } : {}),
-        onExitStudy() { showWalkthrough(explanation?.walkthrough); },
-        onPosition(index, phase) { preview(index + (phase === 'after' ? 1 : 0)); }
-      });
-      if (!studyOnly && step) walkthrough.select(step - 1, 'after');
-    }
-  }
-  function discardExplanation() {
-    explanation = null;
-    $('position-ai-report').hidden = true;
-    $('position-ai-content').replaceChildren();
-    showWalkthrough(null);
-  }
-  function discardReport() {
-    discardExplanation();
-    report = null;
-    $('position-report').hidden = true;
-    preview(0);
-    remember();
-  }
-  function renderReport() {
-    $('position-report').hidden = false;
-    $('position-proof-label').textContent = { proven: '已核验短连续将杀', 'not-found': '未找到指定范围内的连续将杀', limit: '搜索达到资源上限', terminal: '局面已经结束' }[report.proof.status];
-    $('position-conclusion').textContent = report.conclusion;
-    const engine = report.engine;
-    const score = engine?.score ? (engine.score.type === 'mate' ? '引擎胜负距离（可能包含困毙）' : '搜索分值') + ' ' + engine.score.value + '，分析局面行棋方视角。' : '';
-    const engineDetail = engine ? `Pikafish 推荐 ${engine.bestMove}，深度 ${engine.depth}；${score}` : '';
-    $('position-engine-detail').textContent = `${report.engineWarning || ''}${engineDetail} 搜索节点 ${report.proof.nodes ?? '—'}；范围为行棋方 ${report.proof.maxMoves} 步内。`;
-    $('position-playback').replaceChildren(new Option('分析起始局面', '0'), ...report.line.map((step, i) => new Option(`${i + 1}. ${step.side}：${step.notation}（${step.move}）`, String(i + 1))));
-    $('position-line').replaceChildren(...report.line.map(step => el('li', `${step.side}：${step.notation}（${step.move}）${step.outcome.reason ? ' · ' + step.outcome.reason : ''}`)));
-    $('position-evidence').replaceChildren(...report.evidence.map(item => el('p', item.id + ' · ' + item.text, 'caption')));
-  }
-  function renderExplanation() {
-    $('position-ai-content').replaceChildren(
-      el('p', explanation.observation), el('p', explanation.reason),
-      el('p', '再想一想：' + explanation.practice),
-      el('p', `${explanation.model} · 引用 ${explanation.evidenceIds.join('、')} · ${explanation.semanticReview}`, 'caption')
-    );
-    showWalkthrough(explanation.walkthrough);
-    $('position-ai-report').hidden = false;
-  }
-  function setGame(next) {
-    pending = null;
-    operation = null;
-    game = null;
-    discardReport();
-    game = next;
-    $('position-fen').value = game?.currentFen || '';
-    const restored = game ? gameAnalysisStore(game.id).load() : null;
-    const maxMoves = restored?.maxMoves ?? Number($('position-depth').value);
-    $('position-depth').value = [1, 2, 3].includes(maxMoves) ? String(maxMoves) : '3';
-    status('点击“分析当前局面”查看规则核验与引擎参考。');
+
+  async function adopt(index) {
+    if (!report || !origin || isWriting()) return;
     try {
-      if (restored?.report?.fen === game?.currentFen && Array.isArray(restored?.report?.line) && restored.report.proof) {
-        report = restored.report;
-        renderReport();
-        preview(0);
-        if (restored.explanation?.source === 'model' && restored.explanation.walkthrough?.teachingSource === 'model') {
-          explanation = restored.explanation;
-          renderExplanation();
-          remember();
-        }
-        status('已恢复本标签页的局面分析。');
-      } else if (game) {
-        remember();
-      }
-    } catch {
-      discardReport();
+      await adoptReference(origin, referenceEntries(report).slice(0, index));
+    } catch (error) {
+      status(error.message, 'error');
     }
+  }
+
+  function markActive() {
+    if (!report) return;
+    const index = activeStep();
+    $('position-report-origin').textContent = (origin.cursor
+      ? '基于对局第 ' + origin.cursor + ' 手后的局面' : '基于对局起始局面') +
+      (index === 0 ? '' : ' · 下方结论仅对应分析起点');
+    for (const button of [$('position-origin'), ...$('position-line').querySelectorAll('button')]) {
+      if (Number(button.dataset.step ?? 0) === index) button.setAttribute('aria-current', 'step');
+      else button.removeAttribute('aria-current');
+    }
+  }
+
+  function renderPerspective() {
+    if (!game) return;
+    const mySide = side();
+    const turn = parseFen(game.currentFen).turn;
+    $('game-side-red').setAttribute('aria-pressed', String(mySide === 'w'));
+    $('game-side-black').setAttribute('aria-pressed', String(mySide === 'b'));
+    $('game-perspective-turn').textContent = '我执' + sideName(mySide) + ' · 当前' + sideName(turn) + '行棋';
+    if (!report) return;
+    $('position-conclusion').textContent = analysisConclusion(report, mySide);
+    const move = report.line[0];
+    $('position-recommendation').textContent = move
+      ? (report.turn === mySide ? '我方' : '对方') + '推荐着法：' + move.notation +
+        (endingMark(move) ? ' · ' + endingMark(move) : '')
+      : '';
+    markActive();
+  }
+
+  function renderReport() {
+    $('position-report').hidden = !report;
+    $('position-details').hidden = !report;
+    $('position-line').replaceChildren();
+    if (!report) return;
+
+    const rows = [];
+    let row;
+    for (const [index, step] of report.line.entries()) {
+      if (!row || step.side === '红') {
+        row = el('tr');
+        const number = el('th', String(rows.length + 1));
+        number.scope = 'row';
+        row.append(number, el('td'), el('td'));
+        rows.push(row);
+      }
+      const button = el('button', step.notation + (endingMark(step) ? ' · ' + endingMark(step) : ''), 'text-button');
+      button.type = 'button';
+      button.title = step.move.slice(0, 2) + ' → ' + step.move.slice(2);
+      button.dataset.step = index + 1;
+      button.onclick = () => adopt(index + 1);
+      row.children[step.side === '红' ? 1 : 2].append(button);
+    }
+    $('position-line').append(...rows);
+    $('position-reference').hidden = !rows.length;
+
+    const engine = report.engine;
+    const proof = { proven: '已验证强制将杀', 'not-found': '此范围未找到连续将杀', limit: '搜索达到资源上限', terminal: '局面已经结束' };
+    const detail = [$('position-engine-detail'), $('position-evidence')];
+    detail[0].textContent = engine
+      ? 'Pikafish 深度 ' + engine.depth + (engine.score ? ' · 行棋方视角分值 ' + engine.score.value + ' (' + engine.score.type + ')' : '')
+      : report.engineWarning || '';
+    detail[1].replaceChildren(
+      el('p', (proof[report.proof.status] || '') + ' · 行棋方最多 ' + report.proof.maxMoves +
+        ' 次连续将军 · 搜索节点 ' + (report.proof.nodes ?? '—')),
+      ...report.line.map((step, i) => el('p', '第 ' + (i + 1) + ' 手 · ' + step.move + ' 合法 · 可应对 ' + step.replyCount + ' 手'))
+    );
+    renderPerspective();
+  }
+
+  function renderExplanation() {
+    const root = $('position-ai-content');
+    root.replaceChildren();
+    $('position-ai-report').hidden = !explanation;
+    if (!explanation) return;
+    const walkthrough = explanation.walkthrough;
+    const panel = el('details');
+    panel.open = true;
+    panel.append(el('summary', 'DS 逐步讲解'), el('p', explanation.observation));
+    for (const [index, step] of walkthrough.steps.entries()) {
+      const detail = el('details', undefined, 'game-explanation-step');
+      detail.append(el('summary', '第 ' + (index + 1) + ' 手 · ' + step.side + '方'),
+        ...[step.observation, step.reason, step.consequence].filter(Boolean).map(text => el('p', text)));
+      for (const [label, entries] of [['对手应对', step.responses], ['其他走法', step.alternatives]]) {
+        if (!entries?.length) continue;
+        const branch = el('details');
+        branch.append(el('summary', label),
+          ...entries.map(entry => el('p', entry.notation + ' · ' + entry.explanation)));
+        detail.append(branch);
+      }
+      panel.append(detail);
+    }
+    panel.append(el('p', explanation.practice));
+    const warnings = explanation.validationWarnings ?? walkthrough.validationWarnings ?? [];
+    if (warnings.length) {
+      const detail = el('details');
+      detail.append(el('summary', '一致性提醒'),
+        ...warnings.map(item => el('p', item.message || item.text || item.kind)));
+      panel.append(detail);
+    }
+    root.append(panel);
+  }
+
+  function setGame(next, nextLine, resetAnalysis = false) {
+    const changedGame = next?.id !== game?.id;
+    const changedPosition = next?.currentFen !== game?.currentFen || (next && !samePath(line, nextLine));
+    game = next;
+    line = nextLine;
+    if (changedGame || changedPosition || resetAnalysis) {
+      pending = null;
+      $('position-fen').value = game?.currentFen || '';
+      $('position-fen-status').textContent = '';
+      status();
+    }
+    if (changedGame || resetAnalysis || (origin && nextLine?.baseFen !== origin.baseFen)) {
+      report = origin = explanation = null;
+      const stored = game && !resetAnalysis ? gameAnalysisStore(game.id).load() : null;
+      const restored = stored?.report;
+      if (restored?.proof && Array.isArray(restored.line) && restored.fen === stored.fen) {
+        if (stored.origin?.baseFen === line.baseFen && Array.isArray(stored.origin.moves)) {
+          origin = stored.origin;
+        } else if (restored.fen === game.currentFen) {
+          origin = { ...line, moves: atCursor(line) };
+        }
+        if (origin) {
+          report = restored;
+          if (stored.explanation?.source === 'model' && Array.isArray(stored.explanation.walkthrough?.steps)) explanation = stored.explanation;
+        }
+      }
+      renderReport();
+      renderExplanation();
+      if (resetAnalysis) remember();
+    }
+    renderPerspective();
     refresh();
   }
+
   function run(kind, message, task) {
-    if (operation || !game || isWriting()) return;
-    const request = {};
+    if (pending || !game || isWriting()) return;
+    const request = { kind };
     pending = request;
-    operation = kind;
     const current = () => pending === request;
-    refresh();
     status(message, 'pending');
+    refresh();
     return (async () => {
       try {
         await task(current);
@@ -141,68 +252,66 @@ export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, 
       } finally {
         if (current()) {
           pending = null;
-          operation = null;
           refresh();
         }
       }
     })();
   }
-  $('position-origin').onclick = () => {
-    walkthrough?.select(0);
-    preview(0);
-  };
-  $('position-playback').onchange = event => {
-    const index = Number(event.target.value);
-    if (index) walkthrough?.select(index - 1, 'after');
-    else walkthrough?.select(0);
-    preview(index);
-  };
-  $('position-study').onclick = () => {
-    if (report?.walkthrough?.steps.length && !modelBusy()) showWalkthrough(report.walkthrough, true);
-  };
-  $('position-depth').onchange = () => {
-    discardReport();
-    refresh();
-    status('搜索范围已调整，可重新分析。');
-  };
-  $('position-fen').oninput = () => {
-    discardReport();
-    refresh();
-    status('FEN 文本已修改。请点击“导入 FEN”应用到棋盘。');
-  };
+
+  $('position-origin').onclick = () => adopt(0);
   $('position-load-fen').onclick = () => run('fen', '正在校验 FEN…', async current => {
     const result = await api('/api/import/validate', { fen: $('position-fen').value.trim() });
     if (current()) await applyFen(result.fen);
   });
-  $('position-solve').onclick = () => {
-    if (!game || operation || isWriting()) return;
-    if ($('position-fen').value.trim() !== game.currentFen) {
-      status('FEN 文本尚未应用，请先点击“导入 FEN”。', 'error');
-      return;
+  $('position-copy-fen').onclick = async () => {
+    const fen = game?.currentFen;
+    if (!fen) return;
+    const note = $('position-fen-status');
+    try {
+      await window.navigator.clipboard.writeText(fen);
+      note.textContent = '已复制当前 FEN。';
+    } catch {
+      const copy = $('position-fen');
+      if (copy.value !== fen) {
+        note.textContent = '无法访问剪贴板。请先保存输入框中的 FEN 草稿，再复制当前局面。';
+        return;
+      }
+      copy.focus();
+      copy.select();
+      note.textContent = '已选中当前 FEN，请按 Ctrl+C 复制。';
     }
-    const data = { fen: game.currentFen, maxMoves: Number($('position-depth').value) };
-    discardReport();
-    return run('solve', '正在核验局面、搜索短将杀并调用本地引擎…', async current => {
-      const result = await api('/api/import/solve', data);
+  };
+  $('position-solve').onclick = () => {
+    if (!game || pending || isWriting()) return;
+    const fen = game.currentFen;
+    const snapshot = { ...line, moves: atCursor(line) };
+    report = origin = explanation = null;
+    renderReport();
+    renderExplanation();
+    remember();
+    return run('solve', '正在核验局面并搜索参考着法…', async current => {
+      const request = solveTail.then(() => current() && api('/api/import/solve', { fen }));
+      solveTail = request.catch(() => {});
+      const result = await request;
       if (!current()) return;
+      if (result.fen !== fen) throw new Error('分析返回的局面与当前请求不一致，请重试。');
       report = result;
+      origin = snapshot;
       renderReport();
       remember();
-      status(report.conclusion, report.proof.status === 'proven' ? 'success' : 'idle');
-      const root = $('position-report');
-      if (!$('view-games').hidden) {
-        root.focus({ preventScroll: true });
-        root.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-      }
+      status();
     });
   };
   $('position-explain').onclick = () => {
-    if (!report?.recommendation || modelBusy() || operation || isWriting()) return;
-    if (!canUseModel()) { openApiDialog(); return; }
-    const data = { fen: report.fen, maxMoves: report.proof.maxMoves, modelSettings: modelSettings() };
-    discardExplanation();
+    if (!game || activeStep() < 0 || !report.recommendation || modelBusy() || !canUseModel()) return;
+    const data = {
+      fen: report.fen, maxMoves: report.proof.maxMoves, referenceMoves: report.line.map(step => step.move),
+      modelSettings: modelSettings()
+    };
+    explanation = null;
+    renderExplanation();
     remember();
-    return run('explain', '正在根据已核验线路生成 AI 讲解…', async current => {
+    return run('explain', '正在根据参考线路生成讲解…', async current => {
       setModelBusy(true);
       setModelStatus('pending', '残局解法讲解调用中');
       try {
@@ -212,9 +321,9 @@ export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, 
           explanation = result;
           renderExplanation();
           remember();
-          status(kind === 'warning' ? 'AI 讲解有一致性提醒，可展开查看。' : '逐步 AI 讲解已更新。', kind);
+          status(kind === 'warning' ? '讲解已完成，可查看一致性提醒。' : '', kind);
         }
-        setModelStatus(kind, `残局讲解调用完成 · ${(result.elapsedMs / 1000).toFixed(1)} 秒`);
+        setModelStatus(kind, '残局讲解调用完成 · ' + (result.elapsedMs / 1000).toFixed(1) + ' 秒');
       } catch (error) {
         setModelStatus('error', '残局讲解失败：' + error.message);
         throw error;
@@ -225,17 +334,26 @@ export function mountGameAnalysis({ api, canUseModel, modelSettings, modelBusy, 
   };
   $('position-export').onclick = () => {
     if (!report) return;
-    const blob = new Blob([JSON.stringify({ app: 'qili-import-analysis', version: 1, report, explanation }, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
+    const data = JSON.stringify({ app: 'qili-import-analysis', version: 1, report, explanation }, omitCredentials, 2);
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    const link = el('a');
     link.href = url;
-    link.download = '棋理学伴-导入残局分析.json';
+    link.download = '棋理学伴-对局分析.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return {
     setGame, refresh,
-    clearExplanation() { discardExplanation(); remember(); refresh(); }
+    clearExplanation() {
+      if (pending?.kind === 'explain') {
+        pending = null;
+        status();
+      }
+      explanation = null;
+      renderExplanation();
+      remember();
+      refresh();
+    }
   };
 }

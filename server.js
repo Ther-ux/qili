@@ -96,6 +96,11 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
             if (url.pathname === '/api/import/locate') return locatePositionImage(data, requestFetch);
             if (url.pathname === '/api/import/recognize') return recognizePositionImage(data, requestFetch);
             const report = await analyzeImported(data.fen, data.maxMoves);
+            if (data.referenceMoves !== undefined && (!Array.isArray(data.referenceMoves) ||
+                data.referenceMoves.length !== report.line.length ||
+                report.line.some((step, index) => step.move !== data.referenceMoves[index]))) {
+              throw Object.assign(new Error('本地参考线路已更新，请重新分析当前局面后再生成讲解。'), { status: 409 });
+            }
             return explainImportedPosition(report, data.modelSettings, requestFetch, engineReady()?engineCompare:null, data.learner);
           }));
         }

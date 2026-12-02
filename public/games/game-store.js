@@ -1,5 +1,13 @@
 const DATABASE = 'qili-games-v1';
 const TABLE = 'games';
+const SELECTION = 'qili-selected-game-v1';
+
+export function gameSelection(id) {
+  try {
+    if (id) window.localStorage.setItem(SELECTION, id);
+    return window.localStorage.getItem(SELECTION);
+  } catch { return null; }
+}
 
 export function createGameStore({ factory = () => window.indexedDB } = {}) {
   let opening;
@@ -81,6 +89,9 @@ export function createGameStore({ factory = () => window.indexedDB } = {}) {
     },
     update(previous, { fen, lastMove, line }) {
       return update(previous, { currentFen: fen, lastMove, ...(line && { line }) });
+    },
+    setSide(previous, playerSide) {
+      return update(previous, { playerSide });
     },
     async rename(previous, title) {
       const name = title.trim();
