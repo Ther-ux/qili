@@ -3,6 +3,7 @@ import { formatMoveNotation } from '../vendor/xiangqi-notation.js';
 import { mountTrainingBoard } from '../training/training-board.js';
 import { createGameStore, gameSelection } from './game-store.js';
 import { mountGameEditor } from './game-editor.js';
+import { mountGamePicker } from './game-layout.js';
 import { gameAnalysisStore, mountGameAnalysis } from './game-analysis.js';
 
 const $ = id => document.getElementById(id);
@@ -17,6 +18,7 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
   let line = null, listRequest = 0;
   const writes = new Set();
   const isWriting = () => writes.has(game?.id);
+  const resetPicker = mountGamePicker($('game-picker'), $('game-picker-toggle'));
 
   function feedback(message, kind = '') {
     const note = $('game-feedback');
@@ -50,6 +52,10 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       const saved = await saveGame(data);
       await show(saved.id);
     }
+  });
+
+  $('game-editor').addEventListener('close', () => {
+    if ($('game-picker').hasAttribute('inert')) $('game-picker-toggle').focus({ preventScroll: true });
   });
 
   function render() {
@@ -169,6 +175,8 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
   }
   async function show(id = game?.id ?? gameSelection()) {
     const request = ++listRequest;
+    const previousId = game?.id;
+    if (game) resetPicker(game);
     const note = $('game-library-status');
     if (!game) {
       note.hidden = false;
@@ -183,11 +191,13 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       else renderList();
       note.hidden = games.length > 0;
       note.textContent = games.length ? '' : '还没有保存的对局。可新建对局，或从图片残局保存一盘。';
+      if (!game || game.id !== previousId) resetPicker(game);
     } catch (error) {
       if (request !== listRequest) return;
       note.hidden = false;
       note.textContent = '无法读取本机对局：' + error.message;
       $('game-open-import').hidden = Boolean(game);
+      resetPicker(null);
     }
   }
   async function persist(changes, message = '', resetAnalysis = false) {
@@ -260,7 +270,10 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
   $('game-select').onchange = event => {
     ++listRequest;
     const next = games.find(item => item.id === event.target.value);
-    if (next) selectGame(next);
+    if (next) {
+      selectGame(next);
+      resetPicker(game);
+    }
   };
   function restorePly(cursor, message) {
     if (!game || cursor < 0 || cursor > line.moves.length) return;

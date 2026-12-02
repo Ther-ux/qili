@@ -471,6 +471,7 @@ test('new game supports manual placement, a FEN preset and independent initial t
   assert.equal(dialog.open, false);
   assert.equal($('game-title').textContent, '手动摆棋');
   assert.equal($('game-side-black').getAttribute('aria-pressed'), 'true');
+  $('game-picker-toggle').click();
   $('game-new').onclick();
   $('game-editor-fen').value = practiceFen;
   await $('game-editor-load').onclick();
@@ -478,4 +479,41 @@ test('new game supports manual placement, a FEN preset and independent initial t
   await $('game-editor-save').onclick();
   assert.equal($('position-fen').value, practiceFen);
   assert.equal($('game-select').options.length, 2);
+});
+
+test('the game picker stays available when empty and only reopens by request after a game is chosen', async t => {
+  const current = await page(t, null, async () => assert.fail('Choosing a saved game stays local'));
+  const { $, dom, games } = current;
+  const panel = $('game-picker');
+  const handle = $('game-picker-toggle');
+  const select = $('game-select');
+  await games.show();
+  assert.equal(handle.hidden, true);
+  assert.equal(panel.hasAttribute('inert'), false);
+
+  const first = await games.saveGame({ title: '第一盘', fen: practiceFen });
+  const second = await games.saveGame({ title: '第二盘', fen });
+  await games.show(first.id);
+  assert.equal(handle.hidden, false);
+  assert.equal(panel.dataset.expanded, 'false');
+  assert.equal(panel.hasAttribute('inert'), true);
+
+  handle.click();
+  assert.equal(handle.getAttribute('aria-expanded'), 'true');
+  assert.equal(panel.dataset.expanded, 'true');
+  select.value = second.id;
+  select.dispatchEvent(new dom.window.Event('change'));
+  assert.equal($('game-title').textContent, '第二盘');
+  assert.equal(panel.dataset.expanded, 'false');
+  assert.equal(panel.hasAttribute('inert'), true);
+
+  await playMove(current, 'a6a8');
+  assert.equal(panel.dataset.expanded, 'false');
+  assert.equal($('game-move-count').textContent, '1 步');
+  handle.click();
+  assert.equal(select.value, second.id);
+  assert.equal(panel.hasAttribute('inert'), false);
+  await games.show();
+  assert.equal(panel.dataset.expanded, 'false');
+  assert.equal($('game-move-count').textContent, '1 步');
 });

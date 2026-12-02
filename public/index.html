@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
-  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=game-practice-2">
+  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=game-practice-3">
 </head>
 <body>
   <aside id="site-nav" class="sidebar">
@@ -93,27 +93,32 @@
         <p id="position-draft-status" class="caption">本标签页会暂存校正草稿，保存到我的对局后即可长期练习。</p>
       </section>
       <section id="view-games" class="view" hidden>
-        <div class="page-heading"><div><h1 tabindex="-1">我的对局</h1><p class="muted">自己轮流走红黑双方，落子进度保存在本机。</p></div></div>
-        <section class="plain-card game-library" aria-label="已保存对局">
-          <label class="field-label" for="game-select">选择对局</label>
-          <div class="game-select-row">
-            <select id="game-select" disabled></select>
-            <button id="game-new" type="button" class="button primary">新建对局</button>
-            <button id="game-rename" type="button" class="button secondary" aria-controls="game-rename-form" aria-expanded="false" disabled>更改名称</button>
+        <button id="game-picker-toggle" class="panel-handle game-picker-toggle" type="button" aria-controls="game-picker" aria-expanded="false" aria-label="展开对局列表" title="展开对局列表" hidden>对局列表</button>
+        <div id="game-picker" class="game-picker" data-expanded="false" inert>
+          <div class="game-picker-content">
+            <div class="page-heading"><div><h1 tabindex="-1">我的对局</h1><p class="muted">自己轮流走红黑双方，落子进度保存在本机。</p></div></div>
+            <section class="plain-card game-library" aria-label="已保存对局">
+              <label class="field-label" for="game-select">选择对局</label>
+              <div class="game-select-row">
+                <select id="game-select" disabled></select>
+                <button id="game-new" type="button" class="button primary">新建对局</button>
+                <button id="game-rename" type="button" class="button secondary" aria-controls="game-rename-form" aria-expanded="false" disabled>更改名称</button>
+              </div>
+              <form id="game-rename-form" class="game-rename-form" hidden>
+                <label class="field-label" for="game-name">对局名称</label>
+                <div class="game-select-row">
+                  <input id="game-name" type="text" maxlength="120" required>
+                  <button id="game-rename-save" type="submit" class="button primary">保存名称</button>
+                  <button id="game-rename-cancel" type="button" class="button secondary">取消</button>
+                </div>
+              </form>
+              <p id="game-rename-status" class="caption game-rename-status" role="status" hidden></p>
+              <p id="game-details" class="caption" hidden></p>
+              <p id="game-library-status" class="caption" role="status">正在读取本机对局…</p>
+              <button id="game-open-import" class="button secondary" hidden>前往图片残局</button>
+            </section>
           </div>
-          <form id="game-rename-form" class="game-rename-form" hidden>
-            <label class="field-label" for="game-name">对局名称</label>
-            <div class="game-select-row">
-              <input id="game-name" type="text" maxlength="120" required>
-              <button id="game-rename-save" type="submit" class="button primary">保存名称</button>
-              <button id="game-rename-cancel" type="button" class="button secondary">取消</button>
-            </div>
-          </form>
-          <p id="game-rename-status" class="caption game-rename-status" role="status" hidden></p>
-          <p id="game-details" class="caption" hidden></p>
-          <p id="game-library-status" class="caption" role="status">正在读取本机对局…</p>
-          <button id="game-open-import" class="button secondary" hidden>前往图片残局</button>
-        </section>
+        </div>
         <dialog id="game-editor" aria-labelledby="game-editor-title">
           <h2 id="game-editor-title">新建对局</h2>
           <label class="field-label" for="game-editor-name">对局名称</label>
@@ -244,5 +249,5 @@
     </section>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/app.js?v=game-practice-2"></script>
+  <script type="module" src="/app.js?v=game-practice-3"></script>
 </body></html>

@@ -6,23 +6,24 @@ const SNAP_CLOSED = 115;
 const NAV_DRAG_THRESHOLD = 40;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-function trackHorizontalDrag(handle, { start, move, finish }) {
+function trackPanelDrag(handle, { axis = 'x', start, move, finish }) {
+  const coordinate = event => axis === 'x' ? event.clientX : event.clientY;
   let drag = null, suppressClick = false;
   handle.addEventListener('pointerdown', event => {
     if (event.button !== 0 || drag) return;
     const initial = start();
     if (!initial) return;
     suppressClick = false;
-    drag = { id: event.pointerId, x: event.clientX, initial, moved: false };
+    drag = { id: event.pointerId, startAt: coordinate(event), initial, moved: false };
     event.target.setPointerCapture?.(event.pointerId);
   });
 
   window.addEventListener('pointermove', event => {
     if (drag?.id !== event.pointerId) return;
-    const delta = event.clientX - drag.x;
+    const delta = coordinate(event) - drag.startAt;
     if (!drag.moved && Math.abs(delta) < 5) return;
     drag.moved = suppressClick = true;
-    move(delta, drag.initial);
+    move?.(delta, drag.initial);
   });
 
   function end(cancelled, delta) {
@@ -31,7 +32,7 @@ function trackHorizontalDrag(handle, { start, move, finish }) {
     drag = null;
   }
   window.addEventListener('pointerup', event => {
-    if (drag?.id === event.pointerId) end(false, event.clientX - drag.x);
+    if (drag?.id === event.pointerId) end(false, coordinate(event) - drag.startAt);
   });
   window.addEventListener('pointercancel', event => {
     if (drag?.id === event.pointerId) end(true, 0);
@@ -65,7 +66,7 @@ function mountNavigationHandle(nav, handle, onChange) {
     onChange();
   }
 
-  trackHorizontalDrag(handle, {
+  trackPanelDrag(handle, {
     start: () => ({ open, width: parseFloat(window.getComputedStyle(nav).getPropertyValue('--sidebar-width')) }),
     move(delta, initial) {
       const visible = clamp((initial.open ? initial.width : 0) + delta, 0, initial.width);
@@ -77,6 +78,29 @@ function mountNavigationHandle(nav, handle, onChange) {
     }
   });
   handle.onclick = () => render(!open);
+}
+
+export function mountGamePicker(panel, handle) {
+  function setOpen(open) {
+    if (!open && panel.contains(document.activeElement)) handle.focus({ preventScroll: true });
+    panel.toggleAttribute('inert', !open);
+    panel.dataset.expanded = String(open);
+    setHandleLabel(handle, open, open ? '收起对局列表' : '展开对局列表');
+  }
+
+  handle.onclick = () => setOpen(panel.hasAttribute('inert'));
+  trackPanelDrag(handle, {
+    axis: 'y',
+    start: () => ({}),
+    finish(delta, initial, cancelled) {
+      if (!cancelled && Math.abs(delta) >= 32) setOpen(delta > 0);
+    }
+  });
+
+  return function resetForGame(game) {
+    handle.hidden = !game;
+    setOpen(!game);
+  };
 }
 
 export function mountGameLayout() {
@@ -131,7 +155,7 @@ export function mountGameLayout() {
     render();
   }
 
-  trackHorizontalDrag(rail, {
+  trackPanelDrag(rail, {
     start: () => stacked ? null : { width, preferredWidth },
     move(delta, initial) {
       if (stacked) return;

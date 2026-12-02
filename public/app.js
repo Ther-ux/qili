@@ -215,7 +215,8 @@ function view(name, moveFocus = true, gameId) {
   if (name === 'mistakes') renderMistakes();
   history.replaceState(null, '', `#${name}`);
   if (moveFocus) {
-    heading.focus({ preventScroll: true });
+    const target = name === 'games' && $('game-picker').hasAttribute('inert') ? $('game-picker-toggle') : heading;
+    target.focus({ preventScroll: true });
     document.documentElement.scrollTop = 0;
   }
 }
