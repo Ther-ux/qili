@@ -18,6 +18,7 @@ window.addEventListener('pageshow', () => { if (pageRequests.signal.aborted) pag
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'qili-study-v1';
+const NOTICE_DURATION_MS = 5000;
 const state = { puzzles: [], knowledge: [], health: {}, current: null, board: null, selected: null, legal: [], flipped: false, hints: 0, assisted: false, solved: false, pending: false, generation: 0, lastMove: null, hintMove: null, records: {}, modelSession: null, modelBusy: false, history: [], course: 'all', theme: 'all' };
 let toastTimer, modelStatusTimer, learningStore = null, recordChannel = null, recordsReadVersion = 0, importLab = null, games = null;
 let learnerProfile, practiceLog = [];
@@ -51,7 +52,7 @@ function initLearnerPanel() {
 }
 
 function el(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; }
-function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 4500); }
+function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, NOTICE_DURATION_MS); }
 function feedback(message, type = '') { $('feedback').textContent = message; $('feedback').className = `feedback ${type}`; }
 function sanitizeRecords(raw) {
   return sanitizeLearningRecords(raw, state.puzzles.map(puzzle => puzzle.id));
@@ -140,7 +141,7 @@ function setModelStatus(kind, message, label) {
   }
   banner.hidden = kind === 'idle';
   if (kind !== 'idle' && kind !== 'pending') {
-    modelStatusTimer = setTimeout(() => { banner.hidden = true; }, 5000);
+    modelStatusTimer = setTimeout(() => { banner.hidden = true; }, NOTICE_DURATION_MS);
   }
   const labels = { idle: '未测试', pending: '调用中', success: '调用成功', warning: '调用成功（有提醒）', error: '调用失败' };
   $('model-status').textContent = `${label || labels[kind] || '未测试'} · ${state.modelSession.summary().model}`;

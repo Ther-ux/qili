@@ -259,3 +259,42 @@ test('connection and data settings contain learning records and all API controls
   dialog.dispatchEvent(new dom.window.Event('close'));
   assert.equal($('api-key-input').value, '');
 });
+
+test('global notices expire after five seconds and replace the previous timer', async t => {
+  const { $, dom } = await page(t, async () => assert.fail('A failed local hint needs no model'));
+  const fetch = globalThis.fetch;
+  const set = globalThis.setTimeout;
+  const clear = globalThis.clearTimeout;
+  const callbacks = new Map();
+  let message = '第一条提示';
+  globalThis.fetch = (path, options) => path === '/api/hint'
+    ? Promise.resolve(new Response(JSON.stringify({ error: message }), { status: 400 }))
+    : fetch(path, options);
+  globalThis.setTimeout = (callback, delay, ...args) => {
+    if (delay !== 5000) return set(callback, delay, ...args);
+    const id = Symbol('notice timer');
+    callbacks.set(id, callback);
+    return id;
+  };
+  globalThis.clearTimeout = id => { if (!callbacks.delete(id)) clear(id); };
+  try {
+    await $('hint-button').onclick();
+    assert.equal($('toast').hidden, false);
+    assert.equal($('toast').textContent, message);
+    const original = [...callbacks.keys()][0];
+    assert.ok(original);
+    message = '第二条提示';
+    await $('hint-button').onclick();
+    dom.window.document.querySelector('[data-view="import"]').click();
+    assert.equal($('toast').textContent, message);
+    assert.equal($('toast').hidden, false);
+    assert.equal(callbacks.has(original), false);
+    assert.equal(callbacks.size, 1);
+    [...callbacks.values()][0]();
+    assert.equal($('toast').hidden, true);
+  } finally {
+    globalThis.fetch = fetch;
+    globalThis.setTimeout = set;
+    globalThis.clearTimeout = clear;
+  }
+});
