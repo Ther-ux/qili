@@ -3,6 +3,7 @@ import { createModelSession, pageKeyAllowed } from './coach/model-session.js';
 import { filterCurriculum, recordAttempt } from './training/curriculum.js';
 import { createLearningStore, sanitizeLearningRecords } from './learning/learning-store.js';
 import { mountGames } from './games/game-view.js';
+import { mountGameLayout } from './games/game-layout.js';
 import { mountImportLab } from './import/import-lab.js';
 import { mountWalkthrough } from './walkthrough/walkthrough-view.js';
 import { loadLearnerProfile, saveLearnerProfile, AGE_LABELS, LEVEL_LABELS, GOAL_LABELS } from './coach/learner-profile.js';
@@ -421,6 +422,7 @@ async function init(){try{
   selectPuzzle(state.puzzles[0].id);renderKnowledge();
   const model = { api, canUseModel, modelSettings: () => state.modelSession.requestSettings(), modelBusy: () => state.modelBusy, setModelBusy, setModelStatus, openApiDialog: () => openSettings({ focusApi: true }) };
   games = mountGames(model, { openImport: () => view('import') });
+  mountGameLayout();
   importLab = mountImportLab({
     ...model, exampleFen: state.puzzles.find(p => p.id === 'ending-ladder-two').fen,
     saveGame: games.saveGame, openGame: id => view('games', true, id)

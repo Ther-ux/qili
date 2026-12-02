@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
-  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=checkmate-1">
+  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=game-practice-1">
 </head>
 <body>
-  <aside class="sidebar">
+  <aside id="site-nav" class="sidebar">
     <a class="brand" href="#training"><img src="/assets/logo.svg" width="44" height="44" alt=""><span>棋理学伴</span></a>
     <p class="nav-label">学习空间</p>
     <nav aria-label="主导航">
@@ -21,6 +21,7 @@
   </aside>
   <div class="workspace">
     <header class="topbar">
+      <button id="nav-toggle" class="header-button" type="button" aria-controls="site-nav" aria-expanded="true">收起导航</button>
       <div class="breadcrumb"><span>学习空间</span><span aria-hidden="true">/</span><b id="breadcrumb">战术练习</b></div>
       <div class="service-status">
         <button id="engine-status" aria-haspopup="dialog">引擎检查中</button>
@@ -140,7 +141,7 @@
             <p id="game-keyboard-help" hidden>按方向键移动焦点，按回车或空格选子和落子，按 Esc 取消选子。</p>
             <div class="board-wrap game-board-stage" id="game-board-stage">
               <span class="game-mate-label" aria-hidden="true"><span class="game-mate-glyph">絕</span><span class="game-mate-glyph">殺</span></span>
-              <svg id="game-board" viewBox="0 28 540 560" role="group" aria-label="对局练习棋盘" aria-describedby="game-caption game-keyboard-help"></svg>
+              <svg id="game-board" viewBox="0 0 540 600" role="group" aria-label="对局练习棋盘" aria-describedby="game-caption game-keyboard-help"></svg>
               <span class="game-mate-label" id="game-mate-winner" aria-hidden="true"><span class="game-mate-glyph" id="game-mate-side"></span><span class="game-mate-glyph">勝</span></span>
             </div>
             <div class="board-footer"><span id="game-caption"></span>
@@ -157,6 +158,11 @@
               <ol id="game-moves" aria-label="红黑双方走棋记录" tabindex="0" hidden></ol>
             </details>
           </section>
+          <div id="game-analysis-rail" class="game-analysis-rail" hidden>
+            <div id="game-analysis-splitter" class="game-analysis-splitter" role="separator" aria-label="调整分析栏宽度" aria-controls="game-analysis" aria-orientation="vertical" aria-valuemin="0" tabindex="0"></div>
+            <button id="game-analysis-toggle" class="header-button" type="button" aria-controls="game-analysis">收起</button>
+          </div>
+          <button id="game-analysis-stack-toggle" class="button secondary" type="button" aria-controls="game-analysis" hidden>收起局面分析</button>
           <section id="game-analysis" class="plain-card" aria-labelledby="game-analysis-title">
             <h2 id="game-analysis-title">局面分析</h2>
             <div class="game-perspective" role="group" aria-label="选择我方">
@@ -238,5 +244,5 @@
     </section>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/app.js?v=settings-1"></script>
+  <script type="module" src="/app.js?v=game-practice-1"></script>
 </body></html>

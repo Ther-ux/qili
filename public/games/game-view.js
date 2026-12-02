@@ -26,7 +26,7 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
   }
 
   const renderBoard = mountTrainingBoard($('game-board'), {
-    onSquare: clickSquare, onCancel() { selected = null; render(); }
+    fourSidedCoordinates: true, onSquare: clickSquare, onCancel() { selected = null; render(); }
   });
   const analysis = mountGameAnalysis({
     ...model,
