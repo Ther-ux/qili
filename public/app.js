@@ -2,6 +2,7 @@ import { parseFen, generateLegalMoves, moveToUci, pieceSide, pieceName, gameStat
 import { createModelSession, pageKeyAllowed } from './coach/model-session.js';
 import { filterCurriculum, recordAttempt } from './training/curriculum.js';
 import { createLearningStore, sanitizeLearningRecords } from './learning/learning-store.js';
+import { mountOnlineEndgames } from './import/online-endgames.js';
 import { mountGames } from './games/game-view.js';
 import { mountGameLayout } from './games/game-layout.js';
 import { mountImportLab } from './import/import-lab.js';
@@ -21,6 +22,7 @@ const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'qili-study-v1';
 const NOTICE_DURATION_MS = 5000;
 const state = { puzzles: [], knowledge: [], health: {}, current: null, board: null, selected: null, legal: [], flipped: false, hints: 0, assisted: false, solved: false, pending: false, generation: 0, lastMove: null, hintMove: null, records: {}, modelSession: null, modelBusy: false, history: [], course: 'all', theme: 'all' };
+let onlineEndgames;
 let toastTimer, modelStatusTimer, learningStore = null, recordChannel = null, recordsReadVersion = 0, importLab = null, games = null;
 let learnerProfile, practiceLog = [];
 
@@ -203,6 +205,7 @@ function view(name, moveFocus = true, gameId) {
   }
   const heading = $(`view-${name}`).querySelector('h1');
   $('breadcrumb').textContent = heading.textContent;
+  if (name === 'endgames') void onlineEndgames();
   if (name === 'games') void games.show(gameId);
   if (name === 'mistakes') renderMistakes();
   history.replaceState(null, '', `#${name}`);
@@ -416,6 +419,7 @@ async function init(){try{
   selectPuzzle(state.puzzles[0].id);renderKnowledge();
   const model = { api, canUseModel, modelSettings: () => state.modelSession.requestSettings(), modelBusy: () => state.modelBusy, setModelBusy, setModelStatus, openApiDialog: () => openSettings({ focusApi: true }) };
   games = mountGames(model, { openImport: () => view('import'), openCoachStyles: () => view('coach') });
+  onlineEndgames = mountOnlineEndgames({ api, saveGame: games.saveGame, openGame: id => view('games', true, id) });
   mountGameLayout();
   importLab = mountImportLab({
     ...model, exampleFen: state.puzzles.find(p => p.id === 'ending-ladder-two').fen,
@@ -451,6 +455,6 @@ async function init(){try{
   $('engine-status').onclick = $('settings-button').onclick;
   $('export-button').onclick=async()=>{try{await refreshRecords();download({app:'qili-study',version:1,exportedAt:new Date().toISOString(),records:state.records},'棋理学伴-学习记录.json');}catch{toast('记录读取失败，请刷新页面后重试导出。');}};
   $('import-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100000)throw new Error('记录文件不能超过 100 KB。');const data=JSON.parse(await file.text());if(data.app!=='qili-study'||data.version!==1)throw new Error('这不是受支持的棋理学伴记录。');const imported=sanitizeRecords(data.records);if(!confirm('将导入记录合并到本机；同一题以导入记录为准。是否继续？'))return;if(learningStore){await learningStore.importRecords(imported);await refreshRecords();signalRecordsChanged();$('data-status').textContent='记录已导入并保存。';}else{state.records={...state.records,...imported};updateStats();$('data-status').textContent='记录已导入当前页面，持久保存不可用，请保留导出备份。';}}catch(error){$('data-status').textContent=error.message;}finally{event.target.value='';}};
-  const initial=location.hash.slice(1);view(['training','import','games','coach','mistakes','knowledge'].includes(initial)?initial:'training', false);
+  const initial=location.hash.slice(1);view(['training','import','endgames','games','coach','mistakes','knowledge'].includes(initial)?initial:'training', false);
 }catch(error){feedback(`初始化失败：${error.message}`,'error');toast('加载失败，请确认本地服务正在运行并刷新页面。');}}
 init();

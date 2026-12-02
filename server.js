@@ -9,6 +9,7 @@ import { engineAvailable, analyze, analyzeCandidates } from './src/analysis/engi
 import { generateCoach } from './src/coach/coach.js';
 import { DEFAULT_MODEL, MODEL_OPTIONS, resolveModelConfig, testModelConnection } from './src/model/model-client.js';
 import { validateImportedPosition } from './src/import/imported-position.js';
+import { createEndgameCatalog } from './src/import/online-endgames.js';
 import { createImportedAnalyzer } from './src/import/import-analysis.js';
 import { recognizePositionImage, locatePositionImage } from './src/import/position-vision.js';
 import { explainImportedPosition, importedWalkthrough } from './src/coach/position-coach.js';
@@ -36,6 +37,7 @@ async function bodyJson(req, limit = 16384) {
 }
 
 export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze = analyze, engineReady = engineAvailable, engineCompare = engineAnalyze===analyze?analyzeCandidates:null } = {}) {
+  const endgameCatalog = createEndgameCatalog(fetchImpl);
   const rateLimits = new Map();
   const analyzeImported = createImportedAnalyzer({ engineAnalyze, engineReady });
   const coachFailures=[];
@@ -61,6 +63,7 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
       }
       if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { name: '棋理学伴', version: '0.3.0', coachValidationMode:'advisory', engine: engineReady(), modelCredentialMode: 'session', defaultModel: DEFAULT_MODEL, models: MODEL_OPTIONS, mode: publicMode ? 'server' : 'local', curriculumCount: PUZZLES.length });
       if (req.method === 'GET' && url.pathname === '/api/puzzles') return json(res, 200, { puzzles: PUZZLES.map(publicPuzzle) });
+      if (req.method === 'GET' && url.pathname === '/api/endgames') return json(res, 200, { puzzles: await endgameCatalog() });
       if (req.method === 'GET' && url.pathname === '/api/knowledge') return json(res, 200, { knowledge: KNOWLEDGE });
       if (req.method === 'GET' && url.pathname === '/api/coach/diagnostics') return json(res,publicMode?404:200,publicMode?{error:'接口不存在。'}:{busy:modelRequests.busy(),failures:coachFailures});
       if (req.method === 'POST' && url.pathname.startsWith('/api/')) {

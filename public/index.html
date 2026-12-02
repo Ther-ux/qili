@@ -12,6 +12,7 @@
     <nav aria-label="主导航">
       <button data-view="training" class="nav-item active" aria-current="page"><span aria-hidden="true">◈</span>战术练习</button>
       <button data-view="import" class="nav-item"><span aria-hidden="true">⊞</span>图片残局</button>
+      <button data-view="endgames" class="nav-item"><span aria-hidden="true">▦</span>获取残局</button>
       <button data-view="games" class="nav-item"><span aria-hidden="true">▣</span>我的对局</button>
       <button data-view="coach" class="nav-item"><span aria-hidden="true">◇</span>定制专属教练</button>
       <button data-view="mistakes" class="nav-item"><span aria-hidden="true">▤</span>我的错题<small id="mistake-badge" hidden>0</small></button>
@@ -91,6 +92,20 @@
           </section>
         </div>
         <p id="position-draft-status" class="caption">本标签页会暂存校正草稿，保存到我的对局后即可长期练习。</p>
+      </section>
+      <section id="view-endgames" class="view" hidden>
+        <div class="page-heading"><div><h1 tabindex="-1">获取残局</h1><p class="muted">题库来源 · <a href="https://github.com/xqbase/xqwlight/blob/master/Ajax/test/FUNNY.EPD" target="_blank" rel="noreferrer">象棋小巫师 ↗</a></p></div></div>
+        <div class="import-layout">
+          <section class="plain-card"><label class="field-label" for="endgame-select">选择残局</label>
+            <select id="endgame-select" disabled></select>
+            <p id="endgame-status" class="caption" role="status"></p>
+            <button id="endgame-retry" class="button secondary" hidden>重新获取</button>
+            <button id="endgame-save" class="button primary" disabled>导入到我的对局</button>
+          </section>
+          <section id="endgame-preview" class="board-card" hidden><div class="board-toolbar"><strong>局面预览</strong><span id="endgame-turn" class="turn-badge"></span></div>
+            <div class="board-wrap"><svg id="endgame-board" viewBox="0 0 464 512" role="img" aria-label="所选残局的起始局面"></svg></div>
+          </section>
+        </div>
       </section>
       <section id="view-games" class="view" hidden>
         <button id="game-picker-toggle" class="panel-handle game-picker-toggle" type="button" aria-controls="game-picker" aria-expanded="false" aria-label="展开对局列表" title="展开对局列表" hidden>对局列表</button>
