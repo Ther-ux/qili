@@ -68,7 +68,7 @@ AI 有一致性提醒时，顶部状态、训练讲解和对照结果均显示�
 
 ## 手动裁剪和棋位识别（v0.2.6）
 
-v0.2.7 修复刷新后后台仍占用模型的问题：离开页面会中断对应请求并释放占用，后续阶段不会继续发起模型调用。残局、图片与四角、已完成的参考分析和 DS 讲解暂存在本标签页的 sessionStorage，刷新后恢复，不恢复忙碌标志、不自动重试；API Key 仍只在页面内存。存储不足时优先保留棋盘，页面提示是否需要导出。自由摆谱中的未保存分支不在此次暂存范围。详见 `docs/import/REFRESH-RECOVERY.md`。
+v0.2.7 修复刷新后后台仍占用模型的问题：离开页面会中断对应请求并释放占用，后续阶段不会继续发起模型调用。残局、图片与四角、已完成的参考分析和 DS 讲解暂存在本标签页的 sessionStorage，刷新后恢复，不恢复忙碌标志，也不会自动重试。存储不足时优先保留棋盘，页面提示是否需要导出。自由摆谱中的未保存分支不在此次暂存范围。详见 `docs/import/REFRESH-RECOVERY.md`。
 
 选择图片后，按左上、右上、右下、左下选四个最外侧交叉点。边框与 9×10 网格实时显示；可拖动角点，或用百分比输入微调。原图方向由用户明确选择。没有自动定位调用，也没有逐格确认清单。
 
@@ -104,7 +104,8 @@ node scripts/engine/prepare-engine.js --download
 ## 已实现
 
 - 20 个自编教学局面：8 道基础题 + 12 道残局，其中 4 道一步残局、8 道两至三步连续将杀。
-- 图片残局研究：上传 PNG/JPEG/WebP，使用 deepseek-flash 识别，人工校正并确认；支持 FEN、红黑先行、1–3 步短将杀核验、Pikafish 参考、逐步演示、AI 解法讲解与分析导出。使用与验证边界见 `docs/import/IMAGE-ENDGAMES.md`。
+- **图片残局**支持上传 PNG/JPEG/WebP，用 deepseek-flash 识别，也可以手动摆棋。核对棋子与行棋方后，点击“保存到我的对局”。
+- **我的对局**支持轮流走红黑双方。可更改对局名称、悔棋、重做和回到初始局面。本机保存实走进度与双方的中文着法和坐标，重新打开后即可续下。练习棋盘下方可导入和复制 FEN，查看 1–3 步短将杀核验、Pikafish 参考、逐步演示和 AI 解法讲解，也可导出分析。
 - 展开“筛选与题库”，可切换基础／残局分类、按主题筛选并查看完成标记；下一题遵循当前筛选。
 - 多步残局执红，黑方自动选择规则搜索内坚持最久的合法防守；记录双方着法，最后绝杀才计通关。不是只播放固定棋谱。
 - SVG 棋盘，鼠标点击、键盘方向键与 Enter 操作、翻转棋盘、合法落点标记。
@@ -114,19 +115,19 @@ node scripts/engine/prepare-engine.js --download
 - 浏览器事务存储学习记录，多标签页同步且不互相覆盖；自动迁移旧记录，兼容原 JSON 导出与导入，不收集联系方式或真实身份。
 - Pikafish 原始局面参考分析，明确区分绝杀与困毙，不把评分换算成未经校准的胜率。
 - 7 条规则小册与固定源码出处。
-- 模型讲解与两条件对照评测接口、访问口令、跨站请求检查、资源限流、模型异常保留参考线路；引擎故障时保留规则核验信息。
+- 模型讲解接口有同源校验和请求限流。模型或引擎故障时保留本地规则证据和可用的参考线路。
 
 ## 模型功能与配置
 
-点击页面右上角 **API 设置**，输入自己的 API Key，选择 `deepseek-flash`（默认）或 `deepseek-v4-pro`，点击“应用设置”后直接调用，无需重启。只支持页面手动输入，不再读取服务器环境中的模型密钥、模型名或接口地址。
+在侧栏打开 **连接与数据设置**，找到 **API 设置**，输入自己的 API Key，选择 `deepseek-flash`（默认）或 `deepseek-v4-pro`，点击“应用设置”后直接调用，无需重启。只支持页面手动输入，不再读取服务器环境中的模型密钥、模型名或接口地址。
 
-“应用并测试连接”会向所选模型发送一次短请求，显示等待、成功、失败与原因。只应用设置不算测试成功。讲解和对照调用也会显示实际成功或失败，失败时不继续展示上一次的 AI 结果。
+“应用并测试连接”会向所选模型发送一次短请求，显示等待、成功、失败与原因。只应用设置不算测试成功。讲解调用也会显示实际成功或失败，失败时不继续展示上一次的 AI 结果。
 
-页面密钥只放在当前页面内存，经本机后端转发到 DeepSeek 官方接口，不写入浏览器存储或文件。清除按钮立即停用本页模型调用；刷新或重新打开页面后必须重新输入 Key，同一页面内连续调用无需重复填写。具体操作与验收见 `docs/coach/API-PAGE-SETTINGS.md`。
+API Key 默认只在当前页面使用。勾选“在此浏览器记住 API Key 与模型”并应用后，当前站点的本机浏览器存储会保留最近一次应用的密钥与模型，刷新或重开页面时恢复配置。取消勾选并应用可删除本机副本，清除按钮还会停用当前页面的模型调用。模型请求仍由后端转发至 DeepSeek 官方接口，恢复配置时不会发起请求。
 
 本机已完成 DeepSeek API 基础联调，真实验证了车吃子和炮将杀两个代表局面，网页已能显示模型讲解。详见 `docs/validation/API-VALIDATION.md`。其他电脑需要自行配置密钥；未配置时可查看本地参考着法和核验信息，详细讲解等待 DS 生成。
 
-模型功能无需配置 `.env`。该文件只可选用于端口、监听地址、访问口令和引擎路径；即使旧文件留有 `LLM_API_KEY`、`LLM_MODEL` 或 `LLM_BASE_URL`，程序也不会使用它们。
+模型功能无需配置 `.env`。该文件可选配置本机监听地址、端口和引擎路径。通过反向代理访问时，由代理负责访问控制，并设置 `PUBLIC_ORIGIN` 为外部站点的来源地址。即使旧文件留有 `LLM_API_KEY`、`LLM_MODEL` 或 `LLM_BASE_URL`，程序也不会使用它们。
 
 分享项目压缩包时也要排除 `.env`；`.gitignore` 只影响 Git，不会自动过滤普通压缩包。
 
@@ -146,7 +147,7 @@ npm test
 node scripts/qa/verify-curriculum.js
 ```
 
-自动测试包含基础规则、20 题可解性、多解、多步残局、困毙与绝杀区别、接口错误处理、访问口令、跨站请求、模型结构校验、记录迁移与事务更新，以及可用时的真实引擎调用。模型测试使用 mock，不产生 API 费用。
+自动测试包含基础规则、20 题可解性、多解、多步残局、困毙与绝杀区别、接口错误处理、跨站请求、模型结构校验、记录迁移与事务更新，以及可用时的真实引擎调用。模型测试使用 mock，不产生 API 费用。
 
 初次基础浏览器验收记录见 `docs/validation/ACCEPTANCE.md`，该阶段使用独立端口 8788。残局扩展见 `docs/training/ENDGAMES.md`，稳定性优化见 `docs/validation/ROBUSTNESS.md`，图片残局检查见 `docs/import/IMAGE-ENDGAMES.md`。新功能使用独立测试端口 8791，不覆盖 8787 的用户作答记录。v0.2.7 共 154 项自动测试；2026-10-22 Windows 全部通过，无跳过，包含真实 Pikafish 检查。模型使用 mock；实际截图像素只验证裁片映射与颜色，不代表已测得 DS 识字准确率。详见 `docs/coach/DETAILED-COACH.md` 与 `docs/import/MANUAL-VISION.md`。
 
@@ -166,7 +167,7 @@ node scripts/qa/verify-curriculum.js
 | --- | --- | --- | --- |
 | 题库、走棋与判题 | `public/training/`、`public/board/` | `src/training/` | `tests/training/` |
 | 个性化讲解与模型调用 | `public/coach/` | `src/coach/`、`src/model/` | `tests/coach/`、`tests/model/` |
-| 图片、FEN 与残局搜索 | `public/import/` | `src/import/` | `tests/import/` |
+| 图片、对局与残局搜索 | `public/import/`、`public/games/` | `src/import/` | `tests/import/` |
 | 解法回放与自由摆谱 | `public/walkthrough/` | `src/walkthrough/` | `tests/walkthrough/` |
 | 学习记录与页面集成 | `public/learning/`、`public/app.js` | `server.js` | `tests/web/` |
 
@@ -174,7 +175,7 @@ node scripts/qa/verify-curriculum.js
 
 - `scripts/engine/` 准备本地引擎，`scripts/qa/` 校验题库及页面，`scripts/release/` 打包并检查交付文件。
 - 测试指南（`docs/guides/TESTING.md`）和源码包说明（`docs/guides/SUBMISSION.md`）收录运行与验收步骤。源码包内的 `SOURCE-MANIFEST.json` 在打包时生成。
-- `docs/training/`、`docs/coach/`、`docs/import/` 按功能保存设计说明，`docs/validation/` 保存验收记录，部署说明（`docs/operations/DEPLOYMENT.md`）介绍服务配置。
+- `docs/training/`、`docs/coach/`、`docs/import/` 按功能保存设计说明，`docs/validation/` 保存验收记录。
 - Alpha 冲刺计划（`docs/ALPHA-SPRINT-PLAN.md`）、`docs/course/` 和 [Pencil 原型](prototype-design/README.md)收录课程交付材料。
 
 ## 作业推进

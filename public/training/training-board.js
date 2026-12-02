@@ -51,7 +51,7 @@ function drawGrid() {
   return grid;
 }
 
-function drawSquare(piece, { last, hint, selected, legal }) {
+function drawSquare(piece, { last, hint, selected, legal }, stoneId) {
   const content = [];
   const circle = (r, attrs) => svg('circle', { r, ...attrs });
   if (last) content.push(circle(24, { class: 'last-ring' }));
@@ -60,7 +60,7 @@ function drawSquare(piece, { last, hint, selected, legal }) {
     const red = pieceSide(piece) === 'w';
     content.push(
       circle(22, { cy: 2, fill: '#9c7c4f26' }),
-      circle(21.5, { fill: 'url(#stone)', stroke: '#c2ab82', 'stroke-width': 1 }),
+      circle(21.5, { fill: 'url(#' + stoneId + ')', stroke: '#c2ab82', 'stroke-width': 1 }),
       circle(17.5, { fill: 'none', stroke: red ? '#bb6e5955' : '#7e786255', 'stroke-width': 0.9 }),
       svg('text', { y: 0.5, class: 'piece-text', fill: red ? '#b44e3c' : '#405047' }, pieceName(piece))
     );
@@ -72,7 +72,8 @@ function drawSquare(piece, { last, hint, selected, legal }) {
 
 export function mountTrainingBoard(root, { onSquare, onCancel }) {
   const defs = svg('defs', {});
-  const gradient = svg('radialGradient', { id: 'stone', cx: '.38', cy: '.28', r: '.8' });
+  const stoneId = root.id === 'chessboard' ? 'stone' : root.id + '-stone';
+  const gradient = svg('radialGradient', { id: stoneId, cx: '.38', cy: '.28', r: '.8' });
   gradient.append(svg('stop', { offset: '0', 'stop-color': '#fffdf4' }), svg('stop', { offset: '1', 'stop-color': '#efe1c2' }));
   defs.append(gradient);
   const grid = drawGrid();
@@ -112,7 +113,7 @@ export function mountTrainingBoard(root, { onSquare, onCancel }) {
   }));
   root.replaceChildren(defs, grid, ...squares.flat().map(cell => cell.node));
 
-  return function render({ board, selected, legal, lastMove, hintMove, flipped: nextFlipped }) {
+  return function render({ board, selected, legal, lastMove, hintMove, flipped: nextFlipped, activeSide = 'w' }) {
     const orientationChanged = flipped !== nextFlipped;
     flipped = nextFlipped;
     if (orientationChanged) {
@@ -138,15 +139,16 @@ export function mountTrainingBoard(root, { onSquare, onCancel }) {
         last: lastSquares.includes(square), hint: hintSquares.includes(square),
         selected: square === selectedSquare, legal: destinations.has(square)
       };
-      const appearance = `${piece}${Number(marks.last)}${Number(marks.hint)}${Number(marks.selected)}${Number(marks.legal)}`;
+      const selectable = pieceSide(piece) === activeSide && piece !== '.';
+      const appearance = `${piece}${Number(marks.last)}${Number(marks.hint)}${Number(marks.selected)}${Number(marks.legal)}${Number(selectable)}`;
       if (appearance === cell.previous) continue;
       cell.previous = appearance;
       const red = pieceSide(piece) === 'w';
       const name = piece === '.' ? '空位' : `${red ? '红' : '黑'}${pieceName(piece)}`;
       node.setAttribute('aria-label', `${name} ${square}${marks.legal ? '，合法落点' : ''}`);
-      if (red) node.setAttribute('aria-pressed', String(marks.selected));
+      if (selectable) node.setAttribute('aria-pressed', String(marks.selected));
       else node.removeAttribute('aria-pressed');
-      content.replaceChildren(...drawSquare(piece, marks));
+      content.replaceChildren(...drawSquare(piece, marks, stoneId));
     }
   };
 }

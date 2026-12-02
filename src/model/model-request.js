@@ -10,7 +10,7 @@ export function createModelRequestGate(fetchImpl) {
       active = operation;
       let onAbort;
       const cancelled = new Promise((resolve, reject) => { onAbort = () => reject(controller.signal.reason); controller.signal.addEventListener('abort', onAbort, {once:true}); });
-      const timeout = route === '/api/compare' ? 290000 : route === '/api/model/test' ? 15000 : route === '/api/import/locate' ? 65000 : route === '/api/import/recognize' ? 125000 : 145000;
+      const timeout = route === '/api/model/test' ? 15000 : route === '/api/import/locate' ? 65000 : route === '/api/import/recognize' ? 125000 : 145000;
       const release = () => { if (active === operation) active = null; };
       const cancel = () => { if (!res.writableEnded) { controller.abort(new DOMException('页面连接已断开。', 'AbortError')); release(); } };
       const timer = setTimeout(() => { controller.abort(Object.assign(new Error('本次模型请求超时，请手动重试；局面仍保留。'), {status:504, code:'MODEL_REQUEST_TIMEOUT'})); release(); }, timeout);

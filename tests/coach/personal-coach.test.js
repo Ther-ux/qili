@@ -100,7 +100,7 @@ test('all coaching HTTP entrances receive the same personal profile and a struct
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); });
   const fen = trainingWalkthrough('rook-line').steps[0].beforeFen;
   const cases = [
-    ['/api/coach', { id:'rook-line' }], ['/api/compare', { id:'rook-line' }],
+    ['/api/coach', { id:'rook-line' }],
     ['/api/import/explain', { fen:trainingWalkthrough('ending-pawn-two').steps[0].beforeFen,maxMoves:2 }],
     ['/api/study/analyze', { baseFen:fen,moves:['a1a2'] }]
   ];
@@ -108,7 +108,7 @@ test('all coaching HTTP entrances receive the same personal profile and a struct
     const result = await fetch(`http://127.0.0.1:${server.address().port}${route}`, { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ ...data, learner:learnerInput,modelSettings:{ apiKey:'personal-context-test-only' } }) });
     assert.equal(result.status,200, await result.text());
   }
-  assert.equal(contexts.length,5);
+  assert.equal(contexts.length,3);
   for (const context of contexts) {
     assert.equal(context.learner.profile.ageBand,'6-8'); assert.equal(context.learner.profile.goal,'safety');
     assert.equal(context.boardState.current.matrix.length,10);
@@ -116,10 +116,9 @@ test('all coaching HTTP entrances receive the same personal profile and a struct
     assert.ok(!JSON.stringify(context).includes('personal-context-test-only'));
   }
   assert.equal(contexts[0].learner.review.attempts[0].goalReached,false);
-  assert.deepEqual(contexts[1].learner,contexts[2].learner);
   assert.equal(contexts.at(-1).boardState.current.fen,contexts.at(-1).currentFen);
   assert.equal(contexts.at(-1).boardState.played[0].move,'a1a2');
-  assert.deepEqual(contexts[3].learner.review.attempts,[]);
+  assert.deepEqual(contexts[1].learner.review.attempts,[]);
 });
 
 test('explicit repairs retain the learner and board context and changed preferences start a fresh explanation', async () => {
@@ -137,9 +136,9 @@ test('explicit repairs retain the learner and board context and changed preferen
     assert.equal(context.repair,undefined); assert.equal(context.learner.profile.pace,'challenge');
     return response(detailedAnswer(context));
   };
-  const first=await generateCoach('rook-line',null,'customized',null,mock,settings,[],null,learnerInput);
+  const first=await generateCoach('rook-line',null,null,mock,settings,[],null,learnerInput);
   assert.equal(first.source,'lesson-fallback');
-  await generateCoach('rook-line',null,'customized',null,mock,settings,[],null,{ ...learnerInput,profile:{ ...learnerInput.profile,pace:'challenge' } });
-  assert.equal((await generateCoach('rook-line',null,'customized',null,mock,settings,[],null,learnerInput)).source,'model');
+  await generateCoach('rook-line',null,null,mock,settings,[],null,{ ...learnerInput,profile:{ ...learnerInput.profile,pace:'challenge' } });
+  assert.equal((await generateCoach('rook-line',null,null,mock,settings,[],null,learnerInput)).source,'model');
   assert.equal(calls,3);
 });

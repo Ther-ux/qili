@@ -4,14 +4,17 @@ import {readFile} from 'node:fs/promises';
 import {once} from 'node:events';
 import {JSDOM} from 'jsdom';
 import {createApp} from '../../server.js';
+import {memoryFactory} from '../fixtures/indexeddb-fixture.js';
 import {detailedAnswer} from '../fixtures/model-fixture.js';
 
 let pageNumber=0;
-async function page(t, provider) {
+async function page(t, provider, { stored = [] } = {}) {
   const server=createApp({engineReady:()=>false,fetchImpl:provider});
   server.listen(0,'127.0.0.1');await once(server,'listening');
   const base=`http://127.0.0.1:${server.address().port}`;
   const dom=new JSDOM(await readFile(new URL('../../public/index.html',import.meta.url),'utf8'),{url:base});
+  for (const [key, value] of stored) dom.window.localStorage.setItem(key, value);
+  Object.defineProperty(dom.window, 'indexedDB', { value: memoryFactory() });
   const keys=['window','document','Option','location','localStorage','history','fetch','setTimeout','BroadcastChannel'];
   const saved=Object.fromEntries(keys.map(key=>[key,globalThis[key]])),timers=new Set();
   for(const key of keys.slice(0,6))globalThis[key]=dom.window[key];
@@ -103,12 +106,11 @@ test('personal coaching settings, real attempts and learner thoughts reach AI wi
   assert.deepEqual(context.learner.review.attempts,[]);
 });
 
-test('training and comparison show advisory success consistently and retain the warning details',async t=>{
+test('training shows advisory success and retains the warning details',async t=>{
   let mode='warning';
   const {$,apply}=await page(t,async(url,options)=>{
     const context=JSON.parse(JSON.parse(options.body).messages[1].content),answer=detailedAnswer(context);
     if(mode!=='clean')answer.steps[0].observation+=' 模拟模型引用未经工具提供的 i0i9。';
-    if(mode==='partial'&&!context.knowledge)answer.steps.pop();
     return response(answer);
   });
   apply();await $('ai-button').onclick();
@@ -116,20 +118,10 @@ test('training and comparison show advisory success consistently and retain the 
   assert.match($('model-status').textContent,/调用成功（有提醒）/);
   assert.equal($('model-status').className,'warning');
   assert.equal($('report-panel').hidden,false);assert.match($('report-content').textContent,/i0i9/);
-  await $('compare-button').onclick();
-  assert.equal($('eval-status').dataset.state,'warning');assert.match($('eval-status').textContent,/共 2 项一致性提醒/);
-  for(const id of ['baseline-result','customized-result']){
-    assert.match($(id).textContent,/一致性提醒（1 项/);assert.match($(id).textContent,/i0i9/);
-    assert.ok(!$(id).textContent.includes('结构与坐标已检查；语义待人工评阅。'));
-  }
-  assert.equal($('model-status').dataset.state,'warning');assert.equal($('export-eval-button').disabled,false);
-  mode='clean';await $('compare-button').onclick();
-  assert.equal($('eval-status').dataset.state,'success');assert.equal($('model-status').className,'ready');
-  assert.ok(!$('baseline-result').textContent.includes('i0i9'));
-  mode='partial';await $('compare-button').onclick();
-  assert.equal($('eval-status').dataset.state,'error');assert.equal($('model-status').dataset.state,'error');
-  assert.match($('eval-status').textContent,/部分调用失败.*共 1 项一致性提醒/);
-  assert.match($('customized-result').textContent,/一致性提醒（1 项/);
+  assert.match($('report-content').textContent,/一致性提醒/);
+  mode='clean';await $('ai-button').onclick();
+  assert.equal($('model-status').className,'ready');
+  assert.ok(!$('report-content').textContent.includes('i0i9'));
 });
 
 test('a structurally failed AI request reveals no answer and does not remove independent completion',async t=>{
@@ -182,7 +174,9 @@ test('sandbox calls synchronize pending, failure, advisory success and success i
     checkGlobal(expected);assert.match($('model-call-status').textContent,/摆谱分析/);
   }
   document.querySelector('[data-view="import"]').onclick();$('position-example').onclick();
-  $('position-confirm').checked=true;$('position-confirm').onchange();await $('position-solve').onclick();$('position-study').click();
+  $('position-confirm').checked=true;$('position-confirm').onchange();await $('position-save').onclick();
+  $('position-open-game').onclick();await until(()=>!$('game-content').hidden);
+  await $('position-solve').onclick();$('position-study').click();
   const imported=$('position-walkthrough');mode='failure';release=null;click(imported,'AI 分析当前局面');
   await until(()=>Boolean(release));checkGlobal('pending');release();
   await until(()=>imported.querySelector('.study-status').dataset.state==='error');checkGlobal('error');
@@ -220,4 +214,46 @@ test('replay verification follows the actual displayed FEN while original citati
   [...root.querySelectorAll('button')].find(node=>node.textContent==='看走前').click();
   assert.match($('evidence-list').textContent,/第 1 \/ 3 步.*走前/);assert.match($('evidence-list').textContent,/当前行棋方红方/);
   assert.equal($('chessboard').innerHTML,board);assert.match($('complete-count').textContent,/0 \/ 20/);
+});
+
+test('remembered API settings restore blank inputs and require an explicit request', async t => {
+  let calls = 0;
+  const { $, dom } = await page(t, async (_url, options) => {
+    calls++;
+    assert.equal(options.headers.Authorization, 'Bearer mock-saved-key');
+    assert.equal(JSON.parse(options.body).model, 'deepseek-v4-pro');
+    return response('OK');
+  }, { stored: [['qili-model-settings-v1', JSON.stringify({ model: 'deepseek-v4-pro', apiKey: 'mock-saved-key' })]] });
+  assert.equal(calls, 0);
+  assert.equal($('model-select').value, 'deepseek-v4-pro');
+  assert.equal($('api-remember').checked, true);
+  assert.equal($('api-key-input').value, '');
+  assert.equal($('ai-button').disabled, false);
+  await $('test-api-button').onclick();
+  assert.equal(calls, 1);
+  assert.equal($('model-call-status').hidden, false);
+  assert.equal($('model-call-status').dataset.state, 'success');
+  $('clear-api-button').onclick();
+  assert.equal(dom.window.localStorage.getItem('qili-model-settings-v1'), null);
+  assert.equal($('api-remember').checked, false);
+  assert.equal($('ai-button').disabled, true);
+  assert.equal($('model-call-status').hidden, true);
+});
+
+test('connection and data settings contain learning records and all API controls in one dialog', async t => {
+  const { $, dom } = await page(t, async () => assert.fail('Opening settings must not call the model'));
+  assert.equal(dom.window.document.querySelector('[data-view="evaluation"]'), null);
+  assert.equal($('view-evaluation'), null);
+  assert.equal($('access-token'), null);
+  const dialog = $('settings-dialog');
+  dialog.showModal = () => { dialog.setAttribute('open', ''); };
+  $('settings-button').onclick();
+  assert.equal(dialog.open, true);
+  for (const id of ['export-button', 'import-file', 'api-key-input', 'model-select', 'api-remember', 'test-api-button', 'api-test-status']) {
+    assert.ok(dialog.contains($(id)), id);
+  }
+  assert.equal(dom.window.document.querySelectorAll('dialog').length, 2);
+  $('api-key-input').value = 'typed-not-applied';
+  dialog.dispatchEvent(new dom.window.Event('close'));
+  assert.equal($('api-key-input').value, '');
 });

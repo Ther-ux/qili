@@ -13,7 +13,6 @@ import { parseRecognizedBoard, recognizePositionImage, validateImageData } from 
 import { explainImportedPosition } from '../../src/coach/position-coach.js';
 import { START_FEN, createEmptyBoard, boardToFen, parseFen, gameStatus, generateLegalMoves, applyMove, opposite, isGeneralInCheck } from '../../public/vendor/xiangqi.js';
 
-delete process.env.APP_ACCESS_TOKEN;
 const settings = { source: 'session', apiKey: 'import-test-key-not-real', model: 'deepseek-flash' };
 const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aP1cAAAAASUVORK5CYII=';
 const puzzle = findPuzzle('ending-ladder-two');

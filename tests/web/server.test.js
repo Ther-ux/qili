@@ -2,13 +2,14 @@ import test from 'node:test';
 import { detailedAnswer } from '../fixtures/model-fixture.js';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { createApp } from '../../server.js';
 import { engineAvailable } from '../../src/analysis/engine.js';
 
 // Unit tests never inherit real model credentials or make billable requests.
 delete process.env.LLM_API_KEY;
 delete process.env.LLM_MODEL;
-delete process.env.APP_ACCESS_TOKEN;
 
 async function withServer(run,options={}) {const server=createApp(options);server.listen(0,'127.0.0.1');await once(server,'listening');const base=`http://127.0.0.1:${server.address().port}`;try{await run(base);}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}}
 const post=(base,path,data,headers={})=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)});
@@ -26,13 +27,33 @@ test('invalid data, paths, methods and cross-origin requests fail safely',()=>wi
   assert.equal((await fetch(base+'/',{method:'DELETE'})).status,405);
   assert.equal((await post(base,'/api/attempt',{id:'rook-line',huge:'x'.repeat(20000)})).status,413);
 }));
-test('configured access token is required and never echoed',async()=>{
-  const old=process.env.APP_ACCESS_TOKEN;process.env.APP_ACCESS_TOKEN='test-access';
-  try{await withServer(async base=>{
-    assert.equal((await post(base,'/api/hint',{id:'rook-line',level:1})).status,401);
-    assert.equal((await post(base,'/api/hint',{id:'rook-line',level:1},{Authorization:'Bearer test-access'})).status,200);
-    const health=await(await fetch(base+'/api/health')).text();assert.ok(!health.includes('test-access'));
-  });}finally{if(old===undefined)delete process.env.APP_ACCESS_TOKEN;else process.env.APP_ACCESS_TOKEN=old;}
+test('a retired access token setting does not block same-origin requests',async()=>{
+  const old = process.env.APP_ACCESS_TOKEN;
+  process.env.APP_ACCESS_TOKEN = 'test-stale-setting';
+  try {
+    await withServer(async base => {
+      assert.equal((await post(base, '/api/hint', { id: 'rook-line', level: 1 })).status, 200);
+      const health = await (await fetch(base + '/api/health')).json();
+      assert.equal(health.needsToken, undefined);
+    });
+  } finally {
+    if (old === undefined) delete process.env.APP_ACCESS_TOKEN;
+    else process.env.APP_ACCESS_TOKEN = old;
+  }
+});
+test('the retired comparison endpoint returns 404 without invoking the model',()=>withServer(async base=>{
+  assert.equal((await fetch(base + '/api/compare')).status, 404);
+  const reply = await post(base, '/api/compare', { id: 'rook-line', modelSettings: { apiKey: 'mock-only' } });
+  assert.equal(reply.status, 404);
+  assert.equal((await reply.json()).error, '接口不存在。');
+},{ fetchImpl: async () => assert.fail('The retired endpoint must not call the model') }));
+test('standalone server refuses to bind a non-loopback host',()=>{
+  const serverFile = fileURLToPath(new URL('../../server.js', import.meta.url));
+  assert.throws(() => execFileSync(process.execPath, [serverFile], {
+    env: { ...process.env, HOST: '0.0.0.0', APP_ACCESS_TOKEN: 'retired-option' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 5000
+  }), error => error.status === 1 && /仅监听本机地址/.test(error.stderr.toString()));
 });
 test('missing page key returns an explicit required-key response, not a fake answer',()=>withServer(async base=>{
   const result=await post(base,'/api/coach',{id:'rook-line'});assert.equal(result.status,400);assert.match((await result.json()).error,/页面输入 API Key/);
@@ -42,7 +63,7 @@ test('legacy env credentials cannot authorize any model route or appear in healt
   const saved={key:process.env.LLM_API_KEY,model:process.env.LLM_MODEL};
   process.env.LLM_API_KEY='legacy-key-not-for-use';process.env.LLM_MODEL='legacy-model-not-for-use';
   try{await withServer(async base=>{
-    for(const route of ['/api/model/test','/api/coach','/api/compare']){
+    for(const route of ['/api/model/test','/api/coach']){
       for(const modelSettings of [undefined,{source:'server'},{source:'session',apiKey:''}]){
         const response=await post(base,route,{id:'rook-line',modelSettings});assert.equal(response.status,400);
         const data=await response.json();assert.match(data.code,/MODEL_(KEY_REQUIRED|SOURCE_INVALID)/);
@@ -91,17 +112,16 @@ test('HTTP endgame progression, hints and model context use reconstructed curren
   }});
 });
 
-test('engine failure degrades coach and both comparison arms to identical rule-only evidence',async()=>{
+test('engine failure degrades coaching to rule-only evidence',async()=>{
   const contexts=[];let engineCalls=0;
   await withServer(async base=>{
     const request={id:'rook-line',modelSettings:{source:'session',apiKey:'test-only-not-real',model:'deepseek-flash'}};
     const response=await post(base,'/api/coach',request);assert.equal(response.status,200);
     const coach=await response.json();assert.equal(coach.source,'model');assert.match(coach.engineWarning,/仅使用规则证据/);assert.ok(!JSON.stringify(coach).includes('private-engine-error'));
-    const comparison=await(await post(base,'/api/compare',request)).json();
-    assert.equal(comparison.engine,null);assert.equal(comparison.baseline.source,'model');assert.equal(comparison.customized.source,'model');
-    assert.equal(comparison.baseline.engineWarning,comparison.customized.engineWarning);
-    assert.equal(engineCalls,2);assert.equal(contexts.length,3);for(const context of contexts)assert.equal(context.engine,null);
-    assert.deepEqual(contexts[1].evidence,contexts[2].evidence);
+    assert.equal(engineCalls,1);
+    assert.equal(contexts.length,1);
+    assert.equal(contexts[0].engine,null);
+    assert.ok(contexts[0].evidence.length > 0);
   },{engineReady:()=>true,engineAnalyze:async()=>{engineCalls++;throw new Error('private-engine-error');},fetchImpl:async(url,options)=>{
     const context=JSON.parse(JSON.parse(options.body).messages[1].content);contexts.push(context);
     return{ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(detailedAnswer(context,{move:context.candidateMove,observation:'仅按规则分析。',reason:'直线路径没有阻挡。',practice:'检查车的路线。',evidenceIds:['E1']}))}}]})};

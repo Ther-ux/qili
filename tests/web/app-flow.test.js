@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { once } from 'node:events';
 import { JSDOM } from 'jsdom';
 import { createApp } from '../../server.js';
+import { memoryFactory } from '../fixtures/indexeddb-fixture.js';
 import { detailedAnswer } from '../fixtures/model-fixture.js';
 
 test('full page connects training AI, manual sandbox and imported step coaching through HTTP', async t => {
@@ -17,6 +18,7 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
   const dom = new JSDOM(await readFile(new URL('../../public/index.html', import.meta.url), 'utf8'), { url: base });
+  Object.defineProperty(dom.window, 'indexedDB', { value: memoryFactory() });
   const keys = ['window', 'document', 'Option', 'location', 'localStorage', 'history', 'fetch', 'setTimeout'];
   const saved = Object.fromEntries(keys.map(key => [key, globalThis[key]])), timers = new Set();
   for (const key of keys.slice(0, 6)) globalThis[key] = dom.window[key];
@@ -49,6 +51,10 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   document.querySelector('[data-view="import"]').onclick(); $('position-example').onclick();
   assert.equal($('position-grid-panel').hidden, false); assert.equal($('position-grid-editor').hidden, true);
   $('position-confirm').checked = true; $('position-confirm').onchange();
+  assert.equal($('view-import').contains($('position-solve')), false);
+  await $('position-save').onclick();
+  $('position-open-game').onclick();
+  await until(() => !$('game-content').hidden);
   const solving = $('position-solve').onclick();
   assert.equal($('position-solve').disabled, true); assert.equal($('position-solve').getAttribute('aria-busy'), 'true');
   assert.equal($('position-action-status').dataset.state, 'pending');
@@ -57,7 +63,7 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.equal($('position-walkthrough').textContent, '');
   assert.equal($('position-line').children.length, 3); assert.ok($('position-evidence').children.length);
   $('position-playback').value='1'; $('position-playback').onchange({target:$('position-playback')});
-  assert.match($('position-board-turn').textContent, /线路第 1 步/);
+  assert.match($('game-caption').textContent, /线路第 1 步/);
   $('position-study').click();
   assert.equal($('position-walkthrough').hidden, false);
   assert.match($('position-walkthrough').querySelector('.study-board-panel>strong').textContent, /自由摆谱/);
@@ -98,10 +104,9 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.ok(!$('report-content').textContent.includes('已切换为本地规则说明'));
   document.querySelector('[data-view="import"]').onclick();
   $('position-clear').onclick(); $('position-confirm').checked = true; $('position-confirm').onchange();
-  await $('position-solve').onclick();
-  assert.equal($('position-action-status').dataset.state, 'error');
-  assert.match($('position-action-status').textContent, /求解失败：未找到红帅/);
-  assert.equal($('position-action-status').textContent, $('position-status').textContent);
-  assert.equal($('position-report').hidden, true); assert.equal($('position-solve').disabled, false);
-  assert.equal($('position-solve').getAttribute('aria-busy'), 'false');
+  await $('position-save').onclick();
+  assert.equal($('position-save-status').dataset.state, 'error');
+  assert.match($('position-save-status').textContent, /保存失败：未找到红帅/);
+  assert.equal($('position-save').disabled, false);
+  assert.equal($('position-open-game').hidden, true);
 });
