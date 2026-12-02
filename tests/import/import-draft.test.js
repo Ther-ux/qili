@@ -261,3 +261,49 @@ test('old saved positions keep their board and become the start of their new mov
   assert.equal($('position-fen').value, oldPosition);
   assert.equal($('game-undo').disabled, true);
 });
+
+test('actual checkmate shows the winning side until the mate is undone', async t => {
+  const current = await page(t, null, async path => {
+    assert.equal(path, '/api/import/solve');
+    return localReport();
+  });
+  const { $, dom, games } = current;
+  const stage = $('game-board-stage');
+  assert.deepEqual([...stage.firstElementChild.children].map(node => node.textContent), ['絕', '殺']);
+  const click = name => $('game-board').querySelector('[data-square="' + name + '"]')
+    .dispatchEvent(new dom.window.MouseEvent('click'));
+  const afterSave = () => new Promise(resolve => setImmediate(resolve));
+
+  const preview = await games.saveGame({ title: '参考线路', fen });
+  await games.show(preview.id);
+  await $('position-solve').onclick();
+  $('position-playback').value = '3';
+  $('position-playback').onchange({ target: $('position-playback') });
+  assert.match($('game-caption').textContent, /参考线路.*绝杀/);
+  assert.equal(stage.dataset.mate, undefined);
+
+  const cases = [
+    { side: 'red', label: '紅勝', from: 'b7', to: 'b9', fen: '4ka3/R8/1R7/9/9/4P4/9/9/9/4K4 w - - 0 1' },
+    { side: 'black', label: '黑勝', from: 'h2', to: 'h0', fen: '4k4/9/9/9/4p4/9/9/7r1/8r/3AK4 b - - 0 1' }
+  ];
+  for (const entry of cases) {
+    const game = await games.saveGame({ title: entry.label, fen: entry.fen });
+    await games.show(game.id);
+    assert.equal(stage.dataset.mate, undefined);
+    click(entry.from);
+    click(entry.to);
+    await afterSave();
+    assert.equal(stage.dataset.mate, entry.side);
+    assert.equal($('game-mate-winner').textContent, entry.label);
+    await $('game-undo').onclick();
+    assert.equal(stage.dataset.mate, undefined);
+    await $('game-redo').onclick();
+    assert.equal(stage.dataset.mate, entry.side);
+  }
+
+  const stalemate = '3k5/4R4/2P6/9/2C6/9/9/9/9/5K3 b - - 0 1';
+  const game = await games.saveGame({ title: '困毙检查', fen: stalemate });
+  await games.show(game.id);
+  assert.match($('game-caption').textContent, /困毙/);
+  assert.equal(stage.dataset.mate, undefined);
+});
