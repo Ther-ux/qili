@@ -3,13 +3,85 @@ const PANEL_MIN = 300;
 const RAIL_WIDTH = 32;
 const DEFAULT_WIDTH = 380;
 const SNAP_CLOSED = 115;
+const NAV_DRAG_THRESHOLD = 40;
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+function trackHorizontalDrag(handle, { start, move, finish }) {
+  let drag = null, suppressClick = false;
+  handle.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || drag) return;
+    const initial = start();
+    if (!initial) return;
+    suppressClick = false;
+    drag = { id: event.pointerId, x: event.clientX, initial, moved: false };
+    event.target.setPointerCapture?.(event.pointerId);
+  });
+
+  window.addEventListener('pointermove', event => {
+    if (drag?.id !== event.pointerId) return;
+    const delta = event.clientX - drag.x;
+    if (!drag.moved && Math.abs(delta) < 5) return;
+    drag.moved = suppressClick = true;
+    move(delta, drag.initial);
+  });
+
+  function end(cancelled, delta) {
+    if (!drag) return;
+    if (drag.moved) finish?.(delta, drag.initial, cancelled);
+    drag = null;
+  }
+  window.addEventListener('pointerup', event => {
+    if (drag?.id === event.pointerId) end(false, event.clientX - drag.x);
+  });
+  window.addEventListener('pointercancel', event => {
+    if (drag?.id === event.pointerId) end(true, 0);
+  });
+  window.addEventListener('blur', () => end(true, 0));
+  handle.addEventListener('click', event => {
+    if (suppressClick && event.detail) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+}
+
+function setHandleLabel(handle, expanded, label) {
+  handle.setAttribute('aria-expanded', String(expanded));
+  handle.setAttribute('aria-label', label);
+  handle.title = label;
+}
+
+function mountNavigationHandle(nav, handle, onChange) {
+  const body = document.body;
+  let open = true;
+
+  function render(expanded) {
+    open = expanded;
+    body.classList.toggle('nav-collapsed', !open);
+    body.classList.remove('nav-dragging');
+    body.style.removeProperty('--nav-reveal-width');
+    nav.inert = !open;
+    setHandleLabel(handle, open, open ? '收起导航' : '展开导航');
+    onChange();
+  }
+
+  trackHorizontalDrag(handle, {
+    start: () => ({ open, width: parseFloat(window.getComputedStyle(nav).getPropertyValue('--sidebar-width')) }),
+    move(delta, initial) {
+      const visible = clamp((initial.open ? initial.width : 0) + delta, 0, initial.width);
+      body.classList.add('nav-dragging');
+      body.style.setProperty('--nav-reveal-width', visible + 'px');
+    },
+    finish(delta, initial, cancelled) {
+      render(cancelled || Math.abs(delta) < NAV_DRAG_THRESHOLD ? initial.open : delta > 0);
+    }
+  });
+  handle.onclick = () => render(!open);
+}
 
 export function mountGameLayout() {
   const $ = id => document.getElementById(id);
   const workspace = $('game-content');
-  const nav = $('site-nav');
-  const navToggle = $('nav-toggle');
   const stackToggle = $('game-analysis-stack-toggle');
   const rail = $('game-analysis-rail');
   const splitter = $('game-analysis-splitter');
@@ -18,7 +90,6 @@ export function mountGameLayout() {
 
   let preferredWidth = DEFAULT_WIDTH, width = 0, maxWidth = 0;
   let desktopOpen = true, stackedOpen = true, stacked = false;
-  let drag = null, suppressClick = false;
 
   function render() {
     const open = stacked ? stackedOpen : desktopOpen;
@@ -31,9 +102,7 @@ export function mountGameLayout() {
     splitter.setAttribute('aria-valuenow', String(width));
     splitter.setAttribute('aria-valuemax', String(maxWidth));
     splitter.setAttribute('aria-valuetext', width ? width + ' 像素' : '分析栏已收起');
-    toggle.setAttribute('aria-expanded', String(desktopOpen));
-    toggle.textContent = desktopOpen ? '收起' : '分析';
-    toggle.setAttribute('aria-label', desktopOpen ? '收起分析栏' : '展开分析栏');
+    setHandleLabel(toggle, desktopOpen, desktopOpen ? '收起分析栏' : '展开分析栏');
     stackToggle.setAttribute('aria-expanded', String(stackedOpen));
     stackToggle.textContent = stackedOpen ? '收起局面分析' : '展开局面分析';
   }
@@ -46,19 +115,12 @@ export function mountGameLayout() {
     render();
   }
 
-  navToggle.onclick = () => {
-    nav.hidden = !nav.hidden;
-    document.body.classList.toggle('nav-collapsed', nav.hidden);
-    navToggle.setAttribute('aria-expanded', String(!nav.hidden));
-    navToggle.textContent = nav.hidden ? '展开导航' : '收起导航';
-    measure();
-  };
+  mountNavigationHandle($('site-nav'), $('nav-toggle'), measure);
   stackToggle.onclick = () => {
     stackedOpen = !stackedOpen;
     render();
   };
-  toggle.onclick = event => {
-    if (suppressClick && event.detail) return;
+  toggle.onclick = () => {
     desktopOpen = !desktopOpen;
     render();
   };
@@ -69,25 +131,15 @@ export function mountGameLayout() {
     render();
   }
 
-  rail.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || stacked || drag) return;
-    suppressClick = false;
-    drag = { id: event.pointerId, x: event.clientX, width, preferredWidth, moved: false };
-    event.target.setPointerCapture(event.pointerId);
+  trackHorizontalDrag(rail, {
+    start: () => stacked ? null : { width, preferredWidth },
+    move(delta, initial) {
+      if (stacked) return;
+      const target = initial.width - delta;
+      if (target < SNAP_CLOSED) preferredWidth = initial.preferredWidth;
+      resize(target);
+    }
   });
-  window.addEventListener('pointermove', event => {
-    if (drag?.id !== event.pointerId || stacked) return;
-    const delta = drag.x - event.clientX;
-    if (!drag.moved && Math.abs(delta) < 5) return;
-    drag.moved = true;
-    suppressClick = true;
-    const target = drag.width + delta;
-    if (target < SNAP_CLOSED) preferredWidth = drag.preferredWidth;
-    resize(target);
-  });
-  for (const event of ['pointerup', 'pointercancel']) {
-    window.addEventListener(event, e => { if (drag?.id === e.pointerId) drag = null; });
-  }
   splitter.addEventListener('keydown', event => {
     const targets = { ArrowLeft: width ? width + 32 : preferredWidth, ArrowRight: width <= PANEL_MIN ? 0 : width - 32, Home: 0, End: maxWidth };
     if (!(event.key in targets)) return;

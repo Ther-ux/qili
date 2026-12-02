@@ -413,7 +413,7 @@ to{opacity:1;transform:translateY(0)}
 .game-rename-status[data-state="error"]{color:#963f2d}
 .game-library .caption{margin-bottom:0}
 #game-open-import{margin-top:12px}
-.game-board-card{margin-bottom:20px}
+.game-board-card{margin-bottom:var(--game-board-bottom-gap)}
 .game-board-card .board-footer{flex-wrap:wrap}
 .game-board-card .board-footer span{flex:1 1 190px}
 .game-board-card .board-heading{min-width:0}
@@ -498,16 +498,28 @@ to{opacity:1;transform:translateY(0)}
 }
 
 /* Saved game workbench */
-body.nav-collapsed .workspace{margin-left:0}
+body{--nav-reveal-width:var(--sidebar-width)}
+body.nav-collapsed{--nav-reveal-width:0px}
 body.nav-collapsed #toast{left:50%}
-#nav-toggle{flex:none}
-.topbar .service-status{margin-left:auto}
+.panel-handle{display:grid;place-items:center;width:22px;height:52px;padding:0;border:1px solid #cdd6ca;border-radius:6px;background:var(--white);color:var(--green);cursor:col-resize;touch-action:none}
+.panel-handle::before{content:"";width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg)}
+.panel-handle:hover,.panel-handle:focus-visible{background:var(--green-light)}
+#nav-toggle{position:fixed;z-index:4;top:50%;left:0;transform:translateY(-50%);border-radius:0 6px 6px 0}
+#nav-toggle[aria-expanded="true"]::before,#game-analysis-toggle[aria-expanded="false"]::before{transform:rotate(135deg)}
+@media(min-width:901px){
+  .sidebar{transform:translateX(calc(var(--nav-reveal-width) - var(--sidebar-width)));transition:transform .16s ease-out}
+  .workspace{margin-left:var(--nav-reveal-width);transition:margin-left .16s ease-out}
+  #nav-toggle{left:var(--nav-reveal-width);transition:left .16s ease-out}
+  body.nav-dragging :is(.sidebar,.workspace,#nav-toggle){transition:none}
+}
+@media(max-width:900px){body.nav-collapsed .sidebar{display:none}}
+@media(prefers-reduced-motion:reduce){:is(.sidebar,.workspace,#nav-toggle){transition:none}}
 body:has(#view-games:not([hidden])) main{max-width:none}
-#game-content{--game-analysis-rail:32px;--game-analysis-width:0px}
-#game-content[data-layout="wide"]{display:grid;grid-template-columns:minmax(0,1fr) var(--game-analysis-rail) var(--game-analysis-width);align-items:start}
+#game-content{--game-board-bottom-gap:20px;--game-analysis-rail:32px;--game-analysis-width:0px}
+#game-content[data-layout="wide"]{position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--game-analysis-rail) var(--game-analysis-width);align-items:start}
 #game-content[data-layout="stacked"]{display:block}
 .game-board-card,#game-analysis{min-width:0}
-#game-content[data-layout="wide"] #game-analysis{max-height:clamp(235px,64dvh,760px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#game-content[data-layout="wide"] #game-analysis{position:absolute;grid-area:1 / 3 / 2 / 4;inset:0 0 var(--game-board-bottom-gap);margin:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
 #game-content[data-layout="stacked"] #game-analysis-stack-toggle{margin:0 0 10px}
 #game-analysis>details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
 #game-analysis details>summary{cursor:pointer;color:var(--green);padding:4px 0}
@@ -524,13 +536,12 @@ body:has(#view-games:not([hidden])) main{max-width:none}
 #position-origin[aria-current],.game-reference-table [aria-current]{background:var(--green-light);border-radius:5px;font-weight:700}
 .game-explanation-step{padding:4px 0;border-bottom:1px solid var(--line)}
 .game-explanation-step>details{margin-left:10px}
-.game-analysis-rail{position:relative;align-self:stretch;min-height:125px;touch-action:none}
+.game-analysis-rail{position:relative;align-self:stretch;margin-bottom:var(--game-board-bottom-gap);min-height:125px;touch-action:none}
 .game-analysis-splitter{position:absolute;inset:0;cursor:col-resize;border-radius:6px}
 .game-analysis-splitter::before{content:"";position:absolute;inset:0 calc(50% - 1px);background:#cdd6ca;border-radius:2px}
 .game-analysis-splitter:hover::before,.game-analysis-splitter:focus-visible::before{background:var(--green)}
-#game-analysis-toggle{position:absolute;z-index:1;top:12px;left:2px;width:28px;min-height:56px;padding:5px 3px;font-size:12px;line-height:1.25;touch-action:none;cursor:col-resize}
+#game-analysis-toggle{position:absolute;z-index:1;top:50%;left:50%;transform:translate(-50%,-50%)}
 #game-editor{width:min(560px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto}
 #game-editor-board{display:block;width:min(100%,320px);height:auto;margin:auto;touch-action:manipulation}
 #game-editor :is(input,textarea){width:100%;border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit}
 #game-editor .board-wrap{margin-top:8px}
-@media(max-width:680px){.topbar .service-status{width:auto;margin-left:auto}#nav-toggle{padding-inline:6px}}

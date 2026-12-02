@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
-  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=game-practice-1">
+  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=game-practice-2">
 </head>
 <body>
   <aside id="site-nav" class="sidebar">
@@ -19,9 +19,9 @@
     <button class="settings-link" id="settings-button" aria-haspopup="dialog"><span aria-hidden="true">⚙</span> 连接与数据设置</button>
     <div class="local-note"><span class="dot"></span> 学习记录保存在本机</div>
   </aside>
+  <button id="nav-toggle" class="panel-handle" type="button" aria-controls="site-nav" aria-expanded="true" aria-label="收起导航" title="收起导航"></button>
   <div class="workspace">
     <header class="topbar">
-      <button id="nav-toggle" class="header-button" type="button" aria-controls="site-nav" aria-expanded="true">收起导航</button>
       <div class="breadcrumb"><span>学习空间</span><span aria-hidden="true">/</span><b id="breadcrumb">战术练习</b></div>
       <div class="service-status">
         <button id="engine-status" aria-haspopup="dialog">引擎检查中</button>
@@ -160,7 +160,7 @@
           </section>
           <div id="game-analysis-rail" class="game-analysis-rail" hidden>
             <div id="game-analysis-splitter" class="game-analysis-splitter" role="separator" aria-label="调整分析栏宽度" aria-controls="game-analysis" aria-orientation="vertical" aria-valuemin="0" tabindex="0"></div>
-            <button id="game-analysis-toggle" class="header-button" type="button" aria-controls="game-analysis">收起</button>
+            <button id="game-analysis-toggle" class="panel-handle" type="button" aria-controls="game-analysis" aria-label="收起分析栏"></button>
           </div>
           <button id="game-analysis-stack-toggle" class="button secondary" type="button" aria-controls="game-analysis" hidden>收起局面分析</button>
           <section id="game-analysis" class="plain-card" aria-labelledby="game-analysis-title">
@@ -244,5 +244,5 @@
     </section>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/app.js?v=game-practice-1"></script>
+  <script type="module" src="/app.js?v=game-practice-2"></script>
 </body></html>
