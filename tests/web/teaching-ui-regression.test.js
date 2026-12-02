@@ -13,6 +13,9 @@ async function page(t, provider, { stored = [] } = {}) {
   server.listen(0,'127.0.0.1');await once(server,'listening');
   const base=`http://127.0.0.1:${server.address().port}`;
   const dom=new JSDOM(await readFile(new URL('../../public/index.html',import.meta.url),'utf8'),{url:base});
+  const picker = dom.window.document.getElementById('game-coach-picker');
+  picker.showModal = () => picker.setAttribute('open', '');
+  picker.close = () => picker.removeAttribute('open');
   for (const [key, value] of stored) dom.window.localStorage.setItem(key, value);
   Object.defineProperty(dom.window, 'indexedDB', { value: memoryFactory() });
   const keys=['window','document','Option','location','localStorage','history','fetch','setTimeout','BroadcastChannel'];
@@ -80,8 +83,10 @@ test('personal coaching settings, real attempts and learner thoughts reach AI wi
     context = JSON.parse(JSON.parse(options.body).messages[1].content);
     return response(detailedAnswer(context));
   });
-  $('learner-age').value='6-8'; $('learner-goal').value='safety'; $('learner-age').onchange();
-  assert.match($('learner-summary').textContent,/6–8 岁/);
+  $('coach-style-name').value = '防守教练';
+  $('learner-age').value='6-8'; $('learner-goal').value='safety';
+  $('coach-style-form').onsubmit({ preventDefault() {} });
+  assert.match($('learner-save-status').textContent,/防守教练.*已保存/);
   assert.match($('coach-focus').textContent,/先找自己的帅/);
   assert.equal(JSON.parse(dom.window.localStorage.getItem('qili-learner-profile-v1')).goal,'safety');
   move('a1','b2'); await until(() => $('feedback').textContent.includes('不合法'));
@@ -153,7 +158,7 @@ test('local replay never changes the exercise board and previously viewed answer
   assert.match($('feedback').textContent,/本次为提示后完成/);assert.match($('complete-count').textContent,/0 \/ 20/);
 });
 
-test('sandbox calls synchronize pending, failure, advisory success and success in training and imports',async t=>{
+test('sandbox calls synchronize pending, failure, advisory success and success in training and saved-game explanations',async t=>{
   let mode='failure',release;
   const {$,apply,until}=await page(t,async(url,options)=>{
     const context=JSON.parse(JSON.parse(options.body).messages[1].content);
@@ -176,10 +181,16 @@ test('sandbox calls synchronize pending, failure, advisory success and success i
   document.querySelector('[data-view="import"]').onclick();$('position-example').onclick();
   $('position-confirm').checked=true;$('position-confirm').onchange();await $('position-save').onclick();
   $('position-open-game').onclick();await until(()=>!$('game-content').hidden);
-  await $('position-solve').onclick();$('position-study').click();
-  const imported=$('position-walkthrough');mode='failure';release=null;click(imported,'AI 分析当前局面');
+  await $('position-solve').onclick();
+  mode='failure';release=null;
+  $('coach-style-name').value = '实战教练';
+  $('coach-style-form').onsubmit({ preventDefault() {} });
+  await until(() => !$('game-coach-start').disabled);
+  $('game-coach-start').onclick();
+  const explain=$('game-coach-picker-form').onsubmit({ preventDefault() {} });
   await until(()=>Boolean(release));checkGlobal('pending');release();
-  await until(()=>imported.querySelector('.study-status').dataset.state==='error');checkGlobal('error');
+  await explain;
+  assert.equal($('game-coach-status').dataset.state,'error');checkGlobal('error');
   assert.match($('position-fen').value,/ w /);
 });
 
@@ -252,8 +263,47 @@ test('connection and data settings contain learning records and all API controls
   for (const id of ['export-button', 'import-file', 'api-key-input', 'model-select', 'api-remember', 'test-api-button', 'api-test-status']) {
     assert.ok(dialog.contains($(id)), id);
   }
-  assert.equal(dom.window.document.querySelectorAll('dialog').length, 2);
+  assert.equal(dom.window.document.querySelectorAll('dialog[open]').length, 1);
   $('api-key-input').value = 'typed-not-applied';
   dialog.dispatchEvent(new dom.window.Event('close'));
   assert.equal($('api-key-input').value, '');
+});
+
+test('global notices expire after five seconds and replace the previous timer', async t => {
+  const { $, dom } = await page(t, async () => assert.fail('A failed local hint needs no model'));
+  const fetch = globalThis.fetch;
+  const set = globalThis.setTimeout;
+  const clear = globalThis.clearTimeout;
+  const callbacks = new Map();
+  let message = '第一条提示';
+  globalThis.fetch = (path, options) => path === '/api/hint'
+    ? Promise.resolve(new Response(JSON.stringify({ error: message }), { status: 400 }))
+    : fetch(path, options);
+  globalThis.setTimeout = (callback, delay, ...args) => {
+    if (delay !== 5000) return set(callback, delay, ...args);
+    const id = Symbol('notice timer');
+    callbacks.set(id, callback);
+    return id;
+  };
+  globalThis.clearTimeout = id => { if (!callbacks.delete(id)) clear(id); };
+  try {
+    await $('hint-button').onclick();
+    assert.equal($('toast').hidden, false);
+    assert.equal($('toast').textContent, message);
+    const original = [...callbacks.keys()][0];
+    assert.ok(original);
+    message = '第二条提示';
+    await $('hint-button').onclick();
+    dom.window.document.querySelector('[data-view="import"]').click();
+    assert.equal($('toast').textContent, message);
+    assert.equal($('toast').hidden, false);
+    assert.equal(callbacks.has(original), false);
+    assert.equal(callbacks.size, 1);
+    [...callbacks.values()][0]();
+    assert.equal($('toast').hidden, true);
+  } finally {
+    globalThis.fetch = fetch;
+    globalThis.setTimeout = set;
+    globalThis.clearTimeout = clear;
+  }
 });

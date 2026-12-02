@@ -212,5 +212,26 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
   }
   pageWindow.addEventListener('pagehide',saveDraft);
   renderBoard();refresh();
-  return { refresh };
+  function forgetGame(id) {
+    if (savedGameId !== id) return;
+    board = createEmptyBoard();
+    turn = 'w';
+    image = lastRecognition = null;
+    imageTitle = '';
+    grid.load(null);
+    $('position-grid-canvas').width = 0;
+    $('position-grid-editor').hidden = true;
+    $('position-image-file').value = '';
+    $('position-image-preview').removeAttribute('src');
+    $('position-image-empty').hidden = false;
+    $('position-image-empty').textContent = '请选择棋盘图片。';
+    $('position-image-name').textContent = '尚未选择图片。';
+    $('position-image-consent').checked = false;
+    $('position-turn').value = turn;
+    changed('关联对局和导入草稿已删除。');
+    pageWindow.clearTimeout(draftTimer);
+    draftStore.clear();
+    $('position-draft-status').textContent = '';
+  }
+  return { refresh, forgetGame };
 }

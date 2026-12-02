@@ -1,8 +1,8 @@
 import { parseFen } from '../vendor/xiangqi.js';
 
 const KEY = 'qili-import-draft-v1';
-const fields = ['fen','inputFen','turn','brush','orientation','maxMoves','confirmed','playback','report','explanation','image','imageName','imageTitle','savedGameId','corners'];
-const omitCredentials = (key, value) => /^(apiKey|modelSettings|authorization|headers|accessToken|token)$/i.test(key) ? undefined : value;
+const fields = ['fen','inputFen','turn','brush','orientation','maxMoves','confirmed','playback','report','explanation','origin','image','imageName','imageTitle','savedGameId','corners'];
+export const omitCredentials = (key, value) => /^(apiKey|modelSettings|authorization|headers|accessToken|token)$/i.test(key) ? undefined : value;
 
 // This tab's work can survive reload. Model credentials stay in page memory.
 export function createImportDraftStore(storageProvider = () => window.sessionStorage, key = KEY) {
@@ -16,9 +16,12 @@ export function createImportDraftStore(storageProvider = () => window.sessionSto
         try {
           storage.setItem(key, JSON.stringify(draft, omitCredentials)); return 'full';
         } catch {
-          storage.setItem(key, JSON.stringify({...draft, report:null, explanation:null, image:null, corners:null}, omitCredentials)); return 'position-only';
+          storage.setItem(key, JSON.stringify({...draft, report:null, explanation:null, origin:null, image:null, corners:null}, omitCredentials)); return 'position-only';
         }
       } catch { return false; }
+    },
+    clear() {
+      try { storageProvider().removeItem(key); } catch { /* Storage may be unavailable. */ }
     },
     load() {
       try {

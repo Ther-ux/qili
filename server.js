@@ -9,17 +9,19 @@ import { engineAvailable, analyze, analyzeCandidates } from './src/analysis/engi
 import { generateCoach } from './src/coach/coach.js';
 import { DEFAULT_MODEL, MODEL_OPTIONS, resolveModelConfig, testModelConnection } from './src/model/model-client.js';
 import { validateImportedPosition } from './src/import/imported-position.js';
+import { createEndgameCatalog } from './src/import/online-endgames.js';
 import { createImportedAnalyzer } from './src/import/import-analysis.js';
 import { recognizePositionImage, locatePositionImage } from './src/import/position-vision.js';
 import { explainImportedPosition, importedWalkthrough } from './src/coach/position-coach.js';
 import { trainingWalkthrough } from './src/walkthrough/training-walkthrough.js';
 import { studyPosition, explainStudy } from './src/coach/study-coach.js';
+import { replyToGameCoach } from './src/coach/game-coach.js';
 import { createModelRequestGate } from './src/model/model-request.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
-const costlyPaths = new Set(['/api/engine', '/api/coach', '/api/model/test', '/api/import/locate', '/api/import/recognize', '/api/import/solve', '/api/import/explain', '/api/study/analyze']);
+const costlyPaths = new Set(['/api/engine', '/api/coach', '/api/model/test', '/api/import/locate', '/api/import/recognize', '/api/import/solve', '/api/import/explain', '/api/study/analyze', '/api/games/coach']);
 
 function json(res, status, data) { if (res.destroyed || res.writableEnded) return; res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); }
 async function bodyJson(req, limit = 16384) {
@@ -35,6 +37,7 @@ async function bodyJson(req, limit = 16384) {
 }
 
 export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze = analyze, engineReady = engineAvailable, engineCompare = engineAnalyze===analyze?analyzeCandidates:null } = {}) {
+  const endgameCatalog = createEndgameCatalog(fetchImpl);
   const rateLimits = new Map();
   const analyzeImported = createImportedAnalyzer({ engineAnalyze, engineReady });
   const coachFailures=[];
@@ -60,10 +63,11 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
       }
       if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { name: '棋理学伴', version: '0.3.0', coachValidationMode:'advisory', engine: engineReady(), modelCredentialMode: 'session', defaultModel: DEFAULT_MODEL, models: MODEL_OPTIONS, mode: publicMode ? 'server' : 'local', curriculumCount: PUZZLES.length });
       if (req.method === 'GET' && url.pathname === '/api/puzzles') return json(res, 200, { puzzles: PUZZLES.map(publicPuzzle) });
+      if (req.method === 'GET' && url.pathname === '/api/endgames') return json(res, 200, { puzzles: await endgameCatalog() });
       if (req.method === 'GET' && url.pathname === '/api/knowledge') return json(res, 200, { knowledge: KNOWLEDGE });
       if (req.method === 'GET' && url.pathname === '/api/coach/diagnostics') return json(res,publicMode?404:200,publicMode?{error:'接口不存在。'}:{busy:modelRequests.busy(),failures:coachFailures});
       if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
-        const data = await bodyJson(req, url.pathname === '/api/import/recognize' ? 4300000 : url.pathname === '/api/import/locate' ? 2200000 : 16384);
+        const data = await bodyJson(req, url.pathname === '/api/import/recognize' ? 4300000 : url.pathname === '/api/import/locate' ? 2200000 : url.pathname === '/api/games/coach' ? 64 * 1024 : 16384);
         if(url.pathname === '/api/import/recognize' && !['enhanced','mapped'].includes(data.recognitionMode) && Buffer.byteLength(JSON.stringify(data)) > 2200000) return json(res,413,{error:'请求内容过大。'});
         if (costlyPaths.has(url.pathname)) {
           const now = Date.now();
@@ -81,6 +85,11 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
           const position = validateImportedPosition(data.fen);
           return json(res, 200, { fen: position.fen, turn: position.turn, pieceCount: position.pieceCount, status: position.status });
         }
+        if (url.pathname === '/api/games/coach') {
+          resolveModelConfig(data.modelSettings);
+          return json(res, 200, await modelRequests.run(req, res, url.pathname,
+            requestFetch => replyToGameCoach(data, { analyze: analyzeImported, fetchImpl: requestFetch })));
+        }
         if (url.pathname === '/api/study/analyze') {
           resolveModelConfig(data.modelSettings);
           const position = studyPosition(data.baseFen, data.moves);
@@ -96,6 +105,11 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
             if (url.pathname === '/api/import/locate') return locatePositionImage(data, requestFetch);
             if (url.pathname === '/api/import/recognize') return recognizePositionImage(data, requestFetch);
             const report = await analyzeImported(data.fen, data.maxMoves);
+            if (data.referenceMoves !== undefined && (!Array.isArray(data.referenceMoves) ||
+                data.referenceMoves.length !== report.line.length ||
+                report.line.some((step, index) => step.move !== data.referenceMoves[index]))) {
+              throw Object.assign(new Error('本地参考线路已更新，请重新分析当前局面后再生成讲解。'), { status: 409 });
+            }
             return explainImportedPosition(report, data.modelSettings, requestFetch, engineReady()?engineCompare:null, data.learner);
           }));
         }
