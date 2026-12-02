@@ -1,4 +1,4 @@
-import { applyMove, boardToFen, gameStatus, generateLegalMoves, moveToUci, opposite, parseFen, pieceSide } from '../vendor/xiangqi.js';
+import { applyMove, boardToFen, gameStatus, generateLegalMoves, generatePseudoMoves, moveToUci, opposite, parseFen, pieceName, pieceSide } from '../vendor/xiangqi.js';
 import { formatMoveNotation } from '../vendor/xiangqi-notation.js';
 import { mountTrainingBoard } from '../training/training-board.js';
 import { createGameStore, gameSelection } from './game-store.js';
@@ -29,7 +29,7 @@ export function mountGames(model, { openImport, openCoachStyles = () => {}, stor
   }
 
   const renderBoard = mountTrainingBoard($('game-board'), {
-    fourSidedCoordinates: true, onSquare: clickSquare, onCancel() { selected = null; render(); }
+    fourSidedCoordinates: true, onSquare: clickSquare, onCancel() { selected = null; feedback(''); render(); }
   });
   const coach = mountGameCoach({ ...model, store, isWriting, openCoachStyles, onRefresh() {
     analysis.refresh();
@@ -258,19 +258,32 @@ export function mountGames(model, { openImport, openCoachStyles = () => {}, stor
     const { board, turn } = position;
     if (exactSquare(selected, row, col)) {
       selected = null;
+      feedback('');
       render();
       return;
     }
     if (pieceSide(board[row][col]) === turn) {
       selected = [row, col];
-      feedback('');
+      const piece = board[row][col];
+      if (piece.toUpperCase() === 'K') {
+        const hasDestination = legal.some(move => exactSquare(selected, ...move.from));
+        feedback(hasDestination
+          ? '已选中' + pieceName(piece) + '，请选择标出的合法落点。'
+          : pieceName(piece) + '当前没有合法落点，请换一枚棋子。');
+      } else feedback('');
       render();
       return;
     }
     if (!selected) return;
     const move = legal.find(candidate => exactSquare(selected, ...candidate.from) && exactSquare(candidate.to, row, col));
     if (!move) {
-      feedback('这步不符合当前局面的走棋规则。', 'error');
+      const piece = board[selected[0]][selected[1]];
+      if (piece.toUpperCase() === 'K') {
+        const reachable = generatePseudoMoves(board, turn, selected).some(candidate => exactSquare(candidate.to, row, col));
+        feedback(reachable
+          ? '走到这里会被将军或造成帅将照面，请选其他落点。'
+          : '帅和将每次只能在自己的九宫内横走或竖走一格。', 'error');
+      } else feedback('这步不符合当前局面的走棋规则。', 'error');
       return;
     }
     const fen = boardToFen(applyMove(board, move), opposite(turn));

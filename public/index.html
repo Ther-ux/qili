@@ -125,6 +125,7 @@
           <input id="game-editor-name" maxlength="120" placeholder="新对局">
           <div class="board-wrap"><svg id="game-editor-board" viewBox="0 0 540 600" role="group" aria-label="摆棋棋盘"></svg></div>
           <div id="game-editor-palette" class="position-palette" role="group" aria-label="选择棋子"></div>
+          <p class="caption">摆棋时，选中帅或将后点新位置，即可移到该处。</p>
           <div class="import-options">
             <label>初始行棋方<select id="game-editor-turn"><option value="w">红方</option><option value="b">黑方</option></select></label>
             <button id="game-editor-standard" class="text-button" type="button">摆成标准开局</button>
@@ -214,7 +215,6 @@
             <div id="game-coach-splitter" class="game-analysis-splitter" role="separator" aria-label="调整教练栏宽度" aria-controls="game-coach" aria-orientation="vertical" aria-valuemin="0" tabindex="0"></div>
             <button id="game-coach-toggle" class="panel-handle game-panel-toggle" type="button" aria-controls="game-coach" aria-label="收起教练讲解"></button>
           </div>
-          <button id="game-coach-stack-toggle" class="button secondary game-stack-toggle" type="button" aria-controls="game-coach" hidden>收起教练讲解</button>
           <section id="game-coach" class="plain-card" aria-labelledby="game-coach-title">
             <h2 id="game-coach-title">教练讲解</h2>
             <button id="game-coach-start" class="button primary" type="button" aria-describedby="game-coach-status" disabled>启动教练讲解</button>

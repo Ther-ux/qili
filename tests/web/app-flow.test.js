@@ -15,7 +15,7 @@ test('full page connects training AI, manual sandbox and imported step coaching 
     if (context.action) {
       if (failGame) return { ok: false, status: 402 };
       if (context.question === '等我继续走') await new Promise(resolve => { releaseGame = resolve; });
-      return { ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify({ answer: '教练回复 ' + context.action }) } }] }) };
+      return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: '教练回复 ' + context.action } }] }) };
     }
     const answer=detailedAnswer(context);if(rejectTeaching)answer.steps[0].responses.pop();
     return { ok: true, json: async () => ({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(answer) } }] }) };

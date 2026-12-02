@@ -50,6 +50,10 @@ function readableError(error) {
     MODEL_HTTP_429: 'DeepSeek 暂时接不过来，请稍等再试。',
     MODEL_BUSY: '模型正在处理另一个请求，请稍等再试。',
     MODEL_GAME_RESPONSE_INVALID: response, MODEL_RESPONSE_INVALID: response,
+    MODEL_GAME_RESPONSE_EMPTY: 'DeepSeek 返回了空白讲解，请稍后再试。',
+    MODEL_GAME_RESPONSE_TRUNCATED: 'DeepSeek 的讲解超出了回复长度。请重试，或分几次提问。',
+    MODEL_GAME_RESPONSE_FILTERED: 'DeepSeek 没有返回这条讲解。请换一种问法再试。',
+    MODEL_GAME_RESPONSE_BUSY: 'DeepSeek 暂时无法完成讲解，请稍后再试。',
     COACH_CONFLICT: '这局教练对话已在另一个页面更新，请刷新后继续。',
     COACH_STORAGE: '浏览器未能保存教练对话，请检查存储空间后重试。'
   };
@@ -376,10 +380,6 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     share(shared) {
       if (!game || start.disabled) return;
       revealCoach();
-      if ($('game-coach').hidden) {
-        const handle = ['game-coach-toggle', 'game-coach-stack-toggle'].map($).find(button => !button.closest('[hidden]'));
-        handle?.click();
-      }
       if (!sessions.get(game.id)) return openPicker(shared);
       start.focus();
       return send({ action: 'share', shared });

@@ -1,4 +1,4 @@
-import { boardToFen, createEmptyBoard, parseFen, pieceName, pieceSide, START_FEN } from '../vendor/xiangqi.js';
+import { boardToFen, createEmptyBoard, findGeneral, parseFen, pieceName, pieceSide, START_FEN } from '../vendor/xiangqi.js';
 import { mountTrainingBoard } from '../training/training-board.js';
 
 export function mountGameEditor({ api, save }) {
@@ -8,6 +8,10 @@ export function mountGameEditor({ api, save }) {
   const renderBoard = mountTrainingBoard($('-board'), {
     onSquare(row, col) {
       if (busy) return;
+      if (brush === 'K' || brush === 'k') {
+        const previous = findGeneral(board, pieceSide(brush));
+        if (previous) board[previous[0]][previous[1]] = '.';
+      }
       board[row][col] = brush;
       render();
     },

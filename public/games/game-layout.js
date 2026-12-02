@@ -139,15 +139,17 @@ export function mountGameLayout() {
   function renderPanel(panel, beside, available) {
     const { content, rail, splitter, toggle, stackToggle, open, label, width } = panel;
     workspace.style.setProperty('--game-' + panel.name + '-width', width + 'px');
-    content.hidden = mobile ? selected !== panel.name : !open;
+    content.hidden = mobile ? selected !== panel.name : !open && (beside || Boolean(stackToggle));
     rail.hidden = !beside;
-    stackToggle.hidden = beside || mobile;
     splitter.setAttribute('aria-valuenow', String(width));
     splitter.setAttribute('aria-valuemax', String(available));
     splitter.setAttribute('aria-valuetext', width ? width + ' 像素' : label + '已收起');
     setHandleLabel(toggle, open, (open ? '收起' : '展开') + label);
-    stackToggle.setAttribute('aria-expanded', String(open));
-    stackToggle.textContent = (open ? '收起' : '展开') + label;
+    if (stackToggle) {
+      stackToggle.hidden = beside || mobile;
+      setHandleLabel(stackToggle, open, (open ? '收起' : '展开') + label);
+      stackToggle.textContent = (open ? '收起' : '展开') + label;
+    }
   }
 
   function render() {
@@ -181,10 +183,11 @@ export function mountGameLayout() {
   }
 
   function bindPanel(panel, other, beside) {
-    panel.toggle.onclick = panel.stackToggle.onclick = () => {
+    panel.toggle.onclick = () => {
       panel.open = !panel.open;
       render();
     };
+    if (panel.stackToggle) panel.stackToggle.onclick = panel.toggle.onclick;
 
     function resize(target) {
       panel.open = target >= SNAP_CLOSED;

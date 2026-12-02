@@ -329,6 +329,37 @@ function playMove(page, move) {
   }
   return settle();
 }
+test('both generals can move safely and their moves survive undo, redo and reopening', async t => {
+  const factory = memoryFactory();
+  const current = await page(t, null, async () => assert.fail('General moves stay local'), false, factory);
+  const { $, games } = current;
+  const saved = await games.saveGame({ title: '帅将走棋', fen: practiceFen });
+  await games.show(saved.id);
+
+  await playMove(current, 'd0e0');
+  assert.match($('game-feedback').textContent, /帅将照面/);
+  assert.equal($('position-fen').value, practiceFen);
+  for (const square of ['c0', 'd1']) {
+    $('game-board').querySelector('[data-square="' + square + '"]').dispatchEvent(new current.dom.window.MouseEvent('click'));
+    if (square === 'c0') assert.match($('game-feedback').textContent, /九宫/);
+  }
+  await settle();
+  assert.match($('game-turn').textContent, /黑方行棋/);
+
+  await $('game-flip').onclick();
+  await playMove(current, 'e9e8');
+  assert.match($('game-turn').textContent, /红方行棋/);
+  assert.match($('game-moves').textContent, /帅六进一.*将5进1/);
+  const after = $('position-fen').value;
+  await $('game-undo').onclick();
+  assert.match($('game-turn').textContent, /黑方行棋/);
+  await $('game-redo').onclick();
+  assert.equal($('position-fen').value, after);
+  const reopened = await page(t, null, async () => assert.fail('Reopening stays local'), false, factory);
+  await reopened.games.show(saved.id);
+  assert.equal(reopened.$('position-fen').value, after);
+});
+
 const adopt = (page, step) => page.$('position-line').querySelector('[data-step="' + step + '"]').onclick();
 
 test('adopting the third reference move writes it to the playable board and continues through reload', async t => {
@@ -471,7 +502,7 @@ test('new game supports manual placement, a FEN preset and independent initial t
   dialog.close = () => dialog.removeAttribute('open');
   $('game-new').onclick();
   $('game-editor-name').value = '手动摆棋';
-  for (const [piece, square] of [['K', 'd0'], ['k', 'e9'], ['R', 'i4']]) {
+  for (const [piece, square] of [['K', 'e0'], ['K', 'd0'], ['k', 'f9'], ['k', 'e9'], ['R', 'i4']]) {
     $('game-editor-palette').querySelector('[data-piece=' + piece + ']').click();
     $('game-editor-board').querySelector('[data-square=' + square + ']').dispatchEvent(new dom.window.MouseEvent('click'));
   }

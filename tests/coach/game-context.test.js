@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { START_FEN } from '../../public/vendor/xiangqi.js';
-import { coachBoard } from '../../src/coach/game-coach.js';
+import { coachBoard, replyToGameCoach } from '../../src/coach/game-coach.js';
 import { relatedHistory } from '../../public/games/game-coach.js';
 import { coachPreferences, sanitizeCoachStyle } from '../../public/coach/coach-styles.js';
 import { buildLearnerContext } from '../../src/coach/learner-context.js';
+import { buildImportedReport } from '../../src/import/imported-position.js';
 
 test('coach verifies both sides beyond eighty plies and reconstructs selected endpoints', () => {
   const cycle = ['a0a1', 'a9a8', 'a1a0', 'a8a9'];
@@ -35,6 +36,30 @@ test('recent dialogue and selected older excerpts keep their branch identity', (
   assert.equal(result[0].answer.length, 220);
   assert.equal(result.at(-1).answer.length, 700);
   assert.equal(result.at(-1).sameBranch, false);
+});
+
+test('game coach requests plain text and identifies blank, truncated and filtered responses', async () => {
+  const data = {
+    action: 'start', style: { name: '复盘教练' },
+    board: { fen: START_FEN, baseFen: START_FEN, moves: [], ply: 0, mySide: 'w' },
+    modelSettings: { apiKey: 'test-key-redacted' }
+  };
+  const proof = { status: 'not-found', maxMoves: 3, line: [] };
+  const respond = (content, finishReason = 'stop') => replyToGameCoach(data, {
+    analyze: async fen => buildImportedReport(fen, proof),
+    fetchImpl: async (_url, options) => {
+      const body = JSON.parse(options.body);
+      assert.deepEqual(body.response_format, { type: 'text' });
+      assert.equal(body.max_tokens, 4096);
+      return { ok: true, json: async () => ({ choices: [{ finish_reason: finishReason, message: { content } }] }) };
+    }
+  });
+  const result = await respond('当前红方行棋。\n先观察中路。test-key-redacted');
+  assert.equal(result.answer, '当前红方行棋。\n先观察中路。［已隐藏密钥］');
+  assert.equal(result.report.fen, START_FEN);
+  await assert.rejects(() => respond('   '), { code: 'MODEL_GAME_RESPONSE_EMPTY' });
+  await assert.rejects(() => respond('尚未完成', 'length'), { code: 'MODEL_GAME_RESPONSE_TRUNCATED' });
+  await assert.rejects(() => respond('', 'content_filter'), { code: 'MODEL_GAME_RESPONSE_FILTERED' });
 });
 
 test('optional coach settings retain all custom choices, empty profiles and legacy presets', () => {

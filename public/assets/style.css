@@ -526,7 +526,7 @@ body:has(#view-games:not([hidden])) main{max-width:none}
 #game-content[data-layout="triple"] #game-coach{grid-area:1 / 5 / 2 / 6}
 #game-analysis-rail{grid-area:1 / 2 / 2 / 3}
 #game-coach-rail{grid-area:1 / 4 / 2 / 5}
-#game-content[data-layout="wide"] :is(#game-coach,#game-coach-stack-toggle){grid-column:1/-1}
+#game-content[data-layout="wide"] #game-coach{grid-column:1/-1}
 .game-stack-toggle{justify-self:start;margin:0 0 10px}
 #game-coach{margin-top:0}
 #game-coach-report{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}

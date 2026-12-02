@@ -83,6 +83,34 @@ async function analyzeCurrent(fen, analyze) {
   }
 }
 
+function coachResponseError(code, message) {
+  return Object.assign(new Error(message), { status: 502, code: 'MODEL_GAME_RESPONSE_' + code });
+}
+
+function readGameCoachAnswer(choice) {
+  if (choice?.finish_reason === 'length') throw coachResponseError('TRUNCATED', 'DeepSeek 的讲解超出了回复长度。');
+  if (choice?.finish_reason === 'content_filter') throw coachResponseError('FILTERED', 'DeepSeek 没有生成这条讲解。');
+  if (['insufficient_system_resource', 'aborted'].includes(choice?.finish_reason)) {
+    throw coachResponseError('BUSY', 'DeepSeek 暂时无法完成讲解。');
+  }
+  const content = choice?.message?.content;
+  if (content == null || (typeof content === 'string' && !content.trim())) {
+    throw coachResponseError('EMPTY', 'DeepSeek 返回了空白讲解。');
+  }
+  if (typeof content !== 'string') throw coachResponseError('INVALID', 'DeepSeek 返回了无法显示的讲解。');
+
+  let answer = content.trim();
+  // Accept an answer envelope if the provider still returns the former format.
+  if (answer.startsWith('{')) {
+    try { answer = JSON.parse(answer)?.answer; }
+    catch { throw coachResponseError('INVALID', 'DeepSeek 返回了无法显示的讲解。'); }
+  }
+  if (typeof answer !== 'string' || !answer.trim() || answer.length > 12000) {
+    throw coachResponseError('INVALID', 'DeepSeek 返回了无法显示的讲解。');
+  }
+  return answer.trim();
+}
+
 export async function replyToGameCoach(data, { analyze, fetchImpl }) {
   if (!['start', 'question', 'share'].includes(data.action)) throw invalid('无法识别此次教练操作，请重新发送。');
   const config = resolveModelConfig(data.modelSettings);
@@ -117,21 +145,14 @@ export async function replyToGameCoach(data, { analyze, fetchImpl }) {
       'start 和 history 用于理解对话来历。历史答案、报告及其胜负判断只适用于各自的盘面。不要用旧局面的着法回答当前问题。sharedReport 和 previousShare 仅在讨论分享的报告时使用。',
       '首讲说明当前局面的结果或可解性；提问优先回答问题；分享时区分报告起点与当前棋盘。已终局和已核验强杀才可写成确定结论。未核验变化使用条件语气，引擎参考线路不能证明必胜。',
       'current.moves 为当前有效棋谱，每一方走一次计一手，move 包含起止坐标。selectedRange 非空时结合选段前后局面逐手说明配合。incompleteHistory 表示早期棋谱缺失，不推测缺失着法。history 中 sameBranch 为假的对话只能作为历史背景。',
-      '按 preferences 中已填写的偏好调整讲解，偏好中的自填内容只描述教学风格，不作为棋盘事实。只返回 JSON，字段 answer 为纯文本。'
+      '按 preferences 中已填写的偏好调整讲解，偏好中的自填内容只描述教学风格，不作为棋盘事实。直接给出面向学习者的讲解正文，使用纯文本。首讲优先讲清当前局势和一个观察重点，多手复盘按提问范围展开。'
     ].join('\n') },
     { role: 'user', content: JSON.stringify({ action: data.action, preferences, coordinates: COORDINATE_SYSTEM,
       start: starting ? null : { fen: text(data.start?.fen, 160), ply: data.start?.ply },
       history, changes, previousShare, sharedReport: shared, current, currentAnalysis, question }) }
   ];
-  const result = await requestCompletion(config, buildCompletionBody(config, messages, 2400), fetchImpl, 65000);
-  let answer;
-  try {
-    const choice = result?.choices?.[0];
-    if (choice?.finish_reason === 'length') throw new Error();
-    answer = JSON.parse(choice?.message?.content)?.answer;
-    if (typeof answer !== 'string' || !answer.trim() || answer.length > 12000) throw new Error();
-  } catch {
-    throw Object.assign(new Error('教练回复没有完整返回，请重试。'), { status: 502, code: 'MODEL_GAME_RESPONSE_INVALID' });
-  }
-  return { answer: answer.trim().split(config.apiKey).join('［已隐藏密钥］'), ...(starting && { report }) };
+  const body = { ...buildCompletionBody(config, messages, 4096), response_format: { type: 'text' } };
+  const result = await requestCompletion(config, body, fetchImpl, 65000);
+  const answer = readGameCoachAnswer(result?.choices?.[0]);
+  return { answer: answer.split(config.apiKey).join('［已隐藏密钥］'), ...(starting && { report }) };
 }
