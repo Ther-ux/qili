@@ -12,8 +12,7 @@ import { createModelSession } from '../../public/coach/model-session.js';
 import { findPuzzle } from '../../src/training/puzzles.js';
 import { searchImportedMate } from '../../src/import/position-search.js';
 import { buildImportedReport } from '../../src/import/imported-position.js';
-import { importedWalkthrough, explainImportedPosition } from '../../src/coach/position-coach.js';
-import { detailedAnswer } from '../fixtures/model-fixture.js';
+import { importedWalkthrough } from '../../src/coach/position-coach.js';
 
 const fen = findPuzzle('ending-ladder-two').fen;
 const settings = {apiKey:'draft-private-mock-only',model:'deepseek-flash'};
@@ -42,6 +41,10 @@ test('corrupt drafts cannot break page startup', () => {
 async function page(t, draft, api, hasKey = false, factory = memoryFactory()) {
   const dom=new JSDOM(await readFile(new URL('../../public/index.html',import.meta.url),'utf8'),{url:'http://127.0.0.1:8791/#import'});
   const saved={document:globalThis.document,Option:globalThis.Option,window:globalThis.window};globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.Option=dom.window.Option;
+  const picker = dom.window.document.getElementById('game-coach-picker');
+  picker.showModal = () => picker.setAttribute('open', '');
+  picker.close = () => picker.removeAttribute('open');
+  dom.window.localStorage.setItem('qili-coach-styles-v1', JSON.stringify([{ id: 'test', name: '复盘教练' }]));
   if(draft)for(const [key,value] of draft)dom.window.sessionStorage.setItem(key,value);
   const session=createModelSession();if(hasKey)session.apply(settings);
   let busy=false;
@@ -50,28 +53,33 @@ async function page(t, draft, api, hasKey = false, factory = memoryFactory()) {
   const games = mountGames(model, { openImport() {}, store:gameStore });
   mountImportLab({...model,exampleFen:fen,saveGame:games.saveGame,openGame:games.show});
   t.after(()=>{dom.window.close();globalThis.document=saved.document;globalThis.Option=saved.Option;globalThis.window=saved.window;});
-  return {dom,session,games,gameStore,$:id=>dom.window.document.getElementById(id),save(){dom.window.dispatchEvent(new dom.window.Event('pagehide'));return Object.entries(dom.window.sessionStorage);},close(){dom.window.close();globalThis.document=saved.document;globalThis.Option=saved.Option;globalThis.window=saved.window;}};
+  return {dom,session,games,gameStore,startCoach(){
+    dom.window.document.getElementById('game-coach-start').onclick();
+    return dom.window.document.getElementById('game-coach-picker-form').onsubmit({ preventDefault() {} });
+  },$:id=>dom.window.document.getElementById(id),save(){dom.window.dispatchEvent(new dom.window.Event('pagehide'));return Object.entries(dom.window.sessionStorage);},close(){dom.window.close();globalThis.document=saved.document;globalThis.Option=saved.Option;globalThis.window=saved.window;}};
 }
 function localReport() {const report=buildImportedReport(fen,searchImportedMate(fen,2));return {...report,walkthrough:importedWalkthrough(report)};}
 
-test('reload resumes the actual position and restores a completed DS explanation without calling the model or saving the key', async t => {
+test('reload resumes the actual position and restores a completed coach conversation without calling the model or saving the key', async t => {
   const report=localReport(),factory=memoryFactory();let calls=0;
   const first=await page(t,null,async(path)=>{
     if(path==='/api/import/validate')return validateImportedPosition(fen);
     if(path==='/api/import/solve')return report;
-    assert.equal(path,'/api/import/explain');calls++;
-    return explainImportedPosition(report,settings,async(url,options)=>({ok:true,json:async()=>({choices:[{message:{content:JSON.stringify(detailedAnswer(JSON.parse(JSON.parse(options.body).messages[1].content)))}}]})}));
+    assert.equal(path,'/api/games/coach');calls++;
+    return { answer: '先找红车的进攻路线。', report };
   },true,factory);
   first.$('position-example').onclick();first.$('position-confirm').checked=true;
   await first.$('position-save').onclick();await first.$('position-open-game').onclick();
-  await first.$('position-solve').onclick();await first.$('game-coach-start').onclick();
+  await first.$('position-solve').onclick();await first.startCoach();
   await first.$('position-line').querySelector('[data-step="2"]').onclick();
-  const draft=first.save();assert.ok(!JSON.stringify(draft).includes(settings.apiKey));first.close();
+  const draft=first.save();assert.ok(!JSON.stringify(draft).includes(settings.apiKey));
+  assert.ok(!JSON.stringify(await first.gameStore.list()).includes(settings.apiKey));
+  first.close();
   const fresh=await page(t,draft,async()=>assert.fail('Reload must not call any API'),false,factory);
   await fresh.games.show();
   assert.equal(fresh.session.canCall(),false);assert.equal(fresh.$('position-fen').value,report.line[1].afterFen);
   assert.equal(fresh.$('position-report').hidden,false);assert.equal(fresh.$('position-line').querySelector('[aria-current=step]').dataset.step, '2');
-  assert.equal(fresh.$('game-coach-report').hidden,false);assert.match(fresh.$('game-coach-content').textContent,/讲解要点/);
+  assert.equal(fresh.$('game-coach-report').hidden,false);assert.match(fresh.$('game-coach-content').textContent,/先找红车的进攻路线/);
   assert.equal(fresh.$('game-coach-start').disabled,false);assert.equal(fresh.$('position-solve').getAttribute('aria-busy'),'false');assert.equal(calls,1);
 });
 
@@ -83,7 +91,7 @@ test('reloading during analysis restores a usable board and reference line witho
   },true,factory);
   first.$('position-example').onclick();first.$('position-confirm').checked=true;await first.$('position-save').onclick();
   await first.$('position-open-game').onclick();await first.$('position-solve').onclick();
-  void first.$('game-coach-start').onclick();
+  void first.startCoach();
   const draft=first.save();first.close();
   const fresh=await page(t,draft,async()=>assert.fail('No automatic retry after reload'),false,factory);
   await fresh.games.show();
@@ -518,28 +526,28 @@ test('the game picker stays available when empty and only reopens by request aft
   assert.equal($('game-move-count').textContent, '1 步');
 });
 
-test('starting the coach finds a local line first, then explains it in the coaching panel', async t => {
+test('starting the coach requires selecting a saved style and preserves the independent analysis panel', async t => {
   const report = localReport();
   const requests = [];
   const current = await page(t, null, async (path, data) => {
     requests.push({ path, data });
-    if (path === '/api/import/solve') return report;
-    return explainImportedPosition(report, settings, async (url, options) => {
-      const context = JSON.parse(JSON.parse(options.body).messages[1].content);
-      const message = { content: JSON.stringify(detailedAnswer(context)) };
-      return { ok: true, json: async () => ({ choices: [{ message }] }) };
-    });
+    return { answer: '红方可以强制将杀。', report };
   }, true);
   const { $, games } = current;
   const saved = await games.saveGame({ title: '教练讲解', fen });
   await games.show(saved.id);
   assert.equal($('position-report').hidden, true);
-  await $('game-coach-start').onclick();
-  assert.deepEqual(requests.map(item => item.path), ['/api/import/solve', '/api/import/explain']);
-  assert.equal(requests[0].data.fen, fen);
-  assert.deepEqual(requests[1].data.referenceMoves, report.line.map(step => step.move));
+  $('game-coach-start').onclick();
+  assert.equal($('game-coach-picker').open, true);
+  assert.equal(requests.length, 0);
+  $('game-coach-picker-cancel').onclick();
+  assert.equal(requests.length, 0);
+  await current.startCoach();
+  assert.deepEqual(requests.map(item => item.path), ['/api/games/coach']);
+  assert.equal(requests[0].data.board.fen, fen);
+  assert.equal(requests[0].data.style.name, '复盘教练');
   assert.equal($('game-coach-report').hidden, false);
-  assert.equal($('position-report').hidden, false);
+  assert.equal($('position-report').hidden, true);
   assert.equal($('game-coach').contains($('game-coach-report')), true);
   assert.equal($('game-move-count').textContent, '0 步');
 });

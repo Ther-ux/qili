@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
-  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=game-coach-1">
+  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=game-coach-2">
 </head>
 <body>
   <aside id="site-nav" class="sidebar">
@@ -188,6 +188,7 @@
               </section>
             </div>
             <div class="import-options">
+              <button id="position-coach-share" class="button secondary" type="button" disabled>发给教练</button>
               <button id="position-export" class="button secondary" disabled>导出分析</button>
             </div>
             <details>
@@ -209,7 +210,27 @@
             <button id="game-coach-start" class="button primary" type="button" aria-describedby="game-coach-status" disabled>启动教练讲解</button>
             <p id="game-coach-status" class="import-status" role="status" aria-live="polite"></p>
             <p id="game-coach-context" class="caption" hidden></p>
-            <section id="game-coach-report" hidden aria-label="本局教练讲解"><div id="game-coach-content"></div></section>
+            <section id="game-coach-report" hidden aria-label="本局教练对话">
+              <div id="game-coach-content" role="log" aria-label="教练消息"></div>
+              <form id="game-coach-question-form">
+                <label for="game-coach-question">向教练提问</label>
+                <textarea id="game-coach-question" rows="3" maxlength="1200" required></textarea>
+                <button id="game-coach-send" class="button primary" type="submit">发送问题</button>
+              </form>
+            </section>
+            <dialog id="game-coach-picker" aria-labelledby="game-coach-picker-title">
+              <h2 id="game-coach-picker-title">选择教练</h2>
+              <p id="game-coach-picker-note" class="caption"></p>
+              <form id="game-coach-picker-form">
+                <label for="game-coach-style">教练风格</label>
+                <select id="game-coach-style" required></select>
+                <div class="import-options">
+                  <button id="game-coach-picker-submit" class="button primary" type="submit">开始讲解</button>
+                  <button id="game-coach-picker-cancel" class="button secondary" type="button">取消</button>
+                  <button id="game-coach-picker-configure" class="button secondary" type="button">定制专属教练</button>
+                </div>
+              </form>
+            </dialog>
           </section>
         </div>
       </section>
@@ -217,14 +238,28 @@
         <div class="page-heading"><div><h1 tabindex="-1">定制专属教练</h1></div></div>
         <section class="plain-card" aria-labelledby="learner-title">
           <h2 id="learner-title">讲解偏好</h2>
-        <p id="learner-summary" class="small muted"></p>
+        <label for="coach-style-list">已保存的教练</label>
+        <select id="coach-style-list"></select>
+        <form id="coach-style-form">
         <div class="learner-fields">
+          <label for="coach-style-name">教练名称<input id="coach-style-name" maxlength="40" required></label>
           <label for="learner-age">年龄段<select id="learner-age"><option value="6-8">6–8 岁</option><option value="9-12" selected>9–12 岁</option><option value="13-17">13–17 岁</option><option value="adult">成人</option></select></label>
           <label for="learner-level">学到哪一步<select id="learner-level"><option value="starter">刚开始学</option><option value="beginner">会走棋，练战术</option><option value="improving">能算几步，想提高</option></select></label>
           <label for="learner-goal">这次想练<select id="learner-goal"><option value="safety">先保护好帅将</option><option value="tactics" selected>看懂棋子配合</option><option value="explain">能说出走棋理由</option></select></label>
           <label for="learner-pace">讲解节奏<select id="learner-pace"><option value="gentle">慢一点，一次想一点</option><option value="standard">讲清原因，再看变化</option><option value="challenge">多比较，自己推演</option></select></label>
+          <label for="coach-style-method">教学方式<select id="coach-style-method"><option value="explain">直接讲解</option><option value="guide">提问引导</option></select></label>
+          <label for="coach-style-hints">提示程度<select id="coach-style-hints"><option value="subtle">先给一个线索</option><option value="balanced">给方向和关键着法</option><option value="explicit">展开说明变化</option></select></label>
+          <label for="coach-style-focus">讲解重点<select id="coach-style-focus"><option value="overall">整体判断</option><option value="attack">进攻与杀法</option><option value="defense">防守与应将</option><option value="review">实战复盘</option></select></label>
         </div>
-        <p id="learner-save-status" class="caption" role="status">设置自动保存在本机。点击 AI 讲解时，年龄段、学习偏好、练习统计和所填想法会随局面发送给 DeepSeek；无需填写姓名或学校。</p>
+        <label for="coach-style-notes">自定义执教要求（选填）</label>
+        <textarea id="coach-style-notes" rows="3" maxlength="600" placeholder="例如，先让我说出对方的威胁，再给一个提示。"></textarea>
+        <div class="import-options">
+          <button class="button primary" type="submit">保存教练</button>
+          <button id="coach-style-copy" class="button secondary" type="button">另存为新教练</button>
+          <button id="coach-style-delete" class="button secondary" type="button">删除教练</button>
+        </div>
+        </form>
+        <p id="learner-save-status" class="caption" role="status"></p>
         </section>
       </section>
       <section id="view-mistakes" class="view" hidden><div class="page-heading"><div><h1 tabindex="-1">我的错题</h1><p class="muted">只保存在当前浏览器；可在设置中导出备份。</p></div></div><div id="mistake-list" class="item-grid"></div></section>
@@ -261,5 +296,5 @@
     </section>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/app.js?v=game-coach-1"></script>
+  <script type="module" src="/app.js?v=game-coach-2"></script>
 </body></html>

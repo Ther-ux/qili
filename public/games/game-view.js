@@ -4,6 +4,7 @@ import { mountTrainingBoard } from '../training/training-board.js';
 import { createGameStore, gameSelection } from './game-store.js';
 import { mountGameEditor } from './game-editor.js';
 import { mountGamePicker } from './game-layout.js';
+import { mountGameCoach } from './game-coach.js';
 import { gameAnalysisStore, mountGameAnalysis } from './game-analysis.js';
 
 const $ = id => document.getElementById(id);
@@ -12,7 +13,7 @@ const exactSquare = (square, row, col) => square?.[0] === row && square[1] === c
 
 const newLine = (baseFen, baseLastMove = null) => ({ baseFen, baseLastMove, moves: [], cursor: 0 });
 
-export function mountGames(model, { openImport, store = createGameStore() }) {
+export function mountGames(model, { openImport, openCoachStyles = () => {}, store = createGameStore() }) {
   let games = [], game = null, selected = null, flipped = false;
   let position = null, outcome = null, legal = [];
   let line = null, listRequest = 0;
@@ -30,7 +31,12 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
   const renderBoard = mountTrainingBoard($('game-board'), {
     fourSidedCoordinates: true, onSquare: clickSquare, onCancel() { selected = null; render(); }
   });
+  const coach = mountGameCoach({ ...model, store, isWriting, openCoachStyles, onRefresh() {
+    analysis.refresh();
+    refreshReset();
+  } });
   const analysis = mountGameAnalysis({
+    coach,
     ...model,
     isWriting,
     adoptReference(origin, entries) {
@@ -42,9 +48,9 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       const lastMove = last?.move ?? origin.baseLastMove;
       if (game.currentFen === fen && line.cursor === cursor &&
           moves.every((entry, index) => line.moves[index]?.move === entry.move)) return;
-      return persist({ fen, lastMove, line: { ...origin, moves, cursor } });
+      return persist({ fen, lastMove, line: { ...origin, moves, cursor }, coachAction: entries.length ? '采用参考线路' : '回到分析起点' });
     },
-    applyFen: fen => persist({ fen, lastMove: null, line: newLine(fen) }, 'FEN 已导入，将从此局面开始记录走棋。', true)
+    applyFen: fen => persist({ fen, lastMove: null, line: newLine(fen), coachAction: '导入 FEN' }, 'FEN 已导入，将从此局面开始记录走棋。', true)
   });
   $('game-new').onclick = mountGameEditor({
     api: model.api,
@@ -57,6 +63,10 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
   $('game-editor').addEventListener('close', () => {
     if ($('game-picker').hasAttribute('inert')) $('game-picker-toggle').focus({ preventScroll: true });
   });
+
+  function refreshReset() {
+    $('game-reset').disabled = !game || isWriting() || (!coach.hasSession() && !line.moves.length && game.currentFen === game.initialFen && !game.lastMove);
+  }
 
   function render() {
     if (!game) return;
@@ -82,7 +92,7 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
     $('game-board').setAttribute('aria-disabled', String(isWriting() || ended));
     $('game-undo').disabled = isWriting() || line.cursor === 0;
     $('game-redo').disabled = isWriting() || line.cursor === line.moves.length;
-    $('game-reset').disabled = isWriting() || (!line.moves.length && game.currentFen === game.initialFen && !game.lastMove);
+    refreshReset();
     $('game-rename').disabled = isWriting() || !$('game-rename-form').hidden;
     for (const id of ['game-name', 'game-rename-save', 'game-rename-cancel']) $(id).disabled = isWriting();
     renderBoard({
@@ -147,7 +157,7 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       $('game-title').textContent = game.title;
     }
   }
-  function selectGame(next, resetAnalysis = false) {
+  function selectGame(next, resetAnalysis = false, resetCoach = false) {
     const changed = next?.id !== game?.id;
     if (changed) {
       flipped = false;
@@ -168,10 +178,12 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       renderHistory();
     }
     if (game) gameSelection(game.id);
+    const coaching = coach.setGame(game, game ? line : null, resetCoach);
     analysis.setGame(game, game ? line : null, resetAnalysis);
     feedback('');
     renderList();
     render();
+    return coaching;
   }
   async function show(id = game?.id ?? gameSelection()) {
     const request = ++listRequest;
@@ -187,8 +199,9 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       if (request !== listRequest) return;
       games = records;
       const next = games.find(item => item.id === id) || games[0] || null;
-      if (next?.id !== game?.id || next?.revision !== game?.revision) selectGame(next);
+      if (next?.id !== game?.id || next?.revision !== game?.revision) await selectGame(next);
       else renderList();
+      if (request !== listRequest) return;
       note.hidden = games.length > 0;
       note.textContent = games.length ? '' : '还没有保存的对局。可新建对局，或从图片残局保存一盘。';
       if (!game || game.id !== previousId) resetPicker(game);
@@ -205,7 +218,7 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
     const previous = game;
     resetAnalysis ||= Boolean(changes.line && changes.line.baseFen !== line.baseFen);
     writes.add(previous.id);
-    analysis.refresh();
+    coach.refresh();
     render();
     feedback('');
     try {
@@ -220,14 +233,14 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
           game = next;
           renderList();
         } else {
-          selectGame(next, resetAnalysis);
+          selectGame(next, resetAnalysis, Boolean(changes.resetCoach));
           feedback(message);
         }
       }
     } finally {
       writes.delete(previous.id);
       if (game?.id === previous.id) {
-        analysis.refresh();
+        coach.refresh();
         render();
       }
     }
@@ -264,7 +277,7 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
     const token = moveToUci(move);
     const entry = { fen, move: token, side: turn, notation: formatMoveNotation(board, move) };
     const moves = [...line.moves.slice(0, line.cursor), entry];
-    return play({ fen, lastMove: token, line: { ...line, moves, cursor: moves.length } });
+    return play({ fen, lastMove: token, line: { ...line, moves, cursor: moves.length }, coachAction: '走棋' });
   }
 
   $('game-select').onchange = event => {
@@ -275,13 +288,13 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       resetPicker(game);
     }
   };
-  function restorePly(cursor, message) {
+  function restorePly(cursor, message, coachAction) {
     if (!game || cursor < 0 || cursor > line.moves.length) return;
     const previous = line.moves[cursor - 1];
     return play({
       fen: previous?.fen ?? line.baseFen,
       lastMove: previous?.move ?? line.baseLastMove,
-      line: { ...line, cursor }
+      line: { ...line, cursor }, coachAction
     }, message);
   }
 
@@ -310,11 +323,17 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
       if (game && (game.playerSide ?? parseFen(game.initialFen).turn) !== side) return play({ playerSide: side });
     };
   }
-  $('game-undo').onclick = () => game && restorePly(line.cursor - 1, '已悔棋一步。');
-  $('game-redo').onclick = () => game && restorePly(line.cursor + 1, '已重做一步。');
-  $('game-reset').onclick = () => game && play({
-    fen: game.initialFen, lastMove: null, line: newLine(game.initialFen)
-  }, '已回到初始局面。');
+  $('game-undo').onclick = () => game && restorePly(line.cursor - 1, '已悔棋一步。', '悔棋');
+  $('game-redo').onclick = () => game && restorePly(line.cursor + 1, '已重做一步。', '重做');
+  $('game-reset').onclick = async () => {
+    if (!game || isWriting()) return;
+    const id = game.id;
+    await coach.waitForLoad();
+    if (game?.id !== id || isWriting()) return;
+    const resetCoach = coach.resetPermission();
+    if (!resetCoach) return;
+    return play({ fen: game.initialFen, lastMove: null, line: newLine(game.initialFen), resetCoach }, '已回到初始局面。');
+  };
   $('game-flip').onclick = () => {
     flipped = !flipped;
     $('game-flip').setAttribute('aria-pressed', String(flipped));
@@ -329,5 +348,5 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
     return saved;
   }
 
-  return { show, refresh: analysis.refresh, clearExplanation: analysis.clearExplanation, saveGame };
+  return { show, refresh: coach.refresh, saveGame };
 }

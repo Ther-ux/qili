@@ -65,7 +65,19 @@ export function createGameStore({ factory = () => window.indexedDB } = {}) {
           abort(new Error('这盘棋已在另一个页面更新，请重新打开对局后继续。'));
           return;
         }
-        const game = { ...saved, ...changes, updatedAt: new Date().toISOString(), revision: saved.revision + 1 };
+        const { coachAction, resetCoach, ...boardChanges } = changes;
+        if (resetCoach && (saved.coachSession?.id ?? null) !== resetCoach.sessionId) {
+          abort(new Error('教练对话已在另一个页面更新。请重新打开对局后再复位。'));
+          return;
+        }
+        const events = resetCoach ? [] : (saved.coachEvents ?? []);
+        const currentLine = boardChanges.line ?? saved.line;
+        const ply = currentLine?.cursor ?? 0;
+        const coachEvents = coachAction && !resetCoach ? [...events.slice(-15), {
+          action: coachAction, revision: saved.revision + 1,
+          ply, move: currentLine?.moves[ply - 1]?.move
+        }] : events;
+        const game = { ...saved, ...boardChanges, coachEvents, ...(resetCoach && { coachSession: null, coachGeneration: (saved.coachGeneration ?? 0) + 1 }), updatedAt: new Date().toISOString(), revision: saved.revision + 1 };
         store.put(game);
         done(game);
       };
@@ -87,11 +99,33 @@ export function createGameStore({ factory = () => window.indexedDB } = {}) {
         done(game);
       });
     },
-    update(previous, { fen, lastMove, line }) {
-      return update(previous, { currentFen: fen, lastMove, ...(line && { line }) });
+    update(previous, { fen, lastMove, line, coachAction, resetCoach }) {
+      return update(previous, { currentFen: fen, lastMove, ...(line && { line }), coachAction, resetCoach });
+    },
+    readCoach(id) {
+      return transaction('readonly', (store, done) => {
+        const request = store.get(id);
+        request.onsuccess = () => done(request.result?.coachSession ?? null);
+      });
+    },
+    writeCoach(id, previous, session, generation) {
+      return transaction('readwrite', (store, done, abort) => {
+        const request = store.get(id);
+        request.onsuccess = () => {
+          const game = request.result;
+          const current = game?.coachSession;
+          if (!game || (game.coachGeneration ?? 0) !== generation || current?.id !== previous?.id || current?.version !== previous?.version) {
+            abort(Object.assign(new Error('这局教练对话已在另一个页面更新，请刷新后继续。'), { code: 'COACH_CONFLICT' }));
+            return;
+          }
+          const next = { ...session, version: (previous?.version ?? 0) + 1 };
+          store.put({ ...game, coachSession: next });
+          done(next);
+        };
+      });
     },
     setSide(previous, playerSide) {
-      return update(previous, { playerSide });
+      return update(previous, { playerSide, coachAction: '切换执方' });
     },
     async rename(previous, title) {
       const name = title.trim();

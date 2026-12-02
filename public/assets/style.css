@@ -531,7 +531,13 @@ body:has(#view-games:not([hidden])) main{max-width:none}
 #game-coach{margin-top:0}
 #game-coach-report{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
 #game-coach :is(p,summary){overflow-wrap:anywhere}
-#game-coach-status:empty{display:none}
+#game-coach-status:empty,#learner-save-status:empty{display:none}
+#game-coach-content{display:grid;gap:12px}
+.game-coach-message{min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.game-coach-message p{margin:4px 0;white-space:pre-wrap}
+#game-coach-question-form,#coach-style-form{display:grid;gap:8px;margin-top:14px}
+:is(#game-coach-question-form,#coach-style-form) textarea{width:100%;resize:vertical}
+#game-coach-question-form button{justify-self:start}
 #game-analysis>details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}
 :is(#game-analysis,#game-coach) details>summary{cursor:pointer;color:var(--green);padding:4px 0}
 #game-analysis :is(p,button){overflow-wrap:anywhere}
