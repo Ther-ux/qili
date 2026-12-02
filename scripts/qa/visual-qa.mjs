@@ -17,9 +17,9 @@ try {
   page.on('pageerror', error => errors.push(error.message));
   const base = `http://127.0.0.1:${server.address().port}`;
   await page.goto(base); await page.waitForFunction(() => document.querySelector('#puzzle-title').textContent.length > 0);
-  await page.click('#learner-settings-button');
+  await page.click('[data-view=coach]');
   await page.selectOption('#learner-age', '6-8'); await page.selectOption('#learner-goal', 'safety');
-  await page.click('#learner-panel .dialog-close');
+  await page.click('[data-view=training]');
   await page.fill('#learner-reflection', '我想先看看黑车能不能攻击自己的帅。');
   await page.screenshot({ path: fileURLToPath(new URL('desktop-personal-coach.png', output)), fullPage: true });
   await page.locator('#chessboard [data-square="a1"]').click();
@@ -37,10 +37,10 @@ try {
   assert.equal(await page.locator('#learner-goal').inputValue(), 'safety');
   await page.setViewportSize({ width: 390, height: 844 }); await page.reload();
   await page.waitForFunction(() => document.querySelector('#puzzle-title').textContent.length > 0);
-  assert.equal(await page.locator('#learner-panel').evaluate(el => el.open), false);
+  assert.equal(await page.locator('#view-coach').isVisible(), false);
   await page.screenshot({ path: fileURLToPath(new URL('mobile-personal-coach.png', output)), fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-  await page.click('#learner-settings-button');
+  await page.click('[data-view=coach]');
   for (const id of ['learner-age','learner-level','learner-goal','learner-pace']) assert.equal(await page.locator(`#${id}`).isVisible(),true);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   assert.deepEqual(errors, []);

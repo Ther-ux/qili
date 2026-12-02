@@ -2,10 +2,13 @@ import { parseFen, generateLegalMoves, moveToUci, pieceSide, pieceName, gameStat
 import { createModelSession, pageKeyAllowed } from './coach/model-session.js';
 import { filterCurriculum, recordAttempt } from './training/curriculum.js';
 import { createLearningStore, sanitizeLearningRecords } from './learning/learning-store.js';
+import { mountOnlineEndgames } from './import/online-endgames.js';
 import { mountGames } from './games/game-view.js';
+import { mountGameLayout } from './games/game-layout.js';
 import { mountImportLab } from './import/import-lab.js';
 import { mountWalkthrough } from './walkthrough/walkthrough-view.js';
-import { loadLearnerProfile, saveLearnerProfile, AGE_LABELS, LEVEL_LABELS, GOAL_LABELS } from './coach/learner-profile.js';
+import { loadLearnerProfile, saveLearnerProfile } from './coach/learner-profile.js';
+import { mountCoachStyles } from './coach/coach-styles.js';
 import { COORDINATE_SYSTEM, serializeBoard } from './board/board-state.js';
 import { mountTrainingBoard } from './training/training-board.js';
 
@@ -17,7 +20,9 @@ window.addEventListener('pageshow', () => { if (pageRequests.signal.aborted) pag
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'qili-study-v1';
+const NOTICE_DURATION_MS = 5000;
 const state = { puzzles: [], knowledge: [], health: {}, current: null, board: null, selected: null, legal: [], flipped: false, hints: 0, assisted: false, solved: false, pending: false, generation: 0, lastMove: null, hintMove: null, records: {}, modelSession: null, modelBusy: false, history: [], course: 'all', theme: 'all' };
+let onlineEndgames;
 let toastTimer, modelStatusTimer, learningStore = null, recordChannel = null, recordsReadVersion = 0, importLab = null, games = null;
 let learnerProfile, practiceLog = [];
 
@@ -30,27 +35,19 @@ function updateCoachFocus(report) {
   const goal = { safety: '先找自己的帅，再看对方哪枚棋子正在威胁它。', tactics: '先找一枚能进攻的棋子，再找能帮助它的同伴。', explain: '落子前先说一句：我走这步，是想让哪一处发生变化？' }[learnerProfile.goal];
   const record = state.records[state.current.id];
   const context = report ? report.correct ? (report.complete ?? true) ? '这次已经完成题目目标。再用自己的话说说，关键是哪一步？' : '这步符合目标，黑方已经应对。先看它改变了哪条线路。' : report.legal ? '这步可以走，但还没完成题目目标。比较一下：你想做到什么，棋盘上实际变了什么？' : '这步没有走到棋盘上。先检查路径和自己的帅将安全，再试一次。' : record?.mistakes && !record.resolved ? '这道题还有待重练的记录。这次先检查一个关键点。' : '先自己观察，再试着走一步。';
-  $('coach-focus').textContent = `${context} ${goal}`;
+  $('coach-focus').textContent = [context, goal].filter(Boolean).join(' ');
 }
-function initLearnerPanel() {
+function initLearnerProfile() {
   learnerProfile = loadLearnerProfile();
-  $('learner-settings-button').onclick = () => $('learner-panel').showModal();
-  const fields = { ageBand: 'learner-age', level: 'learner-level', goal: 'learner-goal', pace: 'learner-pace' };
-  const summary = () => { $('learner-summary').textContent = `${AGE_LABELS[learnerProfile.ageBand]} · ${LEVEL_LABELS[learnerProfile.level]} · ${GOAL_LABELS[learnerProfile.goal]}`; };
-  for (const [key, id] of Object.entries(fields)) {
-    $(id).value = learnerProfile[key];
-    $(id).onchange = () => {
-      learnerProfile = Object.fromEntries(Object.entries(fields).map(([name, node]) => [name, $(node).value]));
-      const saved = saveLearnerProfile(undefined, learnerProfile);
-      $('learner-save-status').textContent = `${saved ? '教练设置已保存。' : '当前仅在本页生效，浏览器未能保存设置。'}下次 AI 讲解将使用新设置；已有讲解保留原内容。点击 AI 时会发送年龄段、学习偏好、练习统计和所填想法，无需填写姓名或学校。`;
-      summary(); updateCoachFocus();
-    };
-  }
-  summary();
+  mountCoachStyles({ onSave(profile) {
+    learnerProfile = profile;
+    saveLearnerProfile(undefined, profile);
+    updateCoachFocus();
+  } });
 }
 
 function el(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; }
-function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 4500); }
+function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, NOTICE_DURATION_MS); }
 function feedback(message, type = '') { $('feedback').textContent = message; $('feedback').className = `feedback ${type}`; }
 function sanitizeRecords(raw) {
   return sanitizeLearningRecords(raw, state.puzzles.map(puzzle => puzzle.id));
@@ -112,8 +109,8 @@ async function api(path, data) {
   if (data && ['/api/coach', '/api/import/explain', '/api/study/analyze'].includes(path)) data = { ...data, learner: learnerRequest(path, data) };
   const options = data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {};
   let response;
-  try { response = await fetch(path, { ...options, signal: AbortSignal.any([pageRequests.signal, AbortSignal.timeout(path === '/api/model/test' ? 16000 : ['/api/coach','/api/import/explain','/api/study/analyze'].includes(path) ? 155000 : path === '/api/import/recognize' ? 135000 : path === '/api/import/locate' ? 75000 : 45000)]) }); }
-  catch (error) { throw new Error(['AbortError','TimeoutError'].includes(error.name) ? '请求超时，请稍后重试。' : '无法连接本地服务，请确认程序已启动并重试。'); }
+  try { response = await fetch(path, { ...options, signal: AbortSignal.any([pageRequests.signal, AbortSignal.timeout(path === '/api/model/test' ? 16000 : ['/api/coach','/api/import/explain','/api/study/analyze','/api/games/coach'].includes(path) ? 155000 : path === '/api/import/recognize' ? 135000 : path === '/api/import/locate' ? 75000 : 45000)]) }); }
+  catch (error) { throw Object.assign(new Error(['AbortError','TimeoutError'].includes(error.name) ? '请求超时，请稍后重试。' : '无法连接本地服务，请确认程序已启动并重试。'), { code: ['AbortError','TimeoutError'].includes(error.name) ? 'REQUEST_TIMEOUT' : 'REQUEST_NETWORK' }); }
   let payload;
   try { payload = await response.json(); } catch { throw new Error(`服务返回无效响应（HTTP ${response.status}），请稍后重试。`); }
   if (!response.ok) throw Object.assign(new Error(payload.error || '请求失败，请重试。'), { code: payload.code, status: response.status });
@@ -139,7 +136,7 @@ function setModelStatus(kind, message, label) {
   }
   banner.hidden = kind === 'idle';
   if (kind !== 'idle' && kind !== 'pending') {
-    modelStatusTimer = setTimeout(() => { banner.hidden = true; }, 5000);
+    modelStatusTimer = setTimeout(() => { banner.hidden = true; }, NOTICE_DURATION_MS);
   }
   const labels = { idle: '未测试', pending: '调用中', success: '调用成功', warning: '调用成功（有提醒）', error: '调用失败' };
   $('model-status').textContent = `${label || labels[kind] || '未测试'} · ${state.modelSession.summary().model}`;
@@ -183,7 +180,6 @@ function applyApiSettings() {
       remember: $('api-remember').checked
     });
     $('api-key-input').value = '';
-    games?.clearExplanation();
     if ($('report-title').textContent === 'AI 复盘讲解') $('report-panel').hidden = true;
     syncApiSummary();
     setModelStatus('idle', `已应用 ${modelSummaryText()}，尚未测试；点击“应用并测试连接”验证。`);
@@ -209,11 +205,13 @@ function view(name, moveFocus = true, gameId) {
   }
   const heading = $(`view-${name}`).querySelector('h1');
   $('breadcrumb').textContent = heading.textContent;
+  if (name === 'endgames') void onlineEndgames.load();
   if (name === 'games') void games.show(gameId);
   if (name === 'mistakes') renderMistakes();
   history.replaceState(null, '', `#${name}`);
   if (moveFocus) {
-    heading.focus({ preventScroll: true });
+    const target = name === 'games' && $('game-picker').hasAttribute('inert') ? $('game-picker-toggle') : heading;
+    target.focus({ preventScroll: true });
     document.documentElement.scrollTop = 0;
   }
 }
@@ -406,7 +404,7 @@ function renderKnowledge(){for(const item of state.knowledge){const card=el('art
 function download(data,filename){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function init(){try{
   const [health,puzzles,knowledge]=await Promise.all([api('/api/health'),api('/api/puzzles'),api('/api/knowledge')]);state.health=health;state.modelSession=createModelSession({ storageProvider: pageKeyAllowed(location) ? () => window.localStorage : undefined });state.puzzles=puzzles.puzzles;state.knowledge=knowledge.knowledge;await loadRecords();
-  initLearnerPanel();
+  initLearnerProfile();
   const modelSummary = state.modelSession.summary();
   $('model-select').value = modelSummary.model;
   $('api-remember').checked = modelSummary.remembered;
@@ -420,7 +418,12 @@ async function init(){try{
   trainingBoard = mountTrainingBoard($('chessboard'), { onSquare: clickSquare, onCancel: cancelSelection });
   selectPuzzle(state.puzzles[0].id);renderKnowledge();
   const model = { api, canUseModel, modelSettings: () => state.modelSession.requestSettings(), modelBusy: () => state.modelBusy, setModelBusy, setModelStatus, openApiDialog: () => openSettings({ focusApi: true }) };
-  games = mountGames(model, { openImport: () => view('import') });
+  games = mountGames(model, { onDelete(id) {
+    onlineEndgames?.forgetGame(id);
+    importLab?.forgetGame(id);
+  }, openImport: () => view('import'), openCoachStyles: () => view('coach') });
+  onlineEndgames = mountOnlineEndgames({ api, saveGame: games.saveGame, openGame: id => view('games', true, id) });
+  mountGameLayout();
   importLab = mountImportLab({
     ...model, exampleFen: state.puzzles.find(p => p.id === 'ending-ladder-two').fen,
     saveGame: games.saveGame, openGame: id => view('games', true, id)
@@ -445,7 +448,6 @@ async function init(){try{
     $('api-key-input').value = '';
     $('api-remember').checked = false;
     syncApiSummary();
-    games?.clearExplanation();
     if($('report-title').textContent==='AI 复盘讲解')$('report-panel').hidden=true;
     if (clearError) setModelStatus('error', '当前页面的模型调用已停用。' + clearError.message);
     else setModelStatus('idle', '已清除密钥，模型调用已停用。');
@@ -456,6 +458,6 @@ async function init(){try{
   $('engine-status').onclick = $('settings-button').onclick;
   $('export-button').onclick=async()=>{try{await refreshRecords();download({app:'qili-study',version:1,exportedAt:new Date().toISOString(),records:state.records},'棋理学伴-学习记录.json');}catch{toast('记录读取失败，请刷新页面后重试导出。');}};
   $('import-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100000)throw new Error('记录文件不能超过 100 KB。');const data=JSON.parse(await file.text());if(data.app!=='qili-study'||data.version!==1)throw new Error('这不是受支持的棋理学伴记录。');const imported=sanitizeRecords(data.records);if(!confirm('将导入记录合并到本机；同一题以导入记录为准。是否继续？'))return;if(learningStore){await learningStore.importRecords(imported);await refreshRecords();signalRecordsChanged();$('data-status').textContent='记录已导入并保存。';}else{state.records={...state.records,...imported};updateStats();$('data-status').textContent='记录已导入当前页面，持久保存不可用，请保留导出备份。';}}catch(error){$('data-status').textContent=error.message;}finally{event.target.value='';}};
-  const initial=location.hash.slice(1);view(['training','import','games','mistakes','knowledge'].includes(initial)?initial:'training', false);
+  const initial=location.hash.slice(1);view(['training','import','endgames','games','coach','mistakes','knowledge'].includes(initial)?initial:'training', false);
 }catch(error){feedback(`初始化失败：${error.message}`,'error');toast('加载失败，请确认本地服务正在运行并刷新页面。');}}
 init();

@@ -70,7 +70,7 @@ function drawSquare(piece, { last, hint, selected, legal }, stoneId) {
   return content;
 }
 
-export function mountTrainingBoard(root, { onSquare, onCancel }) {
+export function mountTrainingBoard(root, { onSquare, onCancel, fourSidedCoordinates = false }) {
   const defs = svg('defs', {});
   const stoneId = root.id === 'chessboard' ? 'stone' : root.id + '-stone';
   const gradient = svg('radialGradient', { id: stoneId, cx: '.38', cy: '.28', r: '.8' });
@@ -79,7 +79,17 @@ export function mountTrainingBoard(root, { onSquare, onCancel }) {
   const grid = drawGrid();
   const columns = Array.from({ length: width }, (_, col) => svg('text', { x: x(col), y: 575, 'text-anchor': 'middle', class: 'coord-label' }));
   const rows = Array.from({ length: height }, (_, row) => svg('text', { x: 25, y: y(row) + 4, 'text-anchor': 'middle', class: 'coord-label' }));
-  grid.append(...columns, ...rows);
+  const top = fourSidedCoordinates ? columns.map(label => {
+    const copy = label.cloneNode();
+    copy.setAttribute('y', '34');
+    return copy;
+  }) : [];
+  const right = fourSidedCoordinates ? rows.map(label => {
+    const copy = label.cloneNode();
+    copy.setAttribute('x', '515');
+    return copy;
+  }) : [];
+  grid.append(...columns, ...rows, ...top, ...right);
 
   let flipped, tabStop;
   const squares = Array.from({ length: height }, (_, row) => Array.from({ length: width }, (_, col) => {
@@ -119,6 +129,8 @@ export function mountTrainingBoard(root, { onSquare, onCancel }) {
     if (orientationChanged) {
       columns.forEach((label, col) => { label.textContent = files[flipped ? width - 1 - col : col]; });
       rows.forEach((label, row) => { label.textContent = flipped ? row : height - 1 - row; });
+      top.forEach((label, col) => { label.textContent = columns[col].textContent; });
+      right.forEach((label, row) => { label.textContent = rows[row].textContent; });
     }
     const selectedSquare = selected ? squareName(...selected) : null;
     const destinations = new Set();

@@ -13,13 +13,14 @@ export function memoryFactory(){
         const request={};queue.push(()=>{
           const store=stores.get(name);
           if(operation==='get')request.result=structuredClone(store.get(key));
+          if(operation==='delete')store.delete(key);
           if(operation==='getAll')request.result=[...store.values()].map(v=>structuredClone(v));
           if(operation==='add'&&store.has(key))throw new Error('duplicate key');
           if(operation==='put'||operation==='add'){if(failWrite){failWrite=false;throw new Error('test-write-failed');}store.set(key,structuredClone(value));}
           request.onsuccess?.();
         });return request;
       };
-      tx.objectStore=name=>({get:key=>access(name,'get',key),getAll:()=>access(name,'getAll'),put:value=>access(name,'put',value.id??value.key,value),add:value=>access(name,'add',value.id,value)});
+      tx.objectStore=name=>({delete:key=>access(name,'delete',key),get:key=>access(name,'get',key),getAll:()=>access(name,'getAll'),put:value=>access(name,'put',value.id??value.key,value),add:value=>access(name,'add',value.id,value)});
       previous.then(()=>{
         const backup=new Map([...stores].map(([name,records])=>[name,new Map(records)]));
         try{while(queue.length&&!aborted)queue.shift()();}catch(error){aborted=true;tx.error=error;}
