@@ -1,12 +1,13 @@
 import { parseFen, generateLegalMoves, moveToUci, pieceSide, pieceName, gameStatus } from './vendor/xiangqi.js';
-import { createModelSession, pageKeyAllowed } from './model-session.js';
-import { filterCurriculum, recordAttempt } from './curriculum.js';
-import { createLearningStore, sanitizeLearningRecords } from './learning-store.js';
-import { mountImportLab } from './import-lab.js';
-import { mountWalkthrough } from './walkthrough-view.js';
-import { loadLearnerProfile, saveLearnerProfile, AGE_LABELS, LEVEL_LABELS, GOAL_LABELS } from './learner-profile.js';
-import { COORDINATE_SYSTEM, serializeBoard } from './board-state.js';
-import { mountTrainingBoard } from './training-board.js';
+import { createModelSession, pageKeyAllowed } from './coach/model-session.js';
+import { filterCurriculum, recordAttempt } from './training/curriculum.js';
+import { createLearningStore, sanitizeLearningRecords } from './learning/learning-store.js';
+import { mountGames } from './games/game-view.js';
+import { mountImportLab } from './import/import-lab.js';
+import { mountWalkthrough } from './walkthrough/walkthrough-view.js';
+import { loadLearnerProfile, saveLearnerProfile, AGE_LABELS, LEVEL_LABELS, GOAL_LABELS } from './coach/learner-profile.js';
+import { COORDINATE_SYSTEM, serializeBoard } from './board/board-state.js';
+import { mountTrainingBoard } from './training/training-board.js';
 
 let trainingBoard;
 let trainingWalkthroughView = null;
@@ -16,12 +17,12 @@ window.addEventListener('pageshow', () => { if (pageRequests.signal.aborted) pag
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'qili-study-v1';
-const state = { puzzles: [], knowledge: [], health: {}, current: null, board: null, selected: null, legal: [], flipped: false, hints: 0, assisted: false, solved: false, pending: false, generation: 0, lastMove: null, hintMove: null, token: '', records: {}, comparison: null, modelSession: null, modelBusy: false, history: [], course: 'all', theme: 'all' };
-let toastTimer, learningStore = null, recordChannel = null, recordsReadVersion = 0, importLab = null;
+const state = { puzzles: [], knowledge: [], health: {}, current: null, board: null, selected: null, legal: [], flipped: false, hints: 0, assisted: false, solved: false, pending: false, generation: 0, lastMove: null, hintMove: null, records: {}, modelSession: null, modelBusy: false, history: [], course: 'all', theme: 'all' };
+let toastTimer, modelStatusTimer, learningStore = null, recordChannel = null, recordsReadVersion = 0, importLab = null, games = null;
 let learnerProfile, practiceLog = [];
 
 function learnerRequest(path, data) {
-  const training = ['/api/coach', '/api/compare'].includes(path), id = data.id;
+  const training = path === '/api/coach', id = data.id;
   return { profile: learnerProfile, records: state.records, reflection: training && id === state.current?.id ? $('learner-reflection').value : '', recentAttempts: training ? practiceLog.filter(item => item.puzzleId === id).slice(-4) : [], ...data.learner };
 }
 function updateCoachFocus(report) {
@@ -108,10 +109,10 @@ function updateStats() {
   if(state.current)renderPuzzleLibrary();
 }
 async function api(path, data) {
-  if (data && ['/api/coach', '/api/compare', '/api/import/explain', '/api/study/analyze'].includes(path)) data = { ...data, learner: learnerRequest(path, data) };
-  const options = data ? { method: 'POST', headers: { 'Content-Type': 'application/json', ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}) }, body: JSON.stringify(data) } : {};
+  if (data && ['/api/coach', '/api/import/explain', '/api/study/analyze'].includes(path)) data = { ...data, learner: learnerRequest(path, data) };
+  const options = data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {};
   let response;
-  try { response = await fetch(path, { ...options, signal: AbortSignal.any([pageRequests.signal, AbortSignal.timeout(path === '/api/compare' ? 300000 : path === '/api/model/test' ? 16000 : ['/api/coach','/api/import/explain','/api/study/analyze'].includes(path) ? 155000 : path === '/api/import/recognize' ? 135000 : path === '/api/import/locate' ? 75000 : 45000)]) }); }
+  try { response = await fetch(path, { ...options, signal: AbortSignal.any([pageRequests.signal, AbortSignal.timeout(path === '/api/model/test' ? 16000 : ['/api/coach','/api/import/explain','/api/study/analyze'].includes(path) ? 155000 : path === '/api/import/recognize' ? 135000 : path === '/api/import/locate' ? 75000 : 45000)]) }); }
   catch (error) { throw new Error(['AbortError','TimeoutError'].includes(error.name) ? '请求超时，请稍后重试。' : '无法连接本地服务，请确认程序已启动并重试。'); }
   let payload;
   try { payload = await response.json(); } catch { throw new Error(`服务返回无效响应（HTTP ${response.status}），请稍后重试。`); }
@@ -122,14 +123,24 @@ function canUseModel() { return Boolean(state.modelSession?.canCall()); }
 function resetTrainingAiCaption() {
   $('ai-caption').textContent = canUseModel()
     ? `当前局面尚未生成 AI 讲解。已选择 ${state.modelSession.summary().model}，点击“AI 复盘讲解”才调用，可能产生 API 费用。`
-    : 'AI 讲解需在右上角 API 设置中输入密钥；本地提示、解法回放与训练无需 Key。';
+    : 'AI 讲解需在「连接与数据设置」中配置 API Key；本地提示、解法回放与训练无需 Key。';
 }
 function modelSummaryText() {
   const config = state.modelSession.summary();
-  return `页面会话密钥 · ${config.model}`;
+  return `${config.remembered && config.hasSessionKey ? '已在本浏览器记住密钥' : '页面会话密钥'} · ${config.model}`;
 }
 function setModelStatus(kind, message, label) {
-  for (const id of ['model-call-status','api-test-status']) { $(id).dataset.state = kind; $(id).textContent = message; }
+  clearTimeout(modelStatusTimer);
+  const banner = $('model-call-status');
+  const details = $('api-test-status');
+  for (const node of [banner, details]) {
+    node.dataset.state = kind;
+    node.textContent = message;
+  }
+  banner.hidden = kind === 'idle';
+  if (kind !== 'idle' && kind !== 'pending') {
+    modelStatusTimer = setTimeout(() => { banner.hidden = true; }, 5000);
+  }
   const labels = { idle: '未测试', pending: '调用中', success: '调用成功', warning: '调用成功（有提醒）', error: '调用失败' };
   $('model-status').textContent = `${label || labels[kind] || '未测试'} · ${state.modelSession.summary().model}`;
   $('model-status').className = kind === 'success' ? 'ready' : kind === 'warning' ? 'warning' : 'offline';
@@ -138,10 +149,9 @@ function setModelStatus(kind, message, label) {
 }
 function refreshModelControls() {
   importLab?.refresh();
+  games?.refresh();
   $('ai-button').disabled = state.pending || state.modelBusy || !canUseModel();
-  $('compare-button').disabled = state.modelBusy || !canUseModel();
-  for (const id of ['apply-api-button','test-api-button','clear-api-button','model-select','api-key-input']) $(id).disabled = state.modelBusy;
-  $('api-key-input').placeholder = state.modelSession?.summary().hasSessionKey ? '当前会话已设置；留空保留，输入新值替换' : '在此粘贴 DeepSeek API Key';
+  for (const id of ['apply-api-button','test-api-button','clear-api-button','model-select','api-key-input','api-remember']) $(id).disabled = state.modelBusy;
   for (const id of ['puzzle-select','next-top','next-button','reset-button','theme-filter']) $(id).disabled = state.modelBusy || state.pending;
   for(const node of document.querySelectorAll('[data-course],[data-puzzle-id]'))node.disabled=state.modelBusy||state.pending;
   for (const id of ['learner-age', 'learner-level', 'learner-goal', 'learner-pace', 'learner-reflection']) $(id).disabled = state.modelBusy || state.pending;
@@ -150,23 +160,30 @@ function setModelBusy(value) { state.modelBusy = value; refreshModelControls(); 
 function syncApiSummary() {
   const summary = state.modelSession.summary();
   $('api-active-summary').textContent = `当前：${modelSummaryText()}${canUseModel() ? '' : '（尚未填写密钥）'}`;
-  $('api-key-input').placeholder = summary.hasSessionKey ? '当前会话已设置密钥；留空可保留，输入新值可替换' : '在此粘贴 DeepSeek API Key';
+  $('api-key-input').placeholder = summary.hasSessionKey ? '已设置密钥，留空可继续使用，输入新值可替换' : '在此粘贴 DeepSeek API Key';
   refreshModelControls();
 }
-function openApiDialog() {
+function openSettings({ focusApi = false } = {}) {
   const summary = state.modelSession.summary();
   $('model-select').value = summary.model;
+  $('api-remember').checked = summary.remembered && summary.hasSessionKey;
   $('api-key-input').value = '';
   syncApiSummary();
-  $('api-dialog').showModal();
+  const dialog = $('settings-dialog');
+  dialog.showModal();
+  if (focusApi) $('api-key-input').focus();
+  else dialog.scrollTop = 0;
 }
 function applyApiSettings() {
   try {
     if (!pageKeyAllowed(location)) throw new Error('页面密钥仅可在本机地址或 HTTPS 页面使用。');
-    state.modelSession.apply({ model: $('model-select').value, apiKey: $('api-key-input').value });
+    state.modelSession.apply({
+      model: $('model-select').value,
+      apiKey: $('api-key-input').value,
+      remember: $('api-remember').checked
+    });
     $('api-key-input').value = '';
-    state.comparison = null; $('export-eval-button').disabled = true;
-    importLab?.clearExplanation();
+    games?.clearExplanation();
     if ($('report-title').textContent === 'AI 复盘讲解') $('report-panel').hidden = true;
     syncApiSummary();
     setModelStatus('idle', `已应用 ${modelSummaryText()}，尚未测试；点击“应用并测试连接”验证。`);
@@ -182,7 +199,7 @@ async function testApiConnection() {
   catch (error) { setModelStatus('error', `连接失败：${error.message}`); }
   finally { setModelBusy(false); }
 }
-function view(name, moveFocus = true) {
+function view(name, moveFocus = true, gameId) {
   for (const node of document.querySelectorAll('.view')) node.hidden = node.id !== `view-${name}`;
   for (const node of document.querySelectorAll('[data-view]')) {
     const active = node.dataset.view === name;
@@ -192,6 +209,7 @@ function view(name, moveFocus = true) {
   }
   const heading = $(`view-${name}`).querySelector('h1');
   $('breadcrumb').textContent = heading.textContent;
+  if (name === 'games') void games.show(gameId);
   if (name === 'mistakes') renderMistakes();
   history.replaceState(null, '', `#${name}`);
   if (moveFocus) {
@@ -386,53 +404,30 @@ async function engine(){const gen=state.generation;setPending(true);$('engine-re
 function renderMistakes(){const root=$('mistake-list');root.replaceChildren();const list=state.puzzles.filter(p=>state.records[p.id]?.mistakes>0);if(!list.length){const empty=el('div',undefined,'empty-state');empty.append(el('span','◉','empty-icon'),el('h2','这里还没有错题'),el('p','去做几道练习。做错的题会留在这里，方便回来再想一遍。'));const btn=el('button','开始练习 →','button primary');btn.onclick=()=>view('training');empty.append(btn);root.append(empty);return;}for(const puzzle of list){const record=state.records[puzzle.id];const card=el('article',undefined,'item-card');card.append(el('p',record.resolved?'✓ 已重新完成':'待重练','eyebrow'),el('h2',puzzle.title),el('p',puzzle.objective),el('p',`尝试 ${record.attempts} 次 · 未完成目标 ${record.mistakes} 次${record.independent?' · 曾独立完成':''}`,'caption'));const btn=el('button','再练一次 →','button secondary');btn.onclick=()=>{selectPuzzle(puzzle.id);view('training');};card.append(btn);root.append(card);}}
 function renderKnowledge(){for(const item of state.knowledge){const card=el('article',undefined,'item-card');card.append(el('h2',item.title),el('p',item.text),el('p',item.scope,'caption'));const link=el('a','规则实现与出处 ↗','caption');link.href=item.source;link.target='_blank';link.rel='noreferrer';card.append(link);const p=state.puzzles.find(p=>p.knowledge.includes(item.id));if(p){const btn=el('button','用一道题练习 →','button secondary');btn.onclick=()=>{selectPuzzle(p.id);view('training');};card.append(el('br'),btn);}$('knowledge-list').append(card);}}
 function download(data,filename){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function compareText(result) {
-  const engineWarning = result.engineWarning ? `\n\n${result.engineWarning}` : '';
-  if (result.source !== 'model') return (result.message || '本次未产生可显示的模型结果。') + engineWarning;
-  const warnings = result.validationWarnings || [];
-  const warningText = warnings.length ? `\n\n一致性提醒（${warnings.length} 项，不拦截讲解）：\n${warnings.map(item => `• ${item.message || '模型内容与工具信息不完全一致，请结合棋盘核对。'}`).join('\n')}` : '';
-  const steps = result.walkthrough?.steps.map((step,index) => `${index+1}. ${step.side}${step.notation}\n观察：${step.observation}\n原因：${step.reason}\n结果：${step.consequence}\n${(step.responses||[]).map(reply=>`对方若${reply.notation}：${reply.explanation}`).join('\n')}\n${step.alternatives.map(branch=>`变化 ${branch.notation}：${branch.explanation}`).join('\n')}`).join('\n\n') || '';
-  return `${result.observation}\n\n${steps || result.reason}\n\n整体总结：${result.walkthrough?.summary||result.practice}\n\n引用：${result.evidenceIds.join('、')}\n模型：${result.model}\n耗时：${(result.elapsedMs/1000).toFixed(1)} 秒\n${result.semanticReview || '内容一致性采用提醒模式，请结合棋盘核对。'}${warningText}${engineWarning}`;
-}
-async function compare() {
-  if (!canUseModel() || state.modelBusy) return;
-  const id = $('eval-select').value, modelSettings = state.modelSession.requestSettings();
-  setModelBusy(true); $('eval-select').disabled = true; $('export-eval-button').disabled = true; state.comparison = null;
-  $('eval-status').textContent = '正在运行两次实际调用，请稍候；通常需 15–80 秒。';
-  $('eval-status').dataset.state = 'pending';
-  setModelStatus('pending', `对照调用中：${modelSettings.model}（2 次请求）`);
-  for (const name of ['baseline','customized']) { $(`${name}-result`).className = 'empty-small'; $(`${name}-result`).textContent = '等待实际调用'; }
-  try {
-    const result = await api('/api/compare', { id, modelSettings }); state.comparison = result;
-    for (const name of ['baseline','customized']) { $(`${name}-result`).className = 'compare-content'; $(`${name}-result`).textContent = compareText(result[name]); }
-    const complete = result.baseline.source === 'model' && result.customized.source === 'model';
-    const warningCount = [result.baseline,result.customized].reduce((count,item) => count + (item.validationWarnings?.length || 0), 0);
-    const warningNote = warningCount ? `共 ${warningCount} 项一致性提醒，已随各组原文显示。` : '';
-    const kind = complete ? (warningCount ? 'warning' : 'success') : 'error';
-    $('eval-status').dataset.state = kind;
-    $('eval-status').textContent = (complete ? `调用成功${warningCount?'（有提醒）':''}，已记录 ${new Date(result.createdAt).toLocaleString()} 的实际输出。请人工评阅，尚未生成质量得分。` : '部分调用失败：有输出格式不完整，未展示失败的讲解，可导出诊断记录。') + warningNote + (result.engineWarning || '');
-    setModelStatus(kind, (complete ? `对照调用成功：${modelSettings.model}，两份实际输出已返回。` : '对照调用失败：至少一份输出格式不完整。') + warningNote + (result.engineWarning || ''));
-    $('export-eval-button').disabled = false;
-  } catch (error) { $('eval-status').dataset.state = 'error'; $('eval-status').textContent = `调用失败：${error.message}`; setModelStatus('error', `对照调用失败：${error.message}`); }
-  finally { setModelBusy(false); $('eval-select').disabled = false; }
-}
 async function init(){try{
-  const [health,puzzles,knowledge]=await Promise.all([api('/api/health'),api('/api/puzzles'),api('/api/knowledge')]);state.health=health;state.modelSession=createModelSession();state.puzzles=puzzles.puzzles;state.knowledge=knowledge.knowledge;await loadRecords();
+  const [health,puzzles,knowledge]=await Promise.all([api('/api/health'),api('/api/puzzles'),api('/api/knowledge')]);state.health=health;state.modelSession=createModelSession({ storageProvider: pageKeyAllowed(location) ? () => window.localStorage : undefined });state.puzzles=puzzles.puzzles;state.knowledge=knowledge.knowledge;await loadRecords();
   initLearnerPanel();
-  $('model-select').value='deepseek-flash';
+  const modelSummary = state.modelSession.summary();
+  $('model-select').value = modelSummary.model;
+  $('api-remember').checked = modelSummary.remembered;
   $('engine-status').textContent=health.engine?'Pikafish 已就绪':'引擎未配置';$('engine-status').className=health.engine?'ready':'offline';
-  $('ai-caption').textContent='AI 讲解需在右上角 API 设置中输入密钥；本地提示、解法回放与训练无需 Key。';
-  syncApiSummary();setModelStatus('idle','默认模型 deepseek-flash · 请在 API 设置中输入密钥。');
-  $('settings-status').textContent=`${health.engine?'引擎文件已就绪':'引擎文件未就绪'} · 模型密钥需在本页输入${health.needsToken?' · 接口需要访问口令':''}`;
-  for(const puzzle of state.puzzles){const option=el('option',`${puzzle.course==='endgame'?'残局':'基础'} · ${puzzle.title}`);option.value=puzzle.id;$('eval-select').append(option);}
+  resetTrainingAiCaption();
+  syncApiSummary();
+  setModelStatus('idle', canUseModel() ? '已恢复本浏览器记住的 API 设置。' : '请在「连接与数据设置」中配置 API Key。');
+  $('settings-status').textContent=`${health.engine?'引擎文件已就绪':'引擎文件未就绪'}`;
   for(const node of document.querySelectorAll('[data-course]'))node.onclick=()=>{state.course=node.dataset.course;state.theme='all';renderCurriculum();if(!visiblePuzzles().some(p=>p.id===state.current.id))selectPuzzle(visiblePuzzles()[0].id);refreshModelControls();};
   $('theme-filter').onchange=event=>{state.theme=event.target.value;renderCurriculum();if(!visiblePuzzles().some(p=>p.id===state.current.id))selectPuzzle(visiblePuzzles()[0].id);refreshModelControls();};
   trainingBoard = mountTrainingBoard($('chessboard'), { onSquare: clickSquare, onCancel: cancelSelection });
   selectPuzzle(state.puzzles[0].id);renderKnowledge();
-  importLab=mountImportLab({api,canUseModel,modelSettings:()=>state.modelSession.requestSettings(),modelBusy:()=>state.modelBusy,setModelBusy,setModelStatus,openApiDialog,exampleFen:state.puzzles.find(p=>p.id==='ending-ladder-two').fen});
+  const model = { api, canUseModel, modelSettings: () => state.modelSession.requestSettings(), modelBusy: () => state.modelBusy, setModelBusy, setModelStatus, openApiDialog: () => openSettings({ focusApi: true }) };
+  games = mountGames(model, { openImport: () => view('import') });
+  importLab = mountImportLab({
+    ...model, exampleFen: state.puzzles.find(p => p.id === 'ending-ladder-two').fen,
+    saveGame: games.saveGame, openGame: id => view('games', true, id)
+  });
   for(const item of document.querySelectorAll('[data-view]'))item.onclick=()=>view(item.dataset.view);
   document.querySelector('.brand').onclick=event=>{event.preventDefault();view('training');};
-  $('puzzle-select').onchange=event=>selectPuzzle(event.target.value);$('next-top').onclick=nextPuzzle;$('reset-button').onclick=()=>selectPuzzle(state.current.id);$('hint-button').onclick=hint;$('lesson-button').onclick=lesson;$('ai-button').onclick=aiCoach;$('engine-button').onclick=engine;$('compare-button').onclick=compare;
+  $('puzzle-select').onchange=event=>selectPuzzle(event.target.value);$('next-top').onclick=nextPuzzle;$('reset-button').onclick=()=>selectPuzzle(state.current.id);$('hint-button').onclick=hint;$('lesson-button').onclick=lesson;$('ai-button').onclick=aiCoach;$('engine-button').onclick=engine;
   $('next-button').onclick = () => { nextPuzzle(); view('training'); };
   $('flip-button').onclick = () => {
     state.flipped = !state.flipped;
@@ -440,25 +435,27 @@ async function init(){try{
     renderBoard();
   };
   $('export-board-state').onclick = () => download({ app: 'qili-study', coordinates: COORDINATE_SYSTEM, board: serializeBoard(state.positionFen) }, '棋理学伴-结构化棋盘.json');
-  $('settings-button').onclick=()=>$('settings-dialog').showModal();$('save-token').onclick=()=>{state.token=$('access-token').value;$('access-token').value='';toast('访问口令已应用，仅保存在当前页面内存。');};
-  $('api-settings-button').onclick=openApiDialog;
-  $('open-api-from-settings').onclick=()=>{$('settings-dialog').close();openApiDialog();};
+  $('settings-button').onclick = () => openSettings();
   $('apply-api-button').onclick=()=>{if(!state.modelBusy)applyApiSettings();};
   $('test-api-button').onclick=testApiConnection;
-  $('clear-api-button').onclick=()=>{
-    state.modelSession.clear();$('api-key-input').value='';syncApiSummary();
-    state.comparison=null;$('export-eval-button').disabled=true;
-    importLab?.clearExplanation();
+  $('clear-api-button').onclick = () => {
+    let clearError;
+    try { state.modelSession.clear(); }
+    catch (error) { clearError = error; }
+    $('api-key-input').value = '';
+    $('api-remember').checked = false;
+    syncApiSummary();
+    games?.clearExplanation();
     if($('report-title').textContent==='AI 复盘讲解')$('report-panel').hidden=true;
-    setModelStatus('idle','页面密钥已清除，模型调用已停用；请重新输入 API Key。');
+    if (clearError) setModelStatus('error', '当前页面的模型调用已停用。' + clearError.message);
+    else setModelStatus('idle', '已清除密钥，模型调用已停用。');
     $('ai-caption').textContent='模型调用已停用，请重新设置 API。';
   };
-  for(const id of ['api-key-input','model-select'])$(id).addEventListener('input',()=>{$('api-test-status').dataset.state='idle';$('api-test-status').textContent='设置已修改，尚未应用或测试。';});
-  $('api-dialog').addEventListener('close',()=>{$('api-key-input').value='';});
+  for(const id of ['api-key-input','model-select','api-remember'])$(id).addEventListener('input',()=>{$('api-test-status').dataset.state='idle';$('api-test-status').textContent='设置已修改，尚未应用或测试。';});
+  $('settings-dialog').addEventListener('close',()=>{$('api-key-input').value='';});
   $('engine-status').onclick = $('settings-button').onclick;
   $('export-button').onclick=async()=>{try{await refreshRecords();download({app:'qili-study',version:1,exportedAt:new Date().toISOString(),records:state.records},'棋理学伴-学习记录.json');}catch{toast('记录读取失败，请刷新页面后重试导出。');}};
-  $('export-eval-button').onclick=()=>{if(state.comparison)download(state.comparison,'棋理学伴-实际对照结果.json');};
   $('import-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100000)throw new Error('记录文件不能超过 100 KB。');const data=JSON.parse(await file.text());if(data.app!=='qili-study'||data.version!==1)throw new Error('这不是受支持的棋理学伴记录。');const imported=sanitizeRecords(data.records);if(!confirm('将导入记录合并到本机；同一题以导入记录为准。是否继续？'))return;if(learningStore){await learningStore.importRecords(imported);await refreshRecords();signalRecordsChanged();$('data-status').textContent='记录已导入并保存。';}else{state.records={...state.records,...imported};updateStats();$('data-status').textContent='记录已导入当前页面，持久保存不可用，请保留导出备份。';}}catch(error){$('data-status').textContent=error.message;}finally{event.target.value='';}};
-  const initial=location.hash.slice(1);view(['training','import','mistakes','knowledge','evaluation'].includes(initial)?initial:'training', false);
+  const initial=location.hash.slice(1);view(['training','import','games','mistakes','knowledge'].includes(initial)?initial:'training', false);
 }catch(error){feedback(`初始化失败：${error.message}`,'error');toast('加载失败，请确认本地服务正在运行并刷新页面。');}}
 init();
