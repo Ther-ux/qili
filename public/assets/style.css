@@ -428,3 +428,71 @@ to{opacity:1;transform:translateY(0)}
 .game-history li[aria-current="step"]{background:var(--green-light)}
 .game-history li .caption{margin-left:6px}
 @media(max-width:480px){.game-history ol{grid-template-columns:1fr}}
+.game-board-stage{container-type:inline-size}
+.game-mate-label{display:none}
+.game-board-stage[data-mate]{
+  --mate-upper:#21d3ff;
+  --mate-lower:#5279ff;
+  --mate-edge:#322079;
+  --mate-accent:#9a45ff;
+  display:grid;
+  grid-template-columns:minmax(36px,1fr) minmax(0,465px) minmax(36px,1fr);
+  align-items:center;
+  gap:clamp(5px,1.8vw,24px);
+}
+.game-board-stage[data-mate="red"]{
+  --mate-upper:#ff9627;
+  --mate-lower:#ff387d;
+  --mate-edge:#881947;
+  --mate-accent:#ff5a9b;
+}
+.game-board-stage[data-mate] .game-mate-label{
+  position:relative;
+  isolation:isolate;
+  justify-self:center;
+  display:grid;
+  justify-items:center;
+  gap:.16em;
+  padding:.18em .06em;
+  font-family:KaiTi,"Kaiti SC",STKaiti,"Noto Serif CJK SC",SimSun,serif;
+  font-size:clamp(20px,8cqw,68px);
+  font-weight:900;
+  line-height:1;
+  transform:rotate(-6deg);
+  animation:game-mate-reveal 340ms cubic-bezier(.19,.8,.25,1.25) both;
+}
+.game-mate-glyph{
+  display:block;
+  color:var(--mate-lower);
+  -webkit-text-stroke:.012em currentColor;
+  text-shadow:.014em .028em 0 var(--mate-edge),0 0 .095em var(--mate-accent);
+}
+.game-mate-glyph:first-child{color:var(--mate-upper)}
+.game-mate-label::before,.game-mate-label::after{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:-5% -23%;
+  pointer-events:none;
+}
+.game-mate-label::before{
+  background:radial-gradient(ellipse,color-mix(in srgb,var(--mate-accent) 36%,transparent) 0%,transparent 69%);
+}
+.game-mate-label::after{
+  background:linear-gradient(150deg,var(--mate-accent),transparent 22% 76%,var(--mate-upper));
+  clip-path:polygon(0 18%,77% 0,10% 21%,3% 29%,8% 21%,0 24%,100% 77%,100% 82%,18% 100%,92% 80%,96% 68%,94% 78%,100% 73%);
+  opacity:.85;
+}
+@keyframes game-mate-reveal{
+  from{opacity:0;transform:translateY(.24em) scale(.72) rotate(-12deg)}
+  to{opacity:1;transform:rotate(-6deg)}
+}
+@container (width >= 800px){
+  .game-board-stage[data-mate] .game-mate-label{font-size:clamp(76px,10.4cqw,114px)}
+}
+@container (width < 480px){
+  .game-board-stage[data-mate] .game-mate-label{transform:none;animation:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .game-board-stage[data-mate] .game-mate-label{animation:none}
+}

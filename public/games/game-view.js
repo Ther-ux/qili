@@ -44,8 +44,16 @@ export function mountGames(model, { openImport, store = createGameStore() }) {
     const shown = reference ? parseFen(reference.afterFen) : position;
     const result = reference?.outcome || outcome;
     const ended = result.state !== 'playing';
+    const redWon = result.state === 'red_win';
     const badge = $('game-turn');
-    badge.textContent = ended ? (result.state === 'red_win' ? '红方胜' : '黑方胜') : sideName(shown.turn) + '行棋';
+    badge.textContent = ended ? (redWon ? '红方胜' : '黑方胜') : sideName(shown.turn) + '行棋';
+    const stage = $('game-board-stage');
+    if (!reference && result.reason === '绝杀') {
+      $('game-mate-side').textContent = redWon ? '紅' : '黑';
+      stage.dataset.mate = redWon ? 'red' : 'black';
+    } else {
+      delete stage.dataset.mate;
+    }
     badge.classList.toggle('black', !ended && shown.turn === 'b');
     badge.classList.toggle('complete', ended);
     $('game-caption').textContent = reference ? '参考线路第 ' + step + ' 步' + (result.reason ? ' · ' + result.reason : '')
