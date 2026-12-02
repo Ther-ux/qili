@@ -1,7 +1,8 @@
-import { applyMove, boardToFen, gameStatus, generateLegalMoves, generatePseudoMoves, moveToUci, opposite, parseFen, pieceName, pieceSide } from '../vendor/xiangqi.js';
+import { applyMove, boardToFen, createEmptyBoard, gameStatus, generateLegalMoves, generatePseudoMoves, moveToUci, opposite, parseFen, pieceName, pieceSide } from '../vendor/xiangqi.js';
 import { formatMoveNotation } from '../vendor/xiangqi-notation.js';
 import { mountTrainingBoard } from '../training/training-board.js';
 import { createGameStore, gameSelection } from './game-store.js';
+import { createImportDraftStore } from '../import/import-draft.js';
 import { mountGameEditor } from './game-editor.js';
 import { mountGamePicker } from './game-layout.js';
 import { mountGameCoach } from './game-coach.js';
@@ -13,7 +14,7 @@ const exactSquare = (square, row, col) => square?.[0] === row && square[1] === c
 
 const newLine = (baseFen, baseLastMove = null) => ({ baseFen, baseLastMove, moves: [], cursor: 0 });
 
-export function mountGames(model, { openImport, openCoachStyles = () => {}, store = createGameStore() }) {
+export function mountGames(model, { openImport, onDelete = () => {}, openCoachStyles = () => {}, store = createGameStore() }) {
   let games = [], game = null, selected = null, flipped = false;
   let position = null, outcome = null, legal = [];
   let line = null, listRequest = 0;
@@ -93,6 +94,7 @@ export function mountGames(model, { openImport, openCoachStyles = () => {}, stor
     $('game-undo').disabled = isWriting() || line.cursor === 0;
     $('game-redo').disabled = isWriting() || line.cursor === line.moves.length;
     refreshReset();
+    $('game-delete').disabled = isWriting();
     $('game-rename').disabled = isWriting() || !$('game-rename-form').hidden;
     for (const id of ['game-name', 'game-rename-save', 'game-rename-cancel']) $(id).disabled = isWriting();
     renderBoard({
@@ -147,6 +149,7 @@ export function mountGames(model, { openImport, openCoachStyles = () => {}, stor
     select.replaceChildren(...games.map(item => new Option(item.title, item.id)));
     if (game) select.value = game.id;
     select.disabled = games.length === 0;
+    $('game-delete').disabled = !game || isWriting();
     $('game-rename').disabled = !game || isWriting() || !$('game-rename-form').hidden;
     $('game-content').hidden = !game;
     $('game-details').hidden = !game;
@@ -178,6 +181,13 @@ export function mountGames(model, { openImport, openCoachStyles = () => {}, stor
       renderHistory();
     }
     if (game) gameSelection(game.id);
+    else {
+      position = outcome = line = null;
+      legal = [];
+      $('game-moves').replaceChildren();
+      renderBoard({ board: createEmptyBoard(), legal, flipped: false, activeSide: null });
+      $('game-title').textContent = $('game-details').textContent = $('game-name').value = '';
+    }
     const coaching = coach.setGame(game, game ? line : null, resetCoach);
     analysis.setGame(game, game ? line : null, resetAnalysis);
     feedback('');
@@ -196,6 +206,21 @@ export function mountGames(model, { openImport, openCoachStyles = () => {}, stor
     }
     try {
       const records = await store.list();
+      // Early imports saved UTF-8 titles decoded as GB18030. Only repair the
+      // exact old title for the matching starting position, never a custom name.
+      const damaged = records.filter(item => /^绗.\d+/.test(item.title));
+      if (damaged.length) {
+        try {
+          const { puzzles } = await model.api('/api/endgames');
+          const decoder = new TextDecoder('gb18030');
+          const encoder = new TextEncoder();
+          for (const record of damaged) {
+            const source = puzzles.find(p => p.fen === record.initialFen &&
+              decoder.decode(encoder.encode(p.title)) === record.title);
+            if (source) records[records.indexOf(record)] = await store.rename(record, source.title);
+          }
+        } catch { /* Retry on a later visit if offline or concurrently edited. */ }
+      }
       if (request !== listRequest) return;
       games = records;
       const next = games.find(item => item.id === id) || games[0] || null;
@@ -310,6 +335,62 @@ export function mountGames(model, { openImport, openCoachStyles = () => {}, stor
       line: { ...line, cursor }, coachAction
     }, message);
   }
+
+  function forgetGame(id) {
+    gameAnalysisStore(id).clear();
+    coach.forgetGame(id);
+    onDelete(id);
+    if (gameSelection() === id) gameSelection(null);
+    games = games.filter(item => item.id !== id);
+    if (game?.id === id) selectGame(games[0] ?? null);
+  }
+
+  async function clearOrphanedData() {
+    // A restored or suspended tab may have missed another tab's deletion notice.
+    try {
+      const storage = window.sessionStorage;
+      const prefix = 'qili-game-analysis-v1:';
+      const ids = Object.keys(storage).filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length));
+      const draftId = createImportDraftStore().load()?.savedGameId;
+      if (draftId) ids.push(draftId);
+      if (!ids.length) return;
+      const existing = new Set((await store.list()).map(item => item.id));
+      for (const id of ids) if (!existing.has(id)) forgetGame(id);
+    } catch { /* Browser storage can be disabled. */ }
+  }
+  window.addEventListener('pageshow', clearOrphanedData);
+  queueMicrotask(clearOrphanedData);
+
+  const deleteNotice = 'qili-game-deleted';
+  window.addEventListener('storage', event => {
+    if (event.key === deleteNotice && event.newValue) {
+      forgetGame(event.newValue);
+      void show();
+    }
+  });
+  $('game-delete').onclick = async () => {
+    if (!game || isWriting()) return;
+    const { id, title } = game;
+    if (!window.confirm(`永久删除「${title}」？本局的走棋记录、分析、教练对话和关联导入草稿都将删除，无法恢复。`)) return;
+    writes.add(id);
+    render();
+    try {
+      await store.remove(id);
+      forgetGame(id);
+      try {
+        window.localStorage.setItem(deleteNotice, id);
+        window.localStorage.removeItem(deleteNotice);
+      } catch { /* Other tabs will read the current list when reopened. */ }
+      await show();
+      resetPicker(game);
+    } catch (error) {
+      renameStatus('删除失败：' + error.message, 'error');
+    } finally {
+      writes.delete(id);
+      renderList();
+      render();
+    }
+  };
 
   $('game-rename').onclick = () => game && !isWriting() && toggleRename(true);
   $('game-rename-cancel').onclick = () => {

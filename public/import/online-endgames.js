@@ -47,5 +47,11 @@ export function mountOnlineEndgames({ api, saveGame, openGame }) {
     } catch (error) { status.textContent = '导入失败：' + error.message; }
     finally { save.disabled = select.disabled = false; }
   };
-  return load;
+  function forgetGame(id) {
+    for (const [fen, savedId] of imported) {
+      if (savedId === id) imported.delete(fen);
+    }
+    if (puzzles.length) preview();
+  }
+  return { load, forgetGame };
 }

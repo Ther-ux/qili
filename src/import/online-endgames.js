@@ -13,20 +13,20 @@ async function download(fetchImpl) {
         signal: AbortSignal.timeout(8000)
       });
       if (!response.ok) continue;
-      const bytes = await response.arrayBuffer();
-      let data;
-      try {
-        data = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-      } catch {
-        data = new TextDecoder('gb18030').decode(bytes);
-      }
+      // Split on ASCII newlines before decoding: one malformed title must not
+      // change the encoding of every other title in the catalog.
+      const data = Buffer.from(await response.arrayBuffer()).toString('latin1');
       const puzzles = [];
       for (const line of data.split(/\r?\n/)) {
-        const match = /^([^;]+);\s*(.+)$/.exec(line.trim());
+        const match = /^([^;]+);[ \t]*(.+)$/.exec(line);
         if (!match) continue;
         try {
           const { fen, turn, pieceCount, status } = validateImportedPosition(match[1].trim());
-          if (status.state === 'playing') puzzles.push({ title: match[2].trim(), fen, turn, pieceCount });
+          const bytes = Buffer.from(match[2], 'latin1');
+          const title = ['utf-8', 'gb18030']
+            .map(encoding => new TextDecoder(encoding).decode(bytes).trim())
+            .find(name => /^第\d+局[：:].+/.test(name) && !name.includes('\uFFFD'));
+          if (title && status.state === 'playing') puzzles.push({ title, fen, turn, pieceCount });
         } catch { /* Skip positions that the practice board cannot play. */ }
       }
       if (puzzles.length) return puzzles;

@@ -377,6 +377,10 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
 
   return {
     setGame, refresh,
+    forgetGame(id) {
+      for (const cache of [sessions, drafts, notices, ranges, running, loading]) cache.delete(id);
+      if (picker?.id === id) picker = null;
+    },
     share(shared) {
       if (!game || start.disabled) return;
       revealCoach();

@@ -20,6 +20,9 @@ export function createImportDraftStore(storageProvider = () => window.sessionSto
         }
       } catch { return false; }
     },
+    clear() {
+      try { storageProvider().removeItem(key); } catch { /* Storage may be unavailable. */ }
+    },
     load() {
       try {
         const raw = storageProvider().getItem(key);

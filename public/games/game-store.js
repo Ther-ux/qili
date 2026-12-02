@@ -4,7 +4,8 @@ const SELECTION = 'qili-selected-game-v1';
 
 export function gameSelection(id) {
   try {
-    if (id) window.localStorage.setItem(SELECTION, id);
+    if (id === null) window.localStorage.removeItem(SELECTION);
+    else if (id) window.localStorage.setItem(SELECTION, id);
     return window.localStorage.getItem(SELECTION);
   } catch { return null; }
 }
@@ -104,6 +105,9 @@ export function createGameStore({ factory = () => window.indexedDB } = {}) {
     },
     update(previous, { fen, lastMove, line, coachAction, resetCoach }) {
       return update(previous, { currentFen: fen, lastMove, ...(line && { line }), coachAction, resetCoach });
+    },
+    remove(id) {
+      return transaction('readwrite', store => store.delete(id));
     },
     readCoach(id) {
       return transaction('readonly', (store, done) => {

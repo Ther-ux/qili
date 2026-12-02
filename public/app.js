@@ -205,7 +205,7 @@ function view(name, moveFocus = true, gameId) {
   }
   const heading = $(`view-${name}`).querySelector('h1');
   $('breadcrumb').textContent = heading.textContent;
-  if (name === 'endgames') void onlineEndgames();
+  if (name === 'endgames') void onlineEndgames.load();
   if (name === 'games') void games.show(gameId);
   if (name === 'mistakes') renderMistakes();
   history.replaceState(null, '', `#${name}`);
@@ -418,7 +418,10 @@ async function init(){try{
   trainingBoard = mountTrainingBoard($('chessboard'), { onSquare: clickSquare, onCancel: cancelSelection });
   selectPuzzle(state.puzzles[0].id);renderKnowledge();
   const model = { api, canUseModel, modelSettings: () => state.modelSession.requestSettings(), modelBusy: () => state.modelBusy, setModelBusy, setModelStatus, openApiDialog: () => openSettings({ focusApi: true }) };
-  games = mountGames(model, { openImport: () => view('import'), openCoachStyles: () => view('coach') });
+  games = mountGames(model, { onDelete(id) {
+    onlineEndgames?.forgetGame(id);
+    importLab?.forgetGame(id);
+  }, openImport: () => view('import'), openCoachStyles: () => view('coach') });
   onlineEndgames = mountOnlineEndgames({ api, saveGame: games.saveGame, openGame: id => view('games', true, id) });
   mountGameLayout();
   importLab = mountImportLab({
