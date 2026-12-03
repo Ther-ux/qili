@@ -185,7 +185,6 @@ h1 { font-size: clamp(28px, 2.35vw, 34px); margin-bottom: 2px; }
   font-weight: var(--control-weight);
 }
 #coach-style-list {
-  display: block;
   width: min(100%, 24rem);
   margin-bottom: 6px;
 }
@@ -428,6 +427,7 @@ h3 { line-height: 1.4; }
 .walkthrough:has(.reference-board-panel) {
   display: grid;
   grid-template-columns: minmax(320px, 460px) minmax(240px, 1fr);
+  grid-template-rows: auto auto auto 1fr;
   gap: 14px 28px;
   align-items: start;
 }
