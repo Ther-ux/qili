@@ -14,7 +14,15 @@ delete process.env.LLM_MODEL;
 async function withServer(run,options={}) {const server=createApp(options);server.listen(0,'127.0.0.1');await once(server,'listening');const base=`http://127.0.0.1:${server.address().port}`;try{await run(base);}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}}
 const post=(base,path,data,headers={})=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)});
 test('health, assets, curriculum, and legal attempt work over HTTP',()=>withServer(async base=>{
-  assert.equal((await fetch(base+'/')).status,200);assert.equal((await fetch(base+'/app')).status,200);assert.equal((await fetch(base+'/app.js')).status,200);assert.equal((await fetch(base+'/api/health')).status,200);
+  for (const route of ['/', '/app', '/app/', '/app#training', '/app#games']) {
+    const page = await fetch(base + route, { redirect: 'error' });
+    assert.equal(page.status, 200, route);
+    assert.match(page.headers.get('content-type'), /^text\/html/);
+    const html = await page.text();
+    assert.match(html, /class="route-pending"/);
+    assert.match(html, /src="\/landing\/landing\.js\?/);
+  }
+  assert.equal((await fetch(base+'/app.js')).status,200);assert.equal((await fetch(base+'/api/health')).status,200);
   const curriculum=await(await fetch(base+'/api/puzzles')).json();assert.equal(curriculum.puzzles.length,20);assert.equal(curriculum.puzzles[0].canonical,undefined);
   const response=await post(base,'/api/attempt',{id:'rook-line',move:'a1a7'});assert.equal(response.status,200);assert.equal((await response.json()).correct,true);
 }));

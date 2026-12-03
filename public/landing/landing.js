@@ -1,11 +1,7 @@
-import { mountHeroSection } from './hero-section.js';
-import { mountAnatomySection } from './anatomy-section.js';
+import { APP_PATH, LANDING_PATH, isAppPath, viewFromHash } from '../navigation.js';
 
-const LANDING_PATH = '/';
-const APP_PATH = '/app';
 const LANDING_TITLE = '棋理学伴 · 中国象棋 3D 导览';
 const APP_TITLE = '棋理学伴 · 象棋练习与复盘';
-const DIRECT_SUBVIEW_HASHES = new Set(['#import', '#endgames', '#games', '#coach', '#mistakes', '#knowledge']);
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -85,21 +81,9 @@ function createSplitSnapshot(mainEl, scrollTop) {
   return clone;
 }
 
-function isAppRoute() {
-  return location.pathname === APP_PATH || location.pathname === `${APP_PATH}/`;
-}
-
-function shouldOpenLandingForCurrentUrl() {
-  if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) return false;
-  if (location.hash === '#landing') return true;
-  if (isAppRoute()) return false;
-  if (DIRECT_SUBVIEW_HASHES.has(location.hash)) return false;
-  return location.pathname === LANDING_PATH || location.pathname === '/index.html';
-}
-
-export function initLandingPortal() {
-  if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) return;
-
+function initLandingPortal() {
+  const appElements = Array.from(document.body.children).filter(element => element.tagName !== 'SCRIPT');
+  let appModule;
   let overlay = null;
   let splitOverlay = null;
   let heroHandle = null;
@@ -121,22 +105,22 @@ export function initLandingPortal() {
     overlay = null;
   }
 
-  function finishEnter() {
+  function closeLanding() {
     clearTimers();
+    unmountLanding();
     splitOverlay?.remove();
     splitOverlay = null;
     splitting = false;
+    for (const element of appElements) element.inert = false;
     document.body.classList.remove('landing-open');
     document.title = APP_TITLE;
   }
 
   function enterAppUrl() {
     const activeView = document.querySelector('.nav-item.active')?.dataset.view || 'training';
-    const nextUrl = `${APP_PATH}#${activeView}`;
-    if (!isAppRoute() || location.hash !== `#${activeView}`) {
-      history.pushState({ surface: 'app' }, '', nextUrl);
-    }
+    history.pushState(null, '', `${APP_PATH}#${activeView}`);
     document.title = APP_TITLE;
+    loadApp();
   }
 
   function launch() {
@@ -152,7 +136,7 @@ export function initLandingPortal() {
     enterAppUrl();
 
     if (!leftSnapshot || !rightSnapshot) {
-      finishEnter();
+      closeLanding();
       return;
     }
 
@@ -185,23 +169,15 @@ export function initLandingPortal() {
       splitOverlay?.classList.add('is-open');
     }, reducedMotion ? 40 : 260));
     timers.push(window.setTimeout(() => {
-      finishEnter();
+      closeLanding();
     }, reducedMotion ? 260 : 1850));
   }
 
-  function openLanding({ pushUrl = false } = {}) {
-    if (overlay || splitting) return;
-    clearTimers();
-    splitOverlay?.remove();
-    splitOverlay = null;
-
-    if (pushUrl) {
-      if (location.pathname !== LANDING_PATH || location.hash) {
-        history.pushState({ surface: 'landing' }, '', LANDING_PATH);
-      }
-    } else if (location.pathname !== LANDING_PATH || location.hash) {
-      history.replaceState({ surface: 'landing' }, '', LANDING_PATH);
-    }
+  function openLanding() {
+    if (overlay) return;
+    if (splitting) closeLanding();
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+    for (const element of appElements) element.inert = true;
 
     document.title = LANDING_TITLE;
     overlay = el('div', 'landing-overlay');
@@ -214,46 +190,50 @@ export function initLandingPortal() {
     document.body.classList.add('landing-open');
     document.body.append(overlay);
 
-    heroHandle = mountHeroSection(main, { onSkip: launch });
-    anatomyHandle = mountAnatomySection(main, overlay);
-    buildLaunchSection(main, { onLaunch: launch });
-    overlay.scrollTop = 0;
-  }
-
-  function closeLandingImmediately() {
-    clearTimers();
-    unmountLanding();
-    splitOverlay?.remove();
-    splitOverlay = null;
-    splitting = false;
-    document.body.classList.remove('landing-open');
-    document.title = APP_TITLE;
-  }
-
-  const returnButton = document.getElementById('landing-return-button');
-  if (returnButton) {
-    returnButton.addEventListener('click', () => {
-      openLanding({ pushUrl: true });
+    document.documentElement.classList.remove('route-pending');
+    const currentOverlay = overlay;
+    void Promise.all([
+      import('./hero-section.js'),
+      import('./anatomy-section.js')
+    ]).then(([{ mountHeroSection }, { mountAnatomySection }]) => {
+      if (overlay !== currentOverlay) return;
+      heroHandle = mountHeroSection(main, { onSkip: launch });
+      anatomyHandle = mountAnatomySection(main, currentOverlay);
+      buildLaunchSection(main, { onLaunch: launch });
     });
   }
 
-  window.addEventListener('popstate', () => {
-    if (shouldOpenLandingForCurrentUrl()) openLanding();
-    else closeLandingImmediately();
-  });
-
-  window.addEventListener('hashchange', () => {
-    if (location.hash === '#landing') openLanding({ pushUrl: true });
-  });
-
-  if (shouldOpenLandingForCurrentUrl()) {
-    openLanding();
-  } else {
-    if (!isAppRoute() && DIRECT_SUBVIEW_HASHES.has(location.hash)) {
-      history.replaceState({ surface: 'app' }, '', `${APP_PATH}${location.hash}`);
-    }
-    document.title = APP_TITLE;
+  function loadApp() {
+    appModule ??= import('../app.js?v=routes');
   }
+
+  function syncSurface() {
+    const { pathname, search, hash } = location;
+    const view = viewFromHash(hash);
+    const legacySubview = view && view !== 'training';
+    if (hash === '#landing' || (!isAppPath(pathname) && !legacySubview)) {
+      if (pathname !== LANDING_PATH || hash) {
+        history.replaceState(null, '', `${LANDING_PATH}${search}`);
+      }
+      openLanding();
+      return;
+    }
+
+    const appHash = `#${view ?? 'training'}`;
+    if (pathname !== APP_PATH || hash !== appHash) {
+      history.replaceState(null, '', `${APP_PATH}${search}${appHash}`);
+    }
+    if (!splitting) closeLanding();
+    loadApp();
+  }
+
+  document.getElementById('landing-return-button').addEventListener('click', () => {
+    history.pushState(null, '', LANDING_PATH);
+    syncSurface();
+  });
+  window.addEventListener('popstate', syncSurface);
+  window.addEventListener('hashchange', syncSurface);
+  syncSurface();
 }
 
 initLandingPortal();

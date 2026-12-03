@@ -16,7 +16,7 @@ try {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const base = `http://127.0.0.1:${server.address().port}`;
-  await page.goto(base); await page.waitForFunction(() => document.querySelector('#puzzle-title').textContent.length > 0);
+  await page.goto(base + '/app#training'); await page.waitForFunction(() => document.querySelector('#puzzle-title').textContent.length > 0);
   await page.click('[data-view=coach]');
   await page.selectOption('#learner-age', '6-8'); await page.selectOption('#learner-goal', 'safety');
   await page.click('[data-view=training]');

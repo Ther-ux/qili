@@ -107,6 +107,7 @@ h3{font-size:15px;margin-bottom:6px}
 .nav-item{position:relative;margin-bottom:4px;font-size:13px}
 .nav-item>span,.settings-link>span,.landing-return-link>span{width:20px;font-size:17px;line-height:1;text-align:center;color:#a8c6b3}
 .nav-item small{margin-left:auto;border-radius:20px;padding:0 6px;background:#496b58;color:#fff;font-size:11px}
+.nav-item:hover{text-decoration:none}
 .nav-item:hover,.settings-link:hover,.landing-return-link:hover{background:#234338;color:#fff}
 .nav-item.active{background:#2b5141;color:#fff;font-weight:600;border-color:#527461}
 .nav-item.active::before{content:"";position:absolute;inset:9px auto 9px -1px;width:3px;background:#d8bb7d;border-radius:3px}

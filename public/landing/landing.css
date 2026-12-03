@@ -1,4 +1,13 @@
 /* Isolated 3D Xiangqi landing portal & center-split unseal overlay */
+html.route-pending {
+  background: #0b0b0c;
+}
+
+html.route-pending body,
+body.landing-open:has(.landing-overlay) > :not(.landing-overlay) {
+  visibility: hidden;
+}
+
 body.landing-open {
   overflow: hidden;
 }

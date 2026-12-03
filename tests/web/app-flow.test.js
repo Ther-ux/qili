@@ -22,7 +22,7 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   } });
   server.listen(0, '127.0.0.1'); await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}`;
-  const dom = new JSDOM(await readFile(new URL('../../public/index.html', import.meta.url), 'utf8'), { url: base });
+  const dom = new JSDOM(await readFile(new URL('../../public/index.html', import.meta.url), 'utf8'), { url: base + '/app#training' });
   const picker = dom.window.document.getElementById('game-coach-picker');
   picker.showModal = () => picker.setAttribute('open', '');
   picker.close = () => picker.removeAttribute('open');
@@ -47,6 +47,13 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.equal($('learner-settings-button'), null);
   document.querySelector('[data-view=coach]').click();
   assert.equal($('view-coach').hidden, false);
+  assert.equal(location.hash, '#coach');
+  history.back();
+  await until(() => !$('view-training').hidden);
+  assert.equal(location.hash, '#training');
+  history.forward();
+  await until(() => !$('view-coach').hidden);
+  assert.equal(location.hash, '#coach');
   $('coach-style-name').value = '引导教练';
   $('learner-age').value = '6-8';
   $('coach-style-method').value = 'guide';

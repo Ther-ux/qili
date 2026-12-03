@@ -11,6 +11,7 @@ import { loadLearnerProfile, saveLearnerProfile } from './coach/learner-profile.
 import { mountCoachStyles } from './coach/coach-styles.js';
 import { COORDINATE_SYSTEM, serializeBoard } from './board/board-state.js';
 import { mountTrainingBoard } from './training/training-board.js';
+import { isAppPath, viewFromHash } from './navigation.js';
 
 let trainingBoard;
 let trainingWalkthroughView = null;
@@ -208,13 +209,24 @@ function view(name, moveFocus = true, gameId) {
   if (name === 'endgames') void onlineEndgames.load();
   if (name === 'games') void games.show(gameId);
   if (name === 'mistakes') renderMistakes();
-  if (!document.body.classList.contains('landing-open')) history.replaceState(null, '', `#${name}`);
   if (moveFocus) {
     const target = name === 'games' && $('game-picker').hasAttribute('inert') ? $('game-picker-toggle') : heading;
     target.focus({ preventScroll: true });
     document.documentElement.scrollTop = 0;
   }
 }
+function navigate(name, gameId) {
+  const hash = `#${name}`;
+  if (location.hash !== hash) history.pushState(null, '', hash);
+  view(name, true, gameId);
+}
+
+function syncViewFromUrl() {
+  if (!isAppPath(location.pathname)) return;
+  const name = viewFromHash(location.hash) ?? 'training';
+  if ($(`view-${name}`).hidden) view(name, false);
+}
+
 function visiblePuzzles(){return filterCurriculum(state.puzzles,state.course,state.theme);}
 function renderPuzzleLibrary(){
   const puzzles=visiblePuzzles();
@@ -414,7 +426,7 @@ function renderMistakes() {
     empty.append(el('span', '◉', 'empty-icon'), el('h2', '这里还没有错题'),
       el('p', '去做几道练习。做错的题会留在这里，方便回来再想一遍。'));
     const button = el('button', '开始练习 →', 'button primary');
-    button.onclick = () => view('training');
+    button.onclick = () => navigate('training');
     empty.append(button);
     root.append(empty);
     return;
@@ -428,14 +440,14 @@ function renderMistakes() {
     heading.append(el('h2', puzzle.title), status);
     const learningRecord = `尝试 ${record.attempts} 次 · 未完成目标 ${record.mistakes} 次${record.independent ? ' · 曾独立完成' : ''}`;
     const button = el('button', '再练一次 →', 'button secondary entry-action');
-    button.onclick = () => { selectPuzzle(puzzle.id); view('training'); };
+    button.onclick = () => { selectPuzzle(puzzle.id); navigate('training'); };
     card.append(heading, el('p', puzzle.objective, 'mistake-objective'),
       el('p', learningRecord, 'caption mistake-record'), button);
     root.append(card);
   }
 }
 
-function renderKnowledge(){for(const item of state.knowledge){const card=el('article',undefined,'item-card');card.append(el('h2',item.title),el('p',item.text,'rule-text'),el('p',item.scope,'caption rule-scope'));const link=el('a','规则实现与出处 ↗','caption');link.href=item.source;link.target='_blank';link.rel='noreferrer';card.append(link);const p=state.puzzles.find(p=>p.knowledge.includes(item.id));if(p){const btn=el('button','用一道题练习 →','button secondary entry-action');btn.onclick=()=>{selectPuzzle(p.id);view('training');};card.append(el('br'),btn);}$('knowledge-list').append(card);}}
+function renderKnowledge(){for(const item of state.knowledge){const card=el('article',undefined,'item-card');card.append(el('h2',item.title),el('p',item.text,'rule-text'),el('p',item.scope,'caption rule-scope'));const link=el('a','规则实现与出处 ↗','caption');link.href=item.source;link.target='_blank';link.rel='noreferrer';card.append(link);const p=state.puzzles.find(p=>p.knowledge.includes(item.id));if(p){const btn=el('button','用一道题练习 →','button secondary entry-action');btn.onclick=()=>{selectPuzzle(p.id);navigate('training');};card.append(el('br'),btn);}$('knowledge-list').append(card);}}
 function download(data,filename){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function init(){try{
   const [health,puzzles,knowledge]=await Promise.all([api('/api/health'),api('/api/puzzles'),api('/api/knowledge')]);state.health=health;state.modelSession=createModelSession({ storageProvider: pageKeyAllowed(location) ? () => window.localStorage : undefined });state.puzzles=puzzles.puzzles;state.knowledge=knowledge.knowledge;await loadRecords();
@@ -456,17 +468,22 @@ async function init(){try{
   games = mountGames(model, { onDelete(id) {
     onlineEndgames?.forgetGame(id);
     importLab?.forgetGame(id);
-  }, openImport: () => view('import'), openCoachStyles: () => view('coach') });
-  onlineEndgames = mountOnlineEndgames({ api, saveGame: games.saveGame, openGame: id => view('games', true, id) });
+  }, openImport: () => navigate('import'), openCoachStyles: () => navigate('coach') });
+  onlineEndgames = mountOnlineEndgames({ api, saveGame: games.saveGame, openGame: id => navigate('games', id) });
   mountGameLayout();
   importLab = mountImportLab({
     ...model, exampleFen: state.puzzles.find(p => p.id === 'ending-ladder-two').fen,
-    saveGame: games.saveGame, openGame: id => view('games', true, id)
+    saveGame: games.saveGame, openGame: id => navigate('games', id)
   });
-  for(const item of document.querySelectorAll('[data-view]'))item.onclick=()=>view(item.dataset.view);
-  document.querySelector('.brand').onclick=event=>{event.preventDefault();view('training');};
+  for (const link of document.querySelectorAll('.brand, [data-view]')) {
+    link.onclick = event => {
+      if (event?.ctrlKey || event?.metaKey || event?.shiftKey || event?.altKey) return;
+      event?.preventDefault();
+      navigate(link.dataset.view ?? 'training');
+    };
+  }
   $('puzzle-select').onchange=event=>selectPuzzle(event.target.value);$('next-top').onclick=nextPuzzle;$('reset-button').onclick=()=>selectPuzzle(state.current.id);$('hint-button').onclick=hint;$('lesson-button').onclick=lesson;$('ai-button').onclick=aiCoach;$('engine-button').onclick=engine;
-  $('next-button').onclick = () => { nextPuzzle(); view('training'); };
+  $('next-button').onclick = () => { nextPuzzle(); navigate('training'); };
   $('flip-button').onclick = () => {
     state.flipped = !state.flipped;
     $('flip-button').setAttribute('aria-pressed', String(state.flipped));
@@ -493,6 +510,10 @@ async function init(){try{
   $('engine-status').onclick = $('settings-button').onclick;
   $('export-button').onclick=async()=>{try{await refreshRecords();download({app:'qili-study',version:1,exportedAt:new Date().toISOString(),records:state.records},'棋理学伴-学习记录.json');}catch{toast('记录读取失败，请刷新页面后重试导出。');}};
   $('import-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100000)throw new Error('记录文件不能超过 100 KB。');const data=JSON.parse(await file.text());if(data.app!=='qili-study'||data.version!==1)throw new Error('这不是受支持的棋理学伴记录。');const imported=sanitizeRecords(data.records);if(!confirm('将导入记录合并到本机；同一题以导入记录为准。是否继续？'))return;if(learningStore){await learningStore.importRecords(imported);await refreshRecords();signalRecordsChanged();$('data-status').textContent='记录已导入并保存。';}else{state.records={...state.records,...imported};updateStats();$('data-status').textContent='记录已导入当前页面，持久保存不可用，请保留导出备份。';}}catch(error){$('data-status').textContent=error.message;}finally{event.target.value='';}};
-  const initial=location.hash.slice(1);view(['training','import','endgames','games','coach','mistakes','knowledge'].includes(initial)?initial:'training', false);
-}catch(error){feedback(`初始化失败：${error.message}`,'error');toast('加载失败，请确认本地服务正在运行并刷新页面。');}}
+  view(viewFromHash(location.hash) ?? 'training', false);
+  window.addEventListener('popstate', syncViewFromUrl);
+  window.addEventListener('hashchange', syncViewFromUrl);
+}catch(error){feedback(`初始化失败：${error.message}`,'error');toast('加载失败，请确认本地服务正在运行并刷新页面。');}
+finally { document.documentElement.classList.remove('route-pending'); }
+}
 init();
