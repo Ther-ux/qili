@@ -1,7 +1,10 @@
 import { mountHeroSection } from './hero-section.js';
 import { mountAnatomySection } from './anatomy-section.js';
 
-const SESSION_KEY = 'qili-landing-entered-v1';
+const LANDING_PATH = '/';
+const APP_PATH = '/app';
+const LANDING_TITLE = '棋理学伴 · 中国象棋 3D 导览';
+const APP_TITLE = '棋理学伴 · 象棋练习与复盘';
 const DIRECT_SUBVIEW_HASHES = new Set(['#import', '#endgames', '#games', '#coach', '#mistakes', '#knowledge']);
 
 function el(tag, className, text) {
@@ -82,15 +85,16 @@ function createSplitSnapshot(mainEl, scrollTop) {
   return clone;
 }
 
-function shouldOpenByDefault() {
+function isAppRoute() {
+  return location.pathname === APP_PATH || location.pathname === `${APP_PATH}/`;
+}
+
+function shouldOpenLandingForCurrentUrl() {
   if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) return false;
   if (location.hash === '#landing') return true;
+  if (isAppRoute()) return false;
   if (DIRECT_SUBVIEW_HASHES.has(location.hash)) return false;
-  try {
-    return sessionStorage.getItem(SESSION_KEY) !== '1';
-  } catch {
-    return true;
-  }
+  return location.pathname === LANDING_PATH || location.pathname === '/index.html';
 }
 
 export function initLandingPortal() {
@@ -123,14 +127,16 @@ export function initLandingPortal() {
     splitOverlay = null;
     splitting = false;
     document.body.classList.remove('landing-open');
-    try {
-      sessionStorage.setItem(SESSION_KEY, '1');
-    } catch {
-      // Ignore unavailable storage.
+    document.title = APP_TITLE;
+  }
+
+  function enterAppUrl() {
+    const activeView = document.querySelector('.nav-item.active')?.dataset.view || 'training';
+    const nextUrl = `${APP_PATH}#${activeView}`;
+    if (!isAppRoute() || location.hash !== `#${activeView}`) {
+      history.pushState({ surface: 'app' }, '', nextUrl);
     }
-    if (location.hash === '#landing') {
-      history.replaceState(null, '', '#training');
-    }
+    document.title = APP_TITLE;
   }
 
   function launch() {
@@ -143,6 +149,7 @@ export function initLandingPortal() {
     const rightSnapshot = leftSnapshot ? leftSnapshot.cloneNode(true) : null;
 
     unmountLanding();
+    enterAppUrl();
 
     if (!leftSnapshot || !rightSnapshot) {
       finishEnter();
@@ -182,12 +189,21 @@ export function initLandingPortal() {
     }, reducedMotion ? 260 : 1850));
   }
 
-  function openLanding() {
+  function openLanding({ pushUrl = false } = {}) {
     if (overlay || splitting) return;
     clearTimers();
     splitOverlay?.remove();
     splitOverlay = null;
 
+    if (pushUrl) {
+      if (location.pathname !== LANDING_PATH || location.hash) {
+        history.pushState({ surface: 'landing' }, '', LANDING_PATH);
+      }
+    } else if (location.pathname !== LANDING_PATH || location.hash) {
+      history.replaceState({ surface: 'landing' }, '', LANDING_PATH);
+    }
+
+    document.title = LANDING_TITLE;
     overlay = el('div', 'landing-overlay');
     overlay.id = 'landing-overlay';
     overlay.setAttribute('role', 'region');
@@ -204,24 +220,39 @@ export function initLandingPortal() {
     overlay.scrollTop = 0;
   }
 
+  function closeLandingImmediately() {
+    clearTimers();
+    unmountLanding();
+    splitOverlay?.remove();
+    splitOverlay = null;
+    splitting = false;
+    document.body.classList.remove('landing-open');
+    document.title = APP_TITLE;
+  }
+
   const returnButton = document.getElementById('landing-return-button');
   if (returnButton) {
     returnButton.addEventListener('click', () => {
-      try {
-        sessionStorage.removeItem(SESSION_KEY);
-      } catch {
-        // Ignore unavailable storage.
-      }
-      openLanding();
+      openLanding({ pushUrl: true });
     });
   }
 
-  window.addEventListener('hashchange', () => {
-    if (location.hash === '#landing') openLanding();
+  window.addEventListener('popstate', () => {
+    if (shouldOpenLandingForCurrentUrl()) openLanding();
+    else closeLandingImmediately();
   });
 
-  if (shouldOpenByDefault()) {
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#landing') openLanding({ pushUrl: true });
+  });
+
+  if (shouldOpenLandingForCurrentUrl()) {
     openLanding();
+  } else {
+    if (!isAppRoute() && DIRECT_SUBVIEW_HASHES.has(location.hash)) {
+      history.replaceState({ surface: 'app' }, '', `${APP_PATH}${location.hash}`);
+    }
+    document.title = APP_TITLE;
   }
 }
 
