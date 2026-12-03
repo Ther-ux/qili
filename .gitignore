@@ -12,3 +12,5 @@ dist/
 /SOURCE-MANIFEST.json
 /docs/
 /.agents/
+
+/build-ecs/
