@@ -106,11 +106,14 @@ function updateStats() {
   $('mistake-badge').hidden = mistakes === 0;
   if(state.current)renderPuzzleLibrary();
 }
-async function api(path, data) {
+async function api(path, data, signal) {
   if (data && ['/api/coach', '/api/import/explain', '/api/study/analyze'].includes(path)) data = { ...data, learner: learnerRequest(path, data) };
   const options = data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {};
   let response;
-  try { response = await fetch(path, { ...options, signal: AbortSignal.any([pageRequests.signal, AbortSignal.timeout(path === '/api/model/test' ? 16000 : ['/api/coach','/api/import/explain','/api/study/analyze','/api/games/coach'].includes(path) ? 155000 : path === '/api/import/recognize' ? 135000 : path === '/api/import/locate' ? 75000 : 45000)]) }); }
+  const timeout = path === '/api/model/test' ? 16000 : ['/api/coach','/api/import/explain','/api/study/analyze','/api/games/coach'].includes(path) ? 155000 : path === '/api/import/recognize' ? 135000 : path === '/api/import/locate' ? 75000 : 45000;
+  const signals = [pageRequests.signal, AbortSignal.timeout(timeout)];
+  if (signal) signals.push(signal);
+  try { response = await fetch(path, { ...options, signal: AbortSignal.any(signals) }); }
   catch (error) { throw Object.assign(new Error(['AbortError','TimeoutError'].includes(error.name) ? '请求超时，请稍后重试。' : '无法连接本地服务，请确认程序已启动并重试。'), { code: ['AbortError','TimeoutError'].includes(error.name) ? 'REQUEST_TIMEOUT' : 'REQUEST_NETWORK' }); }
   let payload;
   try { payload = await response.json(); } catch { throw new Error(`服务返回无效响应（HTTP ${response.status}），请稍后重试。`); }
@@ -208,6 +211,7 @@ function view(name, moveFocus = true, gameId) {
   $('breadcrumb').textContent = heading.textContent;
   if (name === 'endgames') void onlineEndgames.load();
   if (name === 'games') void games.show(gameId);
+  else games.hide();
   if (name === 'mistakes') renderMistakes();
   if (moveFocus) {
     const target = name === 'games' && $('game-picker').hasAttribute('inert') ? $('game-picker-toggle') : heading;

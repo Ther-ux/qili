@@ -586,8 +586,12 @@ body:has(#view-games:not([hidden])) main{max-width:none}
 #position-recommendation:empty,#position-action-status:empty,#position-fen-status:empty{display:none}
 #position-report-origin{margin:12px 0 3px}
 #position-reference{margin-top:10px}
+.game-play-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:4px 17px 10px}
+.game-play-controls label:not([hidden]){display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.game-play-controls select{padding:6px 8px;font:inherit}
+.game-opponent-recovery .text-button{margin:0 17px 6px}
 .game-perspective{display:flex;gap:8px;flex-wrap:wrap}
-.game-perspective [aria-pressed="true"]{background:var(--green-light);border-color:#80a689;color:var(--green);font-weight:700}
+.game-play-controls [aria-pressed="true"]{background:var(--green-light);border-color:#80a689;color:var(--green);font-weight:700}
 .game-reference-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;font-variant-numeric:tabular-nums}
 .game-reference-table th{color:var(--muted);font-weight:600;font-size:12px}
 .game-reference-table :is(th,td){padding:5px 6px;border-bottom:1px solid var(--line)}

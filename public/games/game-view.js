@@ -13,13 +13,68 @@ const sideName = turn => turn === 'w' ? '红方' : '黑方';
 const exactSquare = (square, row, col) => square?.[0] === row && square[1] === col;
 
 const newLine = (baseFen, baseLastMove = null) => ({ baseFen, baseLastMove, moves: [], cursor: 0 });
+const defaultOpponent = { enabled: false, difficulty: 'standard' };
+const playerSide = game => game.playerSide ?? parseFen(game.initialFen).turn;
 
 export function mountGames(model, { openImport, onDelete = () => {}, openCoachStyles = () => {}, store = createGameStore() }) {
   let games = [], game = null, selected = null, flipped = false;
   let position = null, outcome = null, legal = [];
   let line = null, listRequest = 0;
   const writes = new Set();
+  let opponentRequest = null, opponentError = '', resumeHistory = false;
+  let loadingList = false, suspended = false;
   const isWriting = () => writes.has(game?.id);
+  const opponent = () => game?.opponent ?? defaultOpponent;
+  const engineTurn = () => game && outcome?.state === 'playing' && opponent().enabled && position.turn !== playerSide(game);
+  const browsingHistory = () => line.cursor < line.moves.length;
+
+  function cancelOpponent() {
+    const request = opponentRequest;
+    opponentRequest = null;
+    request?.abort();
+    opponentError = '';
+  }
+
+  function hide() {
+    cancelOpponent();
+    resumeHistory = false;
+  }
+
+  async function syncOpponent() {
+    if (suspended || $('view-games').hidden || loadingList || isWriting() || !engineTurn() ||
+        opponentRequest || opponentError || (browsingHistory() && !resumeHistory)) return;
+
+    const request = new AbortController();
+    const snapshot = game;
+    opponentRequest = request;
+    render();
+    try {
+      const { move: token } = await model.api('/api/games/opponent-move', {
+        fen: snapshot.currentFen, difficulty: opponent().difficulty
+      }, request.signal);
+      if (opponentRequest !== request || game !== snapshot) return;
+      const move = legal.find(candidate => moveToUci(candidate) === token);
+      if (!move) throw new Error('引擎未返回合法着法，请重试。');
+      await persist(moveChanges(move, 'engine'), '', false, request);
+    } catch (error) {
+      if (opponentRequest === request) opponentError = error.message;
+    } finally {
+      if (opponentRequest === request) {
+        opponentRequest = null;
+        render();
+      }
+    }
+  }
+
+  window.addEventListener('pagehide', () => {
+    suspended = true;
+    hide();
+  });
+  window.addEventListener('pageshow', () => {
+    suspended = false;
+    if (!$('view-games').hidden) render();
+    void syncOpponent();
+  });
   const resetPicker = mountGamePicker($('game-picker'), $('game-picker-toggle'));
 
   function feedback(message, kind = '') {
@@ -73,7 +128,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     if (!game) return;
     const shown = position;
     const result = outcome;
-    const mySide = game.playerSide ?? parseFen(game.initialFen).turn;
+    const mySide = playerSide(game);
     const ended = result.state !== 'playing';
     const redWon = result.state === 'red_win';
     const badge = $('game-turn');
@@ -89,10 +144,35 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     }
     badge.classList.toggle('black', !ended && shown.turn === 'b');
     badge.classList.toggle('complete', ended);
+    const settings = opponent();
+    const waitingForEngine = Boolean(engineTurn());
+    const paused = browsingHistory() && !resumeHistory;
+    let turnHelp = '点选' + sideName(shown.turn) + '棋子，再选择目标位置';
+    if (settings.enabled) {
+      turnHelp = waitingForEngine
+        ? paused ? '回看棋谱 · 可从这里继续陪练'
+          : opponentError ? '等待引擎应手' : '引擎思考中…'
+        : paused ? '回看棋谱 · 可从这里继续走棋' : '轮到你走';
+    }
     $('game-caption').textContent = ended
       ? ((redWon ? 'w' : 'b') === mySide ? '我方已胜' : '我方已负') + ' · ' + result.reason
-      : (result.reason ? result.reason + ' · ' : '') + '点选' + sideName(shown.turn) + '棋子，再选择目标位置';
-    $('game-board').setAttribute('aria-disabled', String(isWriting() || ended));
+      : (result.reason ? result.reason + ' · ' : '') + turnHelp;
+    const toggle = $('game-opponent-toggle');
+    toggle.setAttribute('aria-pressed', String(settings.enabled));
+    toggle.textContent = settings.enabled ? '关闭引擎陪练' : '引擎陪练';
+    toggle.disabled = isWriting();
+    $('game-difficulty-field').hidden = !settings.enabled;
+    $('game-difficulty').value = settings.difficulty;
+    $('game-difficulty').disabled = isWriting();
+    const error = $('game-opponent-error');
+    error.textContent = opponentError;
+    error.hidden = !waitingForEngine || !opponentError;
+    const resume = $('game-opponent-resume');
+    resume.hidden = !waitingForEngine || (!paused && !opponentError);
+    resume.textContent = opponentError ? '重试引擎' : '从这里继续陪练';
+    resume.disabled = isWriting();
+    const boardDisabled = isWriting() || ended || waitingForEngine;
+    $('game-board').setAttribute('aria-disabled', String(boardDisabled));
     $('game-undo').disabled = isWriting() || line.cursor === 0;
     $('game-redo').disabled = isWriting() || line.cursor === line.moves.length;
     refreshReset();
@@ -100,7 +180,8 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     $('game-rename').disabled = isWriting() || !$('game-rename-form').hidden;
     for (const id of ['game-name', 'game-rename-save', 'game-rename-cancel']) $(id).disabled = isWriting();
     renderBoard({
-      board: shown.board, selected, legal, lastMove: game.lastMove, flipped, activeSide: ended ? null : shown.turn, motionMoves: motionMove ? [motionMove] : []
+      board: shown.board, selected, legal: boardDisabled ? [] : legal, lastMove: game.lastMove, flipped,
+      activeSide: boardDisabled ? null : shown.turn, motionMoves: motionMove ? [motionMove] : []
     });
   }
   function renameStatus(message, kind = 'idle') {
@@ -134,7 +215,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
       : empty ? '走一步后，这里会显示红黑双方的着法。' : '';
     const items = line.moves.slice(0, line.cursor).map((entry, index) => {
       const row = document.createElement('li');
-      row.textContent = sideName(entry.side) + ' · ' + entry.notation;
+      row.textContent = sideName(entry.side) + (entry.actor === 'engine' ? '（引擎）' : '') + ' · ' + entry.notation;
       const coordinates = document.createElement('span');
       coordinates.className = 'caption';
       coordinates.textContent = entry.move.slice(0, 2) + ' → ' + entry.move.slice(2);
@@ -165,6 +246,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
   function selectGame(next, resetAnalysis = false, resetCoach = false, motionMove) {
     const changed = next?.id !== game?.id;
     if (changed) {
+      hide();
       delete $('game-board-stage').dataset.mateAnimation;
       flipped = false;
       $('game-flip').setAttribute('aria-pressed', 'false');
@@ -201,6 +283,8 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
   async function show(id = game?.id ?? gameSelection()) {
     const request = ++listRequest;
     const previousId = game?.id;
+    loadingList = true;
+    if (id && id !== previousId) hide();
     if (game) resetPicker(game);
     const note = $('game-library-status');
     if (!game) {
@@ -227,8 +311,10 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
       if (request !== listRequest) return;
       games = records;
       const next = games.find(item => item.id === id) || games[0] || null;
-      if (next?.id !== game?.id || next?.revision !== game?.revision) await selectGame(next);
-      else renderList();
+      if (next?.id !== game?.id || next?.revision !== game?.revision) {
+        hide();
+        await selectGame(next);
+      } else renderList();
       if (request !== listRequest) return;
       note.hidden = games.length > 0;
       note.textContent = games.length ? '' : '还没有保存的对局。可新建对局，或从图片残局保存一盘。';
@@ -239,12 +325,20 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
       note.textContent = '无法读取本机对局：' + error.message;
       $('game-open-import').hidden = Boolean(game);
       resetPicker(null);
+    } finally {
+      if (request === listRequest) {
+        loadingList = false;
+        render();
+        void syncOpponent();
+      }
     }
   }
-  async function persist(changes, message = '', resetAnalysis = false) {
-    if (!game || isWriting()) return;
+  async function persist(changes, message = '', resetAnalysis = false, engineRequest = null) {
+    if (!game || isWriting() || (engineRequest && engineRequest !== opponentRequest)) return;
     const previous = game;
     resetAnalysis ||= Boolean(changes.line && changes.line.baseFen !== line.baseFen);
+    if (!engineRequest) cancelOpponent();
+    if (changes.line) resumeHistory = false;
     writes.add(previous.id);
     coach.refresh();
     render();
@@ -253,6 +347,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
       const rename = 'title' in changes;
       const next = await (rename ? store.rename(previous, changes.title)
         : 'playerSide' in changes ? store.setSide(previous, changes.playerSide)
+        : 'opponent' in changes ? store.setOpponent(previous, changes.opponent)
         : store.update(previous, changes));
       const index = games.findIndex(item => item.id === next.id);
       if (index >= 0 && games[index].revision < next.revision) games[index] = next;
@@ -262,7 +357,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
           renderList();
         } else {
           let motionMove;
-          if (changes.coachAction === '悔棋') {
+          if (changes.coachAction === '悔棋' && changes.line.cursor === line.cursor - 1) {
             const undone = line.moves[line.cursor - 1].move;
             motionMove = undone.slice(2) + undone.slice(0, 2);
           } else if (changes.coachAction === '走棋' || changes.coachAction === '重做') {
@@ -277,6 +372,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
       if (game?.id === previous.id) {
         coach.refresh();
         render();
+        void syncOpponent();
       }
     }
   }
@@ -289,7 +385,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     }
   }
   function clickSquare(row, col) {
-    if (!game || isWriting() || outcome.state !== 'playing') return;
+    if (!game || isWriting() || loadingList || outcome.state !== 'playing' || engineTurn()) return;
     const { board, turn } = position;
     if (exactSquare(selected, row, col)) {
       selected = null;
@@ -321,19 +417,26 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
       } else feedback('这步不符合当前局面的走棋规则。', 'error');
       return;
     }
+    return play(moveChanges(move, 'human'));
+  }
+
+  function moveChanges(move, actor) {
+    const { board, turn } = position;
     const fen = boardToFen(applyMove(board, move), opposite(turn));
     const token = moveToUci(move);
-    const entry = { fen, move: token, side: turn, notation: formatMoveNotation(board, move) };
+    const entry = { fen, move: token, side: turn, notation: formatMoveNotation(board, move), actor };
     const moves = [...line.moves.slice(0, line.cursor), entry];
-    return play({ fen, lastMove: token, line: { ...line, moves, cursor: moves.length }, coachAction: '走棋' });
+    return { fen, lastMove: token, line: { ...line, moves, cursor: moves.length }, coachAction: '走棋' };
   }
 
   $('game-select').onchange = event => {
     ++listRequest;
+    loadingList = false;
     const next = games.find(item => item.id === event.target.value);
     if (next) {
       selectGame(next);
       resetPicker(game);
+      void syncOpponent();
     }
   };
   function restorePly(cursor, message, coachAction) {
@@ -382,6 +485,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     if (!game || isWriting()) return;
     const { id, title } = game;
     if (!window.confirm(`永久删除「${title}」？本局的走棋记录、分析、教练对话和关联导入草稿都将删除，无法恢复。`)) return;
+    hide();
     writes.add(id);
     render();
     try {
@@ -399,6 +503,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
       writes.delete(id);
       renderList();
       render();
+      void syncOpponent();
     }
   };
 
@@ -424,11 +529,39 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
   };
   for (const [id, side] of [['game-side-red', 'w'], ['game-side-black', 'b']]) {
     $(id).onclick = () => {
-      if (game && (game.playerSide ?? parseFen(game.initialFen).turn) !== side) return play({ playerSide: side });
+      if (game && playerSide(game) !== side) return play({ playerSide: side });
     };
   }
-  $('game-undo').onclick = () => game && restorePly(line.cursor - 1, '已悔棋一步。', '悔棋');
-  $('game-redo').onclick = () => game && restorePly(line.cursor + 1, '已重做一步。', '重做');
+  $('game-opponent-toggle').onclick = () => game && play({
+    opponent: { ...opponent(), enabled: !opponent().enabled }
+  });
+  $('game-difficulty').onchange = event => game && play({
+    opponent: { ...opponent(), difficulty: event.target.value }
+  });
+  $('game-opponent-resume').onclick = () => {
+    if (!engineTurn() || isWriting() || opponentRequest) return;
+    opponentError = '';
+    resumeHistory = true;
+    return syncOpponent();
+  };
+  $('game-undo').onclick = () => {
+    if (!game || !line.cursor) return;
+    let cursor = line.cursor - 1;
+    if (opponent().enabled) {
+      let human = cursor;
+      while (line.moves[human]?.actor === 'engine') human--;
+      if (line.moves[human]?.actor === 'human') cursor = human;
+    }
+    return restorePly(cursor, '已悔棋 ' + (line.cursor - cursor) + ' 步。', '悔棋');
+  };
+  $('game-redo').onclick = () => {
+    if (!game || line.cursor === line.moves.length) return;
+    let cursor = line.cursor + 1;
+    if (opponent().enabled && line.moves[line.cursor].actor === 'human') {
+      while (line.moves[cursor]?.actor === 'engine') cursor++;
+    }
+    return restorePly(cursor, '已重做 ' + (cursor - line.cursor) + ' 步。', '重做');
+  };
   $('game-reset').onclick = async () => {
     if (!game || isWriting()) return;
     const id = game.id;
@@ -452,5 +585,5 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     return saved;
   }
 
-  return { show, refresh: coach.refresh, saveGame };
+  return { show, hide, refresh: coach.refresh, saveGame };
 }

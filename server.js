@@ -6,6 +6,7 @@ import { PUZZLES, publicPuzzle, findPuzzle } from './src/training/puzzles.js';
 import { KNOWLEDGE } from './src/training/knowledge.js';
 import { attempt, getHint, getLesson, analysisFen } from './src/training/training.js';
 import { engineAvailable, analyze, analyzeCandidates } from './src/analysis/engine.js';
+import { opponentMove } from './src/analysis/opponent.js';
 import { generateCoach } from './src/coach/coach.js';
 import { DEFAULT_MODEL, MODEL_OPTIONS, resolveModelConfig, testModelConnection } from './src/model/model-client.js';
 import { validateImportedPosition } from './src/import/imported-position.js';
@@ -69,13 +70,29 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
       if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
         const data = await bodyJson(req, url.pathname === '/api/import/recognize' ? 4300000 : url.pathname === '/api/import/locate' ? 2200000 : url.pathname === '/api/games/coach' ? 64 * 1024 : 16384);
         if(url.pathname === '/api/import/recognize' && !['enhanced','mapped'].includes(data.recognitionMode) && Buffer.byteLength(JSON.stringify(data)) > 2200000) return json(res,413,{error:'请求内容过大。'});
-        if (costlyPaths.has(url.pathname)) {
+        const isOpponent = url.pathname === '/api/games/opponent-move';
+        if (costlyPaths.has(url.pathname) || (isOpponent && publicMode)) {
           const now = Date.now();
           for (const [key, item] of rateLimits) if (now - item.start > 60000) rateLimits.delete(key);
-          const key = req.socket.remoteAddress + (url.pathname === '/api/study/analyze' ? ':study' : '');
+          const isStudy = url.pathname === '/api/study/analyze';
+          const key = req.socket.remoteAddress + (isOpponent ? ':opponent' : isStudy ? ':study' : '');
           const item = rateLimits.get(key) || { start: now, count: 0 };
-          if (++item.count > (url.pathname === '/api/study/analyze' ? 30 : 12) || rateLimits.size > 1000) return json(res, 429, { error: '分析请求过于频繁，请稍后重试。' });
+          const limit = isOpponent ? 60 : isStudy ? 30 : 12;
+          if (++item.count > limit || rateLimits.size > 1000) return json(res, 429, { error: '请求过于频繁，请稍后重试。' });
           rateLimits.set(key, item);
+        }
+        if (isOpponent) {
+          const controller = new AbortController();
+          const cancel = () => controller.abort();
+          res.once('close', cancel);
+          if (res.destroyed) cancel();
+          try {
+            return json(res, 200, await opponentMove(data, {
+              analyze: engineAnalyze, compare: engineCompare, ready: engineReady, signal: controller.signal
+            }));
+          } finally {
+            res.off('close', cancel);
+          }
         }
         if (url.pathname === '/api/model/test') {
           resolveModelConfig(data.modelSettings);
