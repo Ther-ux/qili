@@ -683,11 +683,16 @@ test('coach distinguishes the review question, short reply and expandable key mo
   const board = { fen, baseFen: fen, moves: [], ply: 16, mySide: 'b', range: { from: 1, to: 16 } };
   const legacy = '这段可分成两段。\n第一段（1到4手）：黑方主动邀兑，红方顺势抢中。\n这里保留第一段原文。\n第二段（5到10手）：红方开始形成车炮配合。';
   const brief = '红方用车炮抢占中路，黑方调动车象应对。';
+  const startSummary = '红方可先用车封宫，为下一步将杀做准备。';
   const detailed = '第 5 至 10 手：双方调整车炮位置。';
   await gameStore.add({ id, title: '问答验收', fen });
   await gameStore.writeCoach(id, null, {
     id: 'review-session', style: { name: '复盘教练' },
     entries: [
+      { id: 'first', action: 'start', board, summary: startSummary, details: detailed, answer: startSummary + detailed },
+      { id: 'follow-up', action: 'question', board: { ...board, range: undefined },
+        question: '红方为什么调炮？', summary: brief, details: detailed, answer: brief + detailed },
+      { id: 'selected', action: 'question', board, question, summary: brief, details: detailed, answer: brief + detailed },
       { id: 'legacy', action: 'question', board, question, answer: legacy },
       { id: 'structured', action: 'question', board, question, answer: '简答：' + brief + '\n关键着法：' + detailed },
       { id: 'short', action: 'question', board, question, answer: '简答：' + brief },
@@ -696,17 +701,29 @@ test('coach distinguishes the review question, short reply and expandable key mo
     ]
   }, 0);
   await games.show();
-  const [old, formatted, short, plain, failed] = $('game-coach-content').children;
+  const [first, followUp, selected, old, formatted, short, plain, failed] = $('game-coach-content').children;
+  for (const entry of [first, followUp, selected]) {
+    assert.equal(entry.querySelector('details').open, false);
+    assert.equal(entry.querySelector('summary').textContent, '查看详细讲解');
+    assert.equal(entry.querySelector('details .game-coach-answer').textContent, detailed);
+  }
+  assert.equal(first.querySelector('.game-coach-reply-desktop > .game-coach-answer').textContent, startSummary);
+  assert.equal(selected.querySelector('.game-coach-origin').textContent, '第 1–16 手 · 原讲解局面');
+  assert.equal(followUp.querySelector('.game-coach-origin').textContent, '讲解基于第 16 手后');
+  selected.querySelector('summary').click();
+  assert.equal(selected.querySelector('details').open, true);
+  selected.querySelector('summary').click();
+  assert.equal(selected.querySelector('details').open, false);
   assert.equal(formatted.querySelector('.game-coach-question-text').textContent, question);
   assert.equal(formatted.querySelector('.game-coach-reply-label').textContent, '教练回答');
   assert.match(formatted.textContent, /第 1 至 16 手/);
-  assert.equal(formatted.querySelector('.game-coach-reply-desktop > p').textContent, brief);
+  assert.equal(formatted.querySelector('.game-coach-reply-desktop > .game-coach-answer').textContent, brief);
   const detail = formatted.querySelector('details');
   assert.equal(detail.open, false);
-  assert.equal(detail.querySelector('p').textContent, detailed);
+  assert.equal(detail.querySelector('.game-coach-answer').textContent, detailed);
   assert.equal(old.querySelectorAll('.game-coach-overview li').length, 2);
-  assert.equal(old.querySelector('details p').textContent, legacy);
-  assert.equal(short.querySelector('.game-coach-reply-desktop > p').textContent, brief);
+  assert.equal(old.querySelector('details .game-coach-answer').textContent, legacy);
+  assert.equal(short.querySelector('.game-coach-reply-desktop > .game-coach-answer').textContent, brief);
   assert.equal(short.querySelector('details'), null);
   assert.equal(plain.querySelector('.game-coach-answer').textContent, '直接保留的旧回答。');
   assert.equal(failed.querySelector('button').textContent, '在原提问局面重试');

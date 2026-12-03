@@ -408,3 +408,21 @@ h3 { line-height: 1.4; }
   from { transform: translateY(0) scale(1); }
   to { transform: translateY(-3px) scale(1.045); }
 }
+
+
+/* Keep the question and answer together. Position context follows the answer. */
+#game-coach-context,
+.game-coach-message > .game-coach-compact-meta,
+.game-coach-message > .game-coach-verdict {
+  display: none;
+}
+.game-coach-message { align-items: stretch; }
+.game-coach-message > .game-coach-question-text { margin-bottom: 2px; }
+.game-coach-message .game-coach-origin {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: var(--note-size);
+  font-weight: 400;
+}
+.game-coach-reply-detail .caption { margin: 4px 0; }
+.game-coach-reply-detail { margin-top: 3px; }

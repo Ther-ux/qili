@@ -100,15 +100,26 @@ function readGameCoachAnswer(choice) {
   if (typeof content !== 'string') throw coachResponseError('INVALID', 'DeepSeek 返回了无法显示的讲解。');
 
   let answer = content.trim();
-  // Accept an answer envelope if the provider still returns the former format.
   if (answer.startsWith('{')) {
-    try { answer = JSON.parse(answer)?.answer; }
+    let reply;
+    try { reply = JSON.parse(answer); }
     catch { throw coachResponseError('INVALID', 'DeepSeek 返回了无法显示的讲解。'); }
+    if (typeof reply?.summary === 'string' && reply.summary.trim() && reply.summary.length <= 320 &&
+        (reply.details === undefined || typeof reply.details === 'string')) {
+      const summary = reply.summary.trim();
+      const details = reply.details?.trim() || '';
+      const distinctDetails = details === summary ? '' : details;
+      answer = distinctDetails ? summary + '\n\n' + distinctDetails : summary;
+      if (answer.length <= 12000) return { answer, summary, details: distinctDetails };
+      throw coachResponseError('INVALID', 'DeepSeek 返回了无法显示的讲解。');
+    }
+    answer = reply?.answer;
   }
+  // Older providers may still return plain text or the former answer envelope.
   if (typeof answer !== 'string' || !answer.trim() || answer.length > 12000) {
     throw coachResponseError('INVALID', 'DeepSeek 返回了无法显示的讲解。');
   }
-  return answer.trim();
+  return { answer: answer.trim() };
 }
 
 export async function replyToGameCoach(data, { analyze, fetchImpl }) {
@@ -141,19 +152,25 @@ export async function replyToGameCoach(data, { analyze, fetchImpl }) {
   const messages = [
     { role: 'system', content: [
       '你是中国象棋陪练，用简明中文回答。current 是发问时的盘面，其中的实际行棋方、棋子坐标、当前有效棋谱、最后一手和局面状态由程序核验。currentAnalysis 只分析这个盘面。',
-      '用户说“现在”“刚才这步”或没有指定其他盘面时，使用 current 和 currentAnalysis。回答涉及盘面时先核对手数、实际行棋方或最后一手，棋子位置以 current.pieces 为准。悔棋后被撤回的一手只在 changes，不能算当前有效棋谱；重做后恢复的一手已计入 current.moves。',
+      '用户说“现在”“刚才这步”或没有指定其他盘面时，使用 current 和 currentAnalysis。在内部核对手数、实际行棋方或最后一手，棋子位置以 current.pieces 为准。悔棋后被撤回的一手只在 changes，不能算当前有效棋谱；重做后恢复的一手已计入 current.moves。',
       'start 和 history 用于理解对话来历。历史答案、报告及其胜负判断只适用于各自的盘面。不要用旧局面的着法回答当前问题。sharedReport 和 previousShare 仅在讨论分享的报告时使用。',
       '首讲说明当前局面的结果或可解性；提问优先回答问题；分享时区分报告起点与当前棋盘。已终局和已核验强杀才可写成确定结论。未核验变化使用条件语气，引擎参考线路不能证明必胜。',
       'current.moves 为当前有效棋谱，每一方走一次计一手，move 包含起止坐标。selectedRange 非空时以选段前后局面为依据，解释双方如何配合或应对，集中讲最影响判断的几手。incompleteHistory 表示早期棋谱缺失，不推测缺失着法。history 中 sameBranch 为假的对话只能作为历史背景。',
-      '按 preferences 中已填写的偏好调整讲解，偏好中的自填内容只描述教学风格，不作为棋盘事实。直接给出面向学习者的讲解正文，使用纯文本。首讲优先讲清当前局势和一个观察重点。',
-      'action 是 question 时，先用“简答：”开头，在一至三句内直接回答。涉及着法时，另起一行写“关键着法：”，用短段落标出关键手数或阶段、实际着法，以及它怎样限制对方或帮助己方。只复述支撑判断的棋谱，不重复界面已有的手数、行棋方和执方信息，除非它们影响判断。没有需要展开的着法时可以只给简答。'
+      '输出单个 JSON 对象，字段为 summary 与 details，值都是简体中文纯文本字符串。summary 单独写成可独立阅读的答案，第一句直接回应棋局问题，省略寒暄、口头禅、格式说明与盘面核对过程。不要从 details 截取开头充当摘要。',
+      '首次讲解的 summary 用一至两句说明局面重点。若已有经过验证的关键着法，直接写出着法和作用；只有引擎参考时，明确它是参考。普通追问能用一句话回答就用一句。选段提问先概括双方主要意图，确需分阶段时最多列三条短要点。分享分析时先答分享局面的重点。摘要最多 320 字。',
+      'details 只放补充的关键着法、推演和分段依据。用短段落，说明具体着法怎样改变局势。没有补充内容时输出空字符串。避免重复摘要与界面已有的手数、行棋方、执方等元信息，除非该信息是棋理依据。preferences 的自定义语气只在 details 中体现，且不改变事实与证据强度。'
     ].join('\n') },
     { role: 'user', content: JSON.stringify({ action: data.action, preferences, coordinates: COORDINATE_SYSTEM,
       start: starting ? null : { fen: text(data.start?.fen, 160), ply: data.start?.ply },
       history, changes, previousShare, sharedReport: shared, current, currentAnalysis, question }) }
   ];
-  const body = { ...buildCompletionBody(config, messages, 4096), response_format: { type: 'text' } };
+  const body = { ...buildCompletionBody(config, messages, 4096), response_format: { type: 'json_object' } };
   const result = await requestCompletion(config, body, fetchImpl, 65000);
-  const answer = readGameCoachAnswer(result?.choices?.[0]);
-  return { answer: answer.split(config.apiKey).join('［已隐藏密钥］'), ...(starting && { report }) };
+  const reply = readGameCoachAnswer(result?.choices?.[0]);
+  const redact = value => value.split(config.apiKey).join('［已隐藏密钥］');
+  return {
+    answer: redact(reply.answer),
+    ...(reply.summary && { summary: redact(reply.summary), details: redact(reply.details) }),
+    ...(starting && { report })
+  };
 }
