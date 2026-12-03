@@ -144,7 +144,7 @@ function storedAnswer({ answer, summary, details }) {
   return { answer, ...(summary && { summary, details }) };
 }
 
-export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, setModelBusy, setModelStatus, openApiDialog, openCoachStyles, store, isWriting, onRefresh }) {
+export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, setModelBusy, setModelStatus, openApiDialog, openCoachStyles, store, isWriting, canAnalyze, onRefresh }) {
   let game = null, line = null, picker = null;
   const sessions = new Map(), drafts = new Map(), notices = new Map();
   const ranges = new Map();
@@ -159,7 +159,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
   function refresh() {
     const id = game?.id;
     const session = sessions.get(id);
-    const ready = sessions.has(id) && !loading.has(id) && !isWriting() && !running.has(id) && !modelBusy();
+    const ready = sessions.has(id) && !loading.has(id) && !isWriting() && !running.has(id) && !modelBusy() && canAnalyze();
     const cursor = line?.cursor ?? 0;
     $('game-range').hidden = !cursor;
     $('game-range').querySelector('button').disabled = !ready;
@@ -194,7 +194,8 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       }
     }
     const notice = notices.get(id);
-    $('game-coach-status').textContent = loading.has(id) ? '正在读取本局教练对话…' : notice?.text ?? '';
+    $('game-coach-status').textContent = loading.has(id) ? '正在读取本局教练对话…'
+      : canAnalyze() ? notice?.text ?? '' : '悔棋回到上一手后，可请教练讲解落子前的局面。';
     $('game-coach-status').dataset.state = loading.has(id) ? 'pending' : notice?.state ?? 'idle';
     onRefresh();
   }

@@ -1,4 +1,4 @@
-import { applyMove, boardToFen, createEmptyBoard, gameStatus, generateLegalMoves, generatePseudoMoves, moveToUci, opposite, parseFen, pieceName, pieceSide } from '../vendor/xiangqi.js';
+import { applyMove, boardToFen, createEmptyBoard, gameStatus, generateLegalMoves, generatePseudoMoves, isGeneralInCheck, moveToUci, opposite, parseFen, pieceName, pieceSide } from '../vendor/xiangqi.js';
 import { formatMoveNotation } from '../vendor/xiangqi-notation.js';
 import { mountTrainingBoard } from '../training/training-board.js';
 import { createGameStore, gameSelection } from './game-store.js';
@@ -18,13 +18,14 @@ const playerSide = game => game.playerSide ?? parseFen(game.initialFen).turn;
 
 export function mountGames(model, { openImport, onDelete = () => {}, openCoachStyles = () => {}, store = createGameStore() }) {
   let games = [], game = null, selected = null, flipped = false;
-  let position = null, outcome = null, legal = [];
+  let position = null, outcome = null, availableMoves = [];
   let line = null, listRequest = 0;
   const writes = new Set();
   let opponentRequest = null, opponentError = '', resumeHistory = false;
   let loadingList = false, suspended = false;
   const isWriting = () => writes.has(game?.id);
   const opponent = () => game?.opponent ?? defaultOpponent;
+  const canAnalyze = () => !outcome?.selfCheck;
   const engineTurn = () => game && outcome?.state === 'playing' && opponent().enabled && position.turn !== playerSide(game);
   const browsingHistory = () => line.cursor < line.moves.length;
 
@@ -53,7 +54,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
         fen: snapshot.currentFen, difficulty: opponent().difficulty
       }, request.signal);
       if (opponentRequest !== request || game !== snapshot) return;
-      const move = legal.find(candidate => moveToUci(candidate) === token);
+      const move = generateLegalMoves(position.board, position.turn).find(candidate => moveToUci(candidate) === token);
       if (!move) throw new Error('引擎未返回合法着法，请重试。');
       await persist(moveChanges(move, 'engine'), '', false, request);
     } catch (error) {
@@ -85,9 +86,10 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
   }
 
   const renderBoard = mountTrainingBoard($('game-board'), {
-    fourSidedCoordinates: true, onSquare: clickSquare, onCancel() { selected = null; feedback(''); render(); }
+    fourSidedCoordinates: true, destinationLabel: '可落点',
+    onSquare: clickSquare, onCancel() { selected = null; feedback(''); render(); }
   });
-  const coach = mountGameCoach({ ...model, store, isWriting, openCoachStyles, onRefresh() {
+  const coach = mountGameCoach({ ...model, store, isWriting, canAnalyze, openCoachStyles, onRefresh() {
     analysis.refresh();
     refreshReset();
   } });
@@ -95,6 +97,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     coach,
     ...model,
     isWriting,
+    canAnalyze,
     adoptReference(origin, entries) {
       if (line.baseFen !== origin.baseFen) return;
       const moves = [...origin.moves, ...entries];
@@ -180,7 +183,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     $('game-rename').disabled = isWriting() || !$('game-rename-form').hidden;
     for (const id of ['game-name', 'game-rename-save', 'game-rename-cancel']) $(id).disabled = isWriting();
     renderBoard({
-      board: shown.board, selected, legal: boardDisabled ? [] : legal, lastMove: game.lastMove, flipped,
+      board: shown.board, selected, legal: boardDisabled ? [] : availableMoves, lastMove: game.lastMove, flipped,
       activeSide: boardDisabled ? null : shown.turn, motionMoves: motionMove ? [motionMove] : []
     });
   }
@@ -261,16 +264,21 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     if (game) {
       line = game.line ?? newLine(game.currentFen, game.lastMove);
       position = parseFen(game.currentFen);
-      outcome = gameStatus(position.board, position.turn);
-      legal = outcome.state === 'playing' ? generateLegalMoves(position.board, position.turn) : [];
+      const { board, turn } = position;
+      const lastMove = line.moves[line.cursor - 1];
+      const selfCheck = lastMove?.actor === 'human' && isGeneralInCheck(board, opposite(turn));
+      outcome = selfCheck
+        ? { state: turn === 'w' ? 'red_win' : 'black_win', reason: '落子后己方帅将受攻', selfCheck: true }
+        : gameStatus(board, turn);
+      availableMoves = outcome.state === 'playing' ? generatePseudoMoves(board, turn) : [];
       renderHistory();
     }
     if (game) gameSelection(game.id);
     else {
       position = outcome = line = null;
-      legal = [];
+      availableMoves = [];
       $('game-moves').replaceChildren();
-      renderBoard({ board: createEmptyBoard(), legal, flipped: false, activeSide: null });
+      renderBoard({ board: createEmptyBoard(), legal: availableMoves, flipped: false, activeSide: null });
       $('game-title').textContent = $('game-details').textContent = $('game-name').value = '';
     }
     const coaching = coach.setGame(game, game ? line : null, resetCoach);
@@ -397,24 +405,21 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
       selected = [row, col];
       const piece = board[row][col];
       if (piece.toUpperCase() === 'K') {
-        const hasDestination = legal.some(move => exactSquare(selected, ...move.from));
+        const hasDestination = availableMoves.some(move => exactSquare(selected, ...move.from));
         feedback(hasDestination
-          ? '已选中' + pieceName(piece) + '，请选择标出的合法落点。'
-          : pieceName(piece) + '当前没有合法落点，请换一枚棋子。');
+          ? '已选中' + pieceName(piece) + '，请选择标出的落点。'
+          : pieceName(piece) + '当前没有可落点，请换一枚棋子。');
       } else feedback('');
       render();
       return;
     }
     if (!selected) return;
-    const move = legal.find(candidate => exactSquare(selected, ...candidate.from) && exactSquare(candidate.to, row, col));
+    const move = availableMoves.find(candidate => exactSquare(selected, ...candidate.from) && exactSquare(candidate.to, row, col));
     if (!move) {
       const piece = board[selected[0]][selected[1]];
-      if (piece.toUpperCase() === 'K') {
-        const reachable = generatePseudoMoves(board, turn, selected).some(candidate => exactSquare(candidate.to, row, col));
-        feedback(reachable
-          ? '走到这里会被将军或造成帅将照面，请选其他落点。'
-          : '帅和将每次只能在自己的九宫内横走或竖走一格。', 'error');
-      } else feedback('这步不符合当前局面的走棋规则。', 'error');
+      feedback(piece.toUpperCase() === 'K'
+        ? '帅和将每次只能在自己的九宫内横走或竖走一格。'
+        : '这步不符合这枚棋子的走法。', 'error');
       return;
     }
     return play(moveChanges(move, 'human'));

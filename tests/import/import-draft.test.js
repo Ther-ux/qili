@@ -340,10 +340,7 @@ test('both generals can move safely and their moves survive undo, redo and reope
   const saved = await games.saveGame({ title: '帅将走棋', fen: practiceFen });
   await games.show(saved.id);
 
-  await playMove(current, 'd0e0');
-  assert.match($('game-feedback').textContent, /帅将照面/);
-  assert.equal($('position-fen').value, practiceFen);
-  for (const square of ['c0', 'd1']) {
+  for (const square of ['d0', 'c0', 'd1']) {
     $('game-board').querySelector('[data-square="' + square + '"]').dispatchEvent(new current.dom.window.MouseEvent('click'));
     if (square === 'c0') assert.match($('game-feedback').textContent, /九宫/);
   }
@@ -362,6 +359,37 @@ test('both generals can move safely and their moves survive undo, redo and reope
   const reopened = await page(t, null, async () => assert.fail('Reopening stays local'), false, factory);
   await reopened.games.show(saved.id);
   assert.equal(reopened.$('position-fen').value, after);
+});
+
+test('practice lets the red general move right and adjudicates the exposed general after the move', async t => {
+  const fen = '9/4k4/3R5/9/1N5N1/9/1n5r1/9/3K1p3/9 w - - 0 1';
+  const current = await page(t, null, async () => assert.fail('The losing move ends before requesting an engine reply'));
+  const { $, games, dom } = current;
+  $('view-games').hidden = false;
+  const saved = await games.saveGame({ title: '红帅横走', fen });
+  await games.show(saved.id);
+  await $('game-opponent-toggle').onclick();
+
+  const square = coordinate => $('game-board').querySelector('[data-square="' + coordinate + '"]');
+  const click = coordinate => square(coordinate).dispatchEvent(new dom.window.MouseEvent('click'));
+  click('d1');
+  assert.match(square('e1').getAttribute('aria-label'), /可落点/);
+  assert.doesNotMatch(square('c1').getAttribute('aria-label'), /可落点/);
+  click('e1');
+  await settle();
+  assert.match(square('e1').getAttribute('aria-label'), /红帅/);
+  assert.match($('game-caption').textContent, /我方已负.*帅将受攻/);
+  assert.equal($('game-turn').textContent, '黑方胜');
+  assert.equal($('game-board').getAttribute('aria-disabled'), 'true');
+  assert.equal($('position-solve').disabled, true);
+  assert.equal($('game-coach-start').disabled, true);
+  assert.match($('game-moves').textContent, /d1 → e1/);
+  await $('game-undo').onclick();
+  assert.equal($('position-fen').value, fen);
+  assert.match($('game-caption').textContent, /继续走棋/);
+  assert.equal($('position-solve').disabled, false);
+  await $('game-redo').onclick();
+  assert.equal($('game-turn').textContent, '黑方胜');
 });
 
 const adopt = (page, step) => page.$('position-line').querySelector('[data-step="' + step + '"]').onclick();

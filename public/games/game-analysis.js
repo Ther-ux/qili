@@ -50,7 +50,7 @@ export function analysisConclusion(report, mySide) {
   return '胜负尚未确定，当前没有可靠推荐';
 }
 
-export function mountGameAnalysis({ api, applyFen, adoptReference, isWriting, coach }) {
+export function mountGameAnalysis({ api, applyFen, adoptReference, isWriting, canAnalyze, coach }) {
   let game = null, line = null, report = null, origin = null, explanation = null;
   let pending = null, solveTail = Promise.resolve();
   const side = () => game.playerSide ?? parseFen(game.initialFen).turn;
@@ -81,7 +81,7 @@ export function mountGameAnalysis({ api, applyFen, adoptReference, isWriting, co
     const locked = !game || isWriting() || Boolean(pending);
     $('position-load-fen').disabled = locked;
     $('position-copy-fen').disabled = !game;
-    $('position-solve').disabled = locked;
+    $('position-solve').disabled = locked || !canAnalyze();
     const solving = pending?.kind === 'solve';
     $('position-solve').textContent = solving ? '正在分析当前局面…' : '分析当前局面';
     $('position-solve').setAttribute('aria-busy', String(solving));
@@ -184,7 +184,7 @@ export function mountGameAnalysis({ api, applyFen, adoptReference, isWriting, co
       pending = null;
       $('position-fen').value = game?.currentFen || '';
       $('position-fen-status').textContent = '';
-      status();
+      status(canAnalyze() ? '' : '悔棋回到上一手后，可分析落子前的局面。');
     }
     if (changedGame || resetAnalysis || (origin && nextLine?.baseFen !== origin.baseFen)) {
       report = origin = explanation = null;
@@ -273,7 +273,7 @@ export function mountGameAnalysis({ api, applyFen, adoptReference, isWriting, co
   }
 
   $('position-solve').onclick = () => {
-    if (!game || pending || isWriting()) return;
+    if (!game || pending || isWriting() || !canAnalyze()) return;
     return run('solve', '正在核验局面并搜索参考着法…', async current => {
       await analyzeCurrent(current);
       if (current()) status();
