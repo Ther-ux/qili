@@ -80,10 +80,12 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     badge.textContent = ended ? (redWon ? '红方胜' : '黑方胜') : sideName(shown.turn) + '行棋';
     const stage = $('game-board-stage');
     if (result.reason === '绝杀') {
+      if (!stage.dataset.mate && motionMove) stage.dataset.mateAnimation = '';
       $('game-mate-side').textContent = redWon ? '紅' : '黑';
       stage.dataset.mate = redWon ? 'red' : 'black';
     } else {
       delete stage.dataset.mate;
+      delete stage.dataset.mateAnimation;
     }
     badge.classList.toggle('black', !ended && shown.turn === 'b');
     badge.classList.toggle('complete', ended);
@@ -163,6 +165,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
   function selectGame(next, resetAnalysis = false, resetCoach = false, motionMove) {
     const changed = next?.id !== game?.id;
     if (changed) {
+      delete $('game-board-stage').dataset.mateAnimation;
       flipped = false;
       $('game-flip').setAttribute('aria-pressed', 'false');
     }

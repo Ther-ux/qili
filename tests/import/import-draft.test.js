@@ -287,6 +287,7 @@ test('actual checkmate shows the winning side until the mate is undone', async t
   await $('position-line').querySelector('[data-step="3"]').onclick();
   assert.match($('game-caption').textContent, /我方已胜.*绝杀/);
   assert.equal(stage.dataset.mate, 'red');
+  assert.equal(stage.dataset.mateAnimation, undefined);
   assert.equal($('game-move-count').textContent, '3 步');
   await $('game-undo').onclick();
   assert.equal(stage.dataset.mate, undefined);
@@ -303,11 +304,14 @@ test('actual checkmate shows the winning side until the mate is undone', async t
     click(entry.to);
     await afterSave();
     assert.equal(stage.dataset.mate, entry.side);
+    assert.equal(stage.dataset.mateAnimation, '');
     assert.equal($('game-mate-winner').textContent, entry.label);
     await $('game-undo').onclick();
     assert.equal(stage.dataset.mate, undefined);
+    assert.equal(stage.dataset.mateAnimation, undefined);
     await $('game-redo').onclick();
     assert.equal(stage.dataset.mate, entry.side);
+    assert.equal(stage.dataset.mateAnimation, '');
   }
 
   const stalemate = '3k5/4R4/2P6/9/2C6/9/9/9/9/5K3 b - - 0 1';

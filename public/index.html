@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
-  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=game-coach-2">
-  <link rel="stylesheet" href="/assets/desktop.css?v=coach-summary" media="(min-width: 901px)">
+  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=ink-mate">
+  <link rel="stylesheet" href="/assets/desktop.css?v=ink-mate" media="(min-width: 901px)">
 </head>
 <body>
   <aside id="site-nav" class="sidebar">
@@ -164,7 +164,7 @@
             <div class="board-toolbar"><div class="board-heading"><strong>练习棋盘</strong><span id="game-title" class="muted"></span></div><span class="turn-badge" id="game-turn"></span><button id="game-flip" class="icon-button" title="翻转棋盘" aria-label="翻转棋盘" aria-pressed="false">⇅</button></div>
             <p id="game-keyboard-help" hidden>按方向键移动焦点，按回车或空格选子和落子，按 Esc 取消选子。</p>
             <div class="board-wrap game-board-stage" id="game-board-stage">
-              <span class="game-mate-label" aria-hidden="true"><span class="game-mate-glyph">絕</span><span class="game-mate-glyph">殺</span></span>
+              <span class="game-mate-label game-mate-title" aria-hidden="true"><span class="game-mate-glyph">絕</span><span class="game-mate-glyph">殺</span></span>
               <svg id="game-board" viewBox="0 0 540 600" role="group" aria-label="对局练习棋盘" aria-describedby="game-caption game-keyboard-help"></svg>
               <span class="game-mate-label" id="game-mate-winner" aria-hidden="true"><span class="game-mate-glyph" id="game-mate-side"></span><span class="game-mate-glyph">勝</span></span>
             </div>
@@ -318,5 +318,5 @@
     </section>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/app.js?v=coach-summary"></script>
+  <script type="module" src="/app.js?v=ink-mate"></script>
 </body></html>
