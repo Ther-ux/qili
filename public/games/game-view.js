@@ -69,7 +69,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     $('game-reset').disabled = !game || isWriting() || (!coach.hasSession() && !line.moves.length && game.currentFen === game.initialFen && !game.lastMove);
   }
 
-  function render() {
+  function render(motionMove) {
     if (!game) return;
     const shown = position;
     const result = outcome;
@@ -98,7 +98,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     $('game-rename').disabled = isWriting() || !$('game-rename-form').hidden;
     for (const id of ['game-name', 'game-rename-save', 'game-rename-cancel']) $(id).disabled = isWriting();
     renderBoard({
-      board: shown.board, selected, legal, lastMove: game.lastMove, flipped, activeSide: ended ? null : shown.turn
+      board: shown.board, selected, legal, lastMove: game.lastMove, flipped, activeSide: ended ? null : shown.turn, motionMoves: motionMove ? [motionMove] : []
     });
   }
   function renameStatus(message, kind = 'idle') {
@@ -160,7 +160,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
       $('game-title').textContent = game.title;
     }
   }
-  function selectGame(next, resetAnalysis = false, resetCoach = false) {
+  function selectGame(next, resetAnalysis = false, resetCoach = false, motionMove) {
     const changed = next?.id !== game?.id;
     if (changed) {
       flipped = false;
@@ -192,7 +192,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
     analysis.setGame(game, game ? line : null, resetAnalysis);
     feedback('');
     renderList();
-    render();
+    render(motionMove);
     return coaching;
   }
   async function show(id = game?.id ?? gameSelection()) {
@@ -258,7 +258,14 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
           game = next;
           renderList();
         } else {
-          selectGame(next, resetAnalysis, Boolean(changes.resetCoach));
+          let motionMove;
+          if (changes.coachAction === '悔棋') {
+            const undone = line.moves[line.cursor - 1].move;
+            motionMove = undone.slice(2) + undone.slice(0, 2);
+          } else if (changes.coachAction === '走棋' || changes.coachAction === '重做') {
+            motionMove = next.lastMove;
+          }
+          selectGame(next, resetAnalysis, Boolean(changes.resetCoach), motionMove);
           feedback(message);
         }
       }

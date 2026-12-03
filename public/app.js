@@ -271,8 +271,8 @@ function selectPuzzle(id) {
   feedback(puzzle.maxRedMoves?'先读目标。你执红，黑方自动应将；完成最后的绝杀才计为通关。':'先读本题目标，试着独立完成。'); setPending(false); renderBoard();
   updateCoachFocus();
 }
-function renderBoard() {
-  trainingBoard(state);
+function renderBoard(motionMoves) {
+  trainingBoard({ ...state, motionMoves });
   const selection = $('coordinate-selection');
   if (!state.selected) {
     selection.textContent = '点一枚棋子，查看它的位置。坐标始终以红方为基准。';
@@ -316,7 +316,7 @@ async function clickSquare(row,col) {
       $('turn-badge').textContent=state.solved?'目标完成':`红方第 ${state.history.length+1} 步`;
       $('turn-badge').classList.toggle('complete', state.solved);
       if(!state.solved){state.hints=0;$('hint-list').replaceChildren();$('hint-counter').textContent='0 / 3';$('report-panel').hidden=true;trainingWalkthroughView?.dispose();trainingWalkthroughView=null;$('report-content').replaceChildren();$('evidence-list').replaceChildren();resetTrainingAiCaption();}
-      renderBoard();renderVariation(report.line);renderPuzzleLibrary();if(state.solved)showReport({...report,source:'lesson'});
+      renderBoard(report.opponentMove ? [move, report.opponentMove] : [move]);renderVariation(report.line);renderPuzzleLibrary();if(state.solved)showReport({...report,source:'lesson'});
     }
     else {feedback(report.message,'error');state.selected=null;renderBoard();}
   } catch(error){if(gen===state.generation)feedback(error.message,'error');}
@@ -365,7 +365,13 @@ async function lesson() {
     state.assisted = true;
     state.hintMove = state.solved ? null : result.move;
     renderBoard();
-    if (!$('view-training').hidden && !document.querySelector('dialog[open]')) $('report-title').focus();
+    if (!$('view-training').hidden && !document.querySelector('dialog[open]')) {
+      const title = $('report-title');
+      if (window.matchMedia?.('(min-width: 901px)').matches) {
+        title.focus({ preventScroll: true });
+        $('report-panel').scrollIntoView({ block: 'start', behavior: 'instant' });
+      } else title.focus();
+    }
   } catch (error) {
     toast(error.message);
   } finally {

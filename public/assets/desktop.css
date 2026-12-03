@@ -385,3 +385,26 @@ h3 { line-height: 1.4; }
   font-size: var(--control-size);
 }
 .game-coach-reply-detail[open] > .game-coach-answer { margin-top: 6px; }
+
+
+/* Only the stone moves. Its square stays fixed for focus and hit testing. */
+:is(#chessboard, #game-board) .board-cell:focus { outline: none; }
+:is(#chessboard, #game-board) .board-stone { transform-box: view-box; transform-origin: 0 0; }
+#report-panel { scroll-margin-top: 24px; }
+#report-title:focus {
+  text-decoration: underline;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(#chessboard, #game-board) .board-stone-lifted {
+    transform: translateY(-3px) scale(1.045);
+    animation: board-stone-lift 105ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes board-stone-lift {
+  from { transform: translateY(0) scale(1); }
+  to { transform: translateY(-3px) scale(1.045); }
+}
