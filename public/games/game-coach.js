@@ -144,7 +144,7 @@ function storedAnswer({ answer, summary, details }) {
   return { answer, ...(summary && { summary, details }) };
 }
 
-export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, setModelBusy, setModelStatus, openApiDialog, openCoachStyles, store, isWriting, canAnalyze, onRefresh }) {
+export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, setModelBusy, setModelStatus, openApiDialog, openCoachStyles, store, isWriting, canAnalyze, stopOpponent, onRefresh }) {
   let game = null, line = null, picker = null;
   const sessions = new Map(), drafts = new Map(), notices = new Map();
   const ranges = new Map();
@@ -305,6 +305,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
   function openPicker(shared = null) {
     const id = game?.id;
     if (start.disabled || !id) return;
+    stopOpponent();
     let styles = [];
     let message = '';
     try { styles = loadCoachStyles(); }
@@ -368,6 +369,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     if (!ensureConnection(id)) return;
     if (previous && (!window.confirm('重新启动会直接删除本局原有的教练对话。继续吗？') ||
         !window.confirm('确认删除旧对话，并以当前棋盘开始新讲解？'))) return;
+    stopOpponent();
     const generation = game.coachGeneration ?? 0;
     const entry = { id: uuid(), action: 'start', board: snapshot(game, line) };
     const session = { id: uuid(), style, entries: [entry] };
@@ -391,7 +393,9 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
   function send(message, retry = false) {
     const id = game?.id;
     const previous = sessions.get(id);
-    if (!previous || start.disabled || !ensureConnection(id)) return;
+    if (!previous || start.disabled) return;
+    stopOpponent();
+    if (!ensureConnection(id)) return;
     const generation = game.coachGeneration ?? 0;
     const entry = retry ? { ...message, error: '' } : { ...message, id: uuid(), board: snapshot(game, line) };
     const range = ranges.get(id);

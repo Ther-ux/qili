@@ -50,7 +50,7 @@ export function analysisConclusion(report, mySide) {
   return '胜负尚未确定，当前没有可靠推荐';
 }
 
-export function mountGameAnalysis({ api, applyFen, adoptReference, isWriting, canAnalyze, coach }) {
+export function mountGameAnalysis({ api, applyFen, adoptReference, isWriting, canAnalyze, stopOpponent, coach }) {
   let game = null, line = null, report = null, origin = null, explanation = null;
   let pending = null, solveTail = Promise.resolve();
   const side = () => game.playerSide ?? parseFen(game.initialFen).turn;
@@ -274,6 +274,7 @@ export function mountGameAnalysis({ api, applyFen, adoptReference, isWriting, ca
 
   $('position-solve').onclick = () => {
     if (!game || pending || isWriting() || !canAnalyze()) return;
+    stopOpponent();
     return run('solve', '正在核验局面并搜索参考着法…', async current => {
       await analyzeCurrent(current);
       if (current()) status();

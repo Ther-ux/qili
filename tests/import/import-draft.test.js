@@ -378,7 +378,11 @@ test('practice lets the red general move right and adjudicates the exposed gener
   click('e1');
   await settle();
   assert.match(square('e1').getAttribute('aria-label'), /红帅/);
-  assert.match($('game-caption').textContent, /我方已负.*帅将受攻/);
+  assert.equal($('game-caption').textContent, '我方已负 · 我方落子后帅将受攻');
+  await $('game-side-black').onclick();
+  assert.equal($('game-caption').textContent, '我方已胜 · 对方落子后帅将受攻');
+  await $('game-side-red').onclick();
+  assert.equal($('game-caption').textContent, '我方已负 · 我方落子后帅将受攻');
   assert.equal($('game-turn').textContent, '黑方胜');
   assert.equal($('game-board').getAttribute('aria-disabled'), 'true');
   assert.equal($('position-solve').disabled, true);
