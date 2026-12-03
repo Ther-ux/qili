@@ -48,7 +48,9 @@
 .study-board [role=button]{cursor:pointer;outline:none}
 .study-board [role=button]:focus-visible>rect{stroke:var(--green);stroke-width:3}
 .study-controls,.study-sandbox-controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-.study-controls .button,.study-sandbox-controls .button,.walkthrough-nav .button{min-height:44px;padding:8px 12px;font-size:14px;white-space:normal}
+.study-controls .button,.study-sandbox-controls .button,.walkthrough-nav .button{min-height:40px;padding:7px 13px;font-size:13px;white-space:normal}
+.study-controls .button[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:var(--white);font-weight:600}
+.study-controls .button[aria-pressed="true"]:hover:not(:disabled){background:#183e30;border-color:#183e30}
 .study-sandbox-controls>.import-check{width:100%;font-size:13px;line-height:1.6;color:var(--ink)}
 .study-status{font-size:14px;line-height:1.65;margin:10px 0 0;color:var(--green)}
 .study-status[data-state=error]{color:var(--red)}
@@ -68,7 +70,7 @@
 .variation-detail summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 .branch-line{padding-left:24px;font-size:14px}
 .branch-line .button{padding:6px 12px;min-height:44px;margin:3px 0}
-.walkthrough-summary{margin-top:28px;padding:22px;border-left:4px solid var(--green);background:var(--green-light);border-radius:0 8px 8px 0}
+.walkthrough-summary{margin-top:24px;padding:18px 20px;border:1px solid #c8dac9;background:var(--green-light);border-radius:var(--radius)}
 .walkthrough-summary h3{font-size:18px}
 .walkthrough-summary p{max-width:85ch;margin-bottom:0}
 .walkthrough [hidden]{display:none!important}

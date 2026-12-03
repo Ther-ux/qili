@@ -391,6 +391,53 @@ h3 { line-height: 1.4; }
 :is(#chessboard, #game-board) .board-cell:focus { outline: none; }
 :is(#chessboard, #game-board) .board-stone { transform-box: view-box; transform-origin: 0 0; }
 #report-panel { scroll-margin-top: 24px; }
+.walkthrough { margin: 16px 0; }
+.walkthrough-nav { max-width: 680px; margin-bottom: 16px; }
+.walkthrough-nav select { min-height: var(--control-height); padding: 6px 10px; }
+.walkthrough:has(.reference-board-panel) {
+  display: grid;
+  grid-template-columns: minmax(320px, 460px) minmax(240px, 1fr);
+  gap: 14px 28px;
+  align-items: start;
+}
+.walkthrough:has(.reference-board-panel) > p.caption,
+.walkthrough:has(.reference-board-panel) > .walkthrough-nav {
+  grid-column: 1 / -1;
+  margin-bottom: 0;
+}
+.walkthrough:has(.reference-board-panel) > .reference-board-panel {
+  grid-column: 1;
+  grid-row: 3 / span 2;
+  margin: 0;
+  max-width: none;
+  background: var(--board-paper);
+  border-color: #ddd2bc;
+  border-radius: var(--radius);
+}
+.walkthrough:has(.reference-board-panel) > .position-line {
+  grid-column: 2;
+  grid-row: 3;
+  margin: 0;
+  padding-left: 22px;
+}
+.walkthrough:has(.reference-board-panel) > .button {
+  grid-column: 2;
+  grid-row: 4;
+  justify-self: start;
+  align-self: start;
+}
+.study-board-panel {
+  background: var(--board-paper);
+  border-color: #ddd2bc;
+  border-radius: var(--radius);
+}
+.study-board-panel > strong {
+  min-height: auto;
+  margin-bottom: 8px;
+  font-size: var(--control-size);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
 #report-title:focus {
   text-decoration: underline;
   text-decoration-color: var(--gold);
