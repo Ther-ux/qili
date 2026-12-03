@@ -38,7 +38,7 @@ test('recent dialogue and selected older excerpts keep their branch identity', (
   assert.equal(result.at(-1).sameBranch, false);
 });
 
-test('game coach requests plain text and identifies blank, truncated and filtered responses', async () => {
+test('game coach requests independent summaries and preserves legacy responses and errors', async () => {
   const data = {
     action: 'start', style: { name: '复盘教练' },
     board: { fen: START_FEN, baseFen: START_FEN, moves: [], ply: 0, mySide: 'w' },
@@ -49,7 +49,7 @@ test('game coach requests plain text and identifies blank, truncated and filtere
     analyze: async fen => buildImportedReport(fen, proof),
     fetchImpl: async (_url, options) => {
       const body = JSON.parse(options.body);
-      assert.deepEqual(body.response_format, { type: 'text' });
+      assert.deepEqual(body.response_format, { type: 'json_object' });
       assert.equal(body.max_tokens, 4096);
       return { ok: true, json: async () => ({ choices: [{ finish_reason: finishReason, message: { content } }] }) };
     }
@@ -57,6 +57,15 @@ test('game coach requests plain text and identifies blank, truncated and filtere
   const result = await respond('当前红方行棋。\n先观察中路。test-key-redacted');
   assert.equal(result.answer, '当前红方行棋。\n先观察中路。［已隐藏密钥］');
   assert.equal(result.report.fen, START_FEN);
+  const structured = await respond(JSON.stringify({
+    summary: '红方可先抢中路。', details: '比较中炮与边炮。test-key-redacted'
+  }));
+  assert.equal(structured.summary, '红方可先抢中路。');
+  assert.equal(structured.details, '比较中炮与边炮。［已隐藏密钥］');
+  assert.equal(structured.answer, structured.summary + '\n\n' + structured.details);
+  const short = await respond(JSON.stringify({ summary: '先看中路。', details: '先看中路。' }));
+  assert.equal(short.details, '');
+  assert.equal(short.answer, short.summary);
   await assert.rejects(() => respond('   '), { code: 'MODEL_GAME_RESPONSE_EMPTY' });
   await assert.rejects(() => respond('尚未完成', 'length'), { code: 'MODEL_GAME_RESPONSE_TRUNCATED' });
   await assert.rejects(() => respond('', 'content_filter'), { code: 'MODEL_GAME_RESPONSE_FILTERED' });

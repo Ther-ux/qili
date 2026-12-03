@@ -11,9 +11,11 @@ const label = board => (board.ply ? '第 ' + board.ply + ' 手后' : '起始局�
 const positionKey = board => [board.baseFen, board.moves.join(' '), board.fen, board.ply, board.mySide].join('|');
 
 function snapshot(game, line) {
+  const last = line.moves[line.cursor - 1];
   return {
     fen: game.currentFen, baseFen: line.baseFen, incompleteHistory: Boolean(line.baseLastMove),
     moves: line.moves.slice(0, line.cursor).map(step => step.move), ply: line.cursor,
+    ...(last && { lastNotation: last.notation }),
     mySide: game.playerSide ?? parseFen(game.initialFen).turn, revision: game.revision
   };
 }
@@ -70,6 +72,78 @@ function node(tag, text, className) {
   return element;
 }
 
+function answerBody(text) {
+  const body = node('p', '', 'game-coach-answer');
+  const blocks = text.split(/(\r?\n(?:[^\S\r\n]*\r?\n)+)/);
+  blocks.forEach((block, index) => body.append(index % 2 ? block : node('span', block)));
+  return body;
+}
+
+function answerSections(entry) {
+  if (entry.summary) return { summary: entry.summary, details: entry.details };
+
+  const answer = entry.answer;
+  const labeled = answer.match(/^简答[：:]\s*(\S[\s\S]*?)(?:\r?\n关键着法[：:]\s*(\S[\s\S]*))?$/u);
+  if (labeled) return { summary: labeled[1].trim(), details: labeled[2]?.trim() };
+  if (entry.verdict) return { summary: entry.verdict, details: answer === entry.verdict ? '' : answer };
+
+  // Quote existing headings verbatim. An unstructured reply is never shortened by guessing.
+  const phases = answer.split(/\r?\n/).map(line => line.trim()).filter(line =>
+    /^第[一二三四五六七八九十\d]+段[（(][^）)]+[）)]\s*[：:]\s*\S.{0,70}$/u.test(line));
+  if (phases.length >= 2) return { points: phases.slice(0, 3), details: answer };
+  return answer.length <= 140 && !answer.includes('\n')
+    ? { summary: answer } : { details: answer };
+}
+
+function appendAnswer(article, entry, expanded) {
+  const { summary, points, details } = answerSections(entry);
+  const reply = node('div', '', 'game-coach-reply');
+  const desktop = node('div', '', 'game-coach-reply-desktop');
+  if (entry.question) desktop.append(node('p', '教练回答', 'game-coach-reply-label'));
+  if (summary) desktop.append(answerBody(summary));
+  if (points) {
+    const overview = node('ul', '', 'game-coach-overview');
+    overview.append(...points.map(point => node('li', point)));
+    desktop.append(overview);
+  }
+
+  const anchor = entry.board.ply ? '第 ' + entry.board.ply + ' 手后' : '起始局面';
+  const range = entry.board.range;
+  const selection = range ? '第 ' + range.from + '–' + range.to + ' 手' : '';
+  const origin = node('p', selection || anchor, 'caption game-coach-origin');
+  origin.dataset.replyPosition = positionKey(entry.board);
+  origin.dataset.anchor = anchor;
+  origin.dataset.selection = selection;
+  origin.dataset.endsAtAnchor = String(range?.to === entry.board.ply);
+  desktop.append(origin);
+
+  if (details || entry.engineWarning || entry.shared) {
+    const detail = node('details', '', 'game-coach-reply-detail');
+    detail.dataset.entryId = entry.id;
+    detail.open = expanded.has(entry.id);
+    detail.append(node('summary', '查看详细讲解'));
+    const turn = parseFen(entry.board.fen).turn;
+    const last = entry.board.lastNotation || entry.board.moves.at(-1);
+    const context = sideName(turn) + '行棋 · 我执' + sideName(entry.board.mySide);
+    detail.append(node('p', context + (last ? ' · 最后一手 ' + sideName(turn === 'w' ? 'b' : 'w') +
+      ' ' + last : ''), 'caption'));
+    if (entry.shared) detail.append(node('p', '共享报告基于' + label(entry.shared) +
+      (entry.shared.fen !== entry.board.fen ? ' · 与发送时棋盘不同' : ''), 'caption'));
+    if (entry.engineWarning) detail.append(node('p', entry.engineWarning, 'caption'));
+    if (details) detail.append(answerBody(details));
+    desktop.append(detail);
+  }
+
+  const original = answerBody(entry.answer);
+  original.classList.add('game-coach-reply-original');
+  reply.append(desktop, original);
+  article.append(reply);
+}
+
+function storedAnswer({ answer, summary, details }) {
+  return { answer, ...(summary && { summary, details }) };
+}
+
 export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, setModelBusy, setModelStatus, openApiDialog, openCoachStyles, store, isWriting, onRefresh }) {
   let game = null, line = null, picker = null;
   const sessions = new Map(), drafts = new Map(), notices = new Map();
@@ -111,6 +185,13 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       for (const marker of content.querySelectorAll('[data-position-key]')) {
         marker.hidden = marker.dataset.positionKey === currentKey;
       }
+      for (const origin of content.querySelectorAll('[data-reply-position]')) {
+        const { replyPosition, anchor, selection, endsAtAnchor } = origin.dataset;
+        const label = replyPosition === currentKey ? selection || anchor :
+          endsAtAnchor === 'true' ? selection + ' · 原讲解局面' :
+          '讲解基于' + anchor + (selection ? ' · ' + selection : '');
+        if (origin.textContent !== label) origin.textContent = label;
+      }
     }
     const notice = notices.get(id);
     $('game-coach-status').textContent = loading.has(id) ? '正在读取本局教练对话…' : notice?.text ?? '';
@@ -121,24 +202,26 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
   function render() {
     const id = game?.id;
     const session = sessions.get(id);
+    const expanded = new Set(Array.from(content.querySelectorAll('details[open]'), detail => detail.dataset.entryId));
     content.replaceChildren();
     for (const entry of session?.entries ?? []) {
       const article = node('article', '', 'game-coach-message');
+      article.dataset.action = entry.action;
       const title = entry.action === 'start' ? session.style.name + ' · 首次讲解'
         : entry.action === 'share' ? '已发送局面分析' : '你的问题';
       const earlier = node('span', ' · 原讲解局面');
       earlier.dataset.positionKey = positionKey(entry.board);
-      const position = node('p', label(entry.board), 'caption');
+      const position = node('p', label(entry.board), 'caption game-coach-compact-meta');
       position.append(earlier);
       article.append(node('strong', title), position);
-      if (entry.board.range) article.append(node('p', '选段 · 第 ' + entry.board.range.from + ' 至 ' + entry.board.range.to + ' 手', 'caption'));
-      if (entry.question) article.append(node('p', entry.question));
+      if (entry.board.range) article.append(node('p', '选段 · 第 ' + entry.board.range.from + ' 至 ' + entry.board.range.to + ' 手', 'caption game-coach-compact-meta'));
+      if (entry.question) article.append(node('p', entry.question, 'game-coach-question-text'));
       if (entry.shared) {
         article.append(node('p', '报告基于' + label(entry.shared) +
-          (entry.shared.fen !== entry.board.fen ? ' · 与发送时棋盘不同' : ''), 'caption'));
+          (entry.shared.fen !== entry.board.fen ? ' · 与发送时棋盘不同' : ''), 'caption game-coach-compact-meta'));
       }
-      if (entry.verdict) article.append(node('p', entry.verdict), node('p', entry.engineWarning, 'caption'));
-      if (entry.answer) article.append(node('p', entry.answer));
+      if (entry.verdict) article.append(node('p', entry.verdict, 'game-coach-verdict'), node('p', entry.engineWarning, 'caption game-coach-compact-meta'));
+      if (entry.answer) appendAnswer(article, entry, expanded);
       else if (running.get(id) !== entry.id) {
         article.append(node('p', entry.error || '这条消息还没有收到回复。', 'caption'));
         const retry = node('button', '在原提问局面重试', 'text-button');
@@ -296,7 +379,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       }
       if (running.get(id) !== entry.id) return;
       const result = await ask(entry, session);
-      entry.answer = result.answer;
+      Object.assign(entry, storedAnswer(result));
       entry.verdict = analysisConclusion(result.report, entry.board.mySide);
       entry.engineWarning = result.report.engineWarning;
       await save(id, null, session, generation);
@@ -327,7 +410,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       if (running.get(id) !== entry.id) return;
       const history = retry ? previous.entries.slice(0, entries.indexOf(entry)) : previous.entries;
       const result = await ask(entry, { ...previous, entries: history }, entry.changes);
-      await replaceEntry({ answer: result.answer });
+      await replaceEntry(storedAnswer(result));
     }, error => waiting && replaceEntry({ error }));
   }
 

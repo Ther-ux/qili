@@ -104,9 +104,14 @@ export function mountGameAnalysis({ api, applyFen, adoptReference, isWriting, co
   function markActive() {
     if (!report) return;
     const index = activeStep();
-    $('position-report-origin').textContent = (origin.cursor
-      ? '基于对局第 ' + origin.cursor + ' 手后的局面' : '基于对局起始局面') +
-      (index === 0 ? '' : ' · 下方结论仅对应分析起点');
+    const originText = (origin.cursor
+      ? '第 ' + origin.cursor + ' 手后' : '起始局面');
+    const metadata = $('position-report-origin');
+    metadata.textContent = originText;
+    const perspective = document.createElement('span');
+    perspective.className = 'analysis-origin-perspective';
+    perspective.textContent = ' · ' + sideName(report.turn) + '行棋 · 我执' + sideName(side());
+    metadata.append(perspective, index === 0 ? '' : ' · 结论仅对应分析起点');
     for (const button of [$('position-origin'), ...$('position-line').querySelectorAll('button')]) {
       if (Number(button.dataset.step ?? 0) === index) button.setAttribute('aria-current', 'step');
       else button.removeAttribute('aria-current');

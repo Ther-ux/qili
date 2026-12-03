@@ -1,4 +1,4 @@
-import { moveToUci, pieceName, pieceSide } from '../vendor/xiangqi.js';
+import { pieceName, pieceSide, uciToMove } from '../vendor/xiangqi.js';
 import { COORDINATE_SYSTEM } from '../board/board-state.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -58,12 +58,14 @@ function drawSquare(piece, { last, hint, selected, legal }, stoneId) {
   if (hint) content.push(circle(24, { class: 'target-mark' }));
   if (piece !== '.') {
     const red = pieceSide(piece) === 'w';
-    content.push(
+    const stone = svg('g', { class: selected ? 'board-stone board-stone-lifted' : 'board-stone' });
+    stone.append(
       circle(22, { cy: 2, fill: '#9c7c4f26' }),
       circle(21.5, { fill: 'url(#' + stoneId + ')', stroke: '#c2ab82', 'stroke-width': 1 }),
       circle(17.5, { fill: 'none', stroke: red ? '#bb6e5955' : '#7e786255', 'stroke-width': 0.9 }),
       svg('text', { y: 0.5, class: 'piece-text', fill: red ? '#b44e3c' : '#405047' }, pieceName(piece))
     );
+    content.push(stone);
   }
   if (selected) content.push(circle(25, { class: 'selected-ring' }));
   if (legal) content.push(piece === '.' ? circle(5, { class: 'legal-dot' }) : circle(24, { class: 'selected-ring' }));
@@ -91,7 +93,9 @@ export function mountTrainingBoard(root, { onSquare, onCancel, fourSidedCoordina
   }) : [];
   grid.append(...columns, ...rows, ...top, ...right);
 
-  let flipped, tabStop;
+  const motion = window.matchMedia?.('(min-width: 901px) and (prefers-reduced-motion: no-preference)');
+  let flipped, tabStop, previousBoard, previousSelection;
+  let moving = [];
   const squares = Array.from({ length: height }, (_, row) => Array.from({ length: width }, (_, col) => {
     const square = squareName(row, col);
     const node = svg('g', { class: 'board-cell', role: 'button', tabindex: square === 'e0' ? '0' : '-1', 'data-square': square });
@@ -123,7 +127,7 @@ export function mountTrainingBoard(root, { onSquare, onCancel, fourSidedCoordina
   }));
   root.replaceChildren(defs, grid, ...squares.flat().map(cell => cell.node));
 
-  return function render({ board, selected, legal, lastMove, hintMove, flipped: nextFlipped, activeSide = 'w' }) {
+  return function render({ board, selected, legal, lastMove, hintMove, flipped: nextFlipped, activeSide = 'w', motionMoves = [] }) {
     const orientationChanged = flipped !== nextFlipped;
     flipped = nextFlipped;
     if (orientationChanged) {
@@ -162,5 +166,30 @@ export function mountTrainingBoard(root, { onSquare, onCancel, fourSidedCoordina
       else node.removeAttribute('aria-pressed');
       content.replaceChildren(...drawSquare(piece, marks, stoneId));
     }
+    if (orientationChanged || previousBoard !== board) {
+      moving.forEach(animation => animation.cancel());
+      moving = [];
+    }
+    if (motion?.matches && previousBoard && !orientationChanged) {
+      const direction = flipped ? -1 : 1;
+      for (const token of motionMoves) {
+        const { from: [fromRow, fromCol], to: [toRow, toCol] } = uciToMove(token);
+        const piece = board[toRow][toCol];
+        if (piece === '.' || piece !== previousBoard[fromRow][fromCol]) continue;
+        const stone = squares[toRow][toCol].content.querySelector('.board-stone');
+        const dx = (fromCol - toCol) * STEP * direction;
+        const dy = (fromRow - toRow) * STEP * direction;
+        const lift = previousSelection === squareName(fromRow, fromCol) ? 3 : 0;
+        const animation = stone?.animate?.([
+          { transform: `translate(${dx}px, ${dy - lift}px) scale(${lift ? 1.045 : 1})` },
+          { transform: `translate(${dx * 0.36}px, ${dy * 0.36 - 5}px) scale(1.055)`, offset: 0.5 },
+          { transform: 'translate(0, 1px) scale(0.99)', offset: 0.86 },
+          { transform: 'translate(0, 0) scale(1)' }
+        ], { duration: 160, easing: 'cubic-bezier(0.2, 0.65, 0.32, 1)' });
+        if (animation) moving.push(animation);
+      }
+    }
+    previousBoard = board;
+    previousSelection = selectedSquare;
   };
 }
