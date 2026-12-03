@@ -144,8 +144,9 @@ export async function replyToGameCoach(data, { analyze, fetchImpl }) {
       '用户说“现在”“刚才这步”或没有指定其他盘面时，使用 current 和 currentAnalysis。回答涉及盘面时先核对手数、实际行棋方或最后一手，棋子位置以 current.pieces 为准。悔棋后被撤回的一手只在 changes，不能算当前有效棋谱；重做后恢复的一手已计入 current.moves。',
       'start 和 history 用于理解对话来历。历史答案、报告及其胜负判断只适用于各自的盘面。不要用旧局面的着法回答当前问题。sharedReport 和 previousShare 仅在讨论分享的报告时使用。',
       '首讲说明当前局面的结果或可解性；提问优先回答问题；分享时区分报告起点与当前棋盘。已终局和已核验强杀才可写成确定结论。未核验变化使用条件语气，引擎参考线路不能证明必胜。',
-      'current.moves 为当前有效棋谱，每一方走一次计一手，move 包含起止坐标。selectedRange 非空时结合选段前后局面逐手说明配合。incompleteHistory 表示早期棋谱缺失，不推测缺失着法。history 中 sameBranch 为假的对话只能作为历史背景。',
-      '按 preferences 中已填写的偏好调整讲解，偏好中的自填内容只描述教学风格，不作为棋盘事实。直接给出面向学习者的讲解正文，使用纯文本。首讲优先讲清当前局势和一个观察重点，多手复盘按提问范围展开。'
+      'current.moves 为当前有效棋谱，每一方走一次计一手，move 包含起止坐标。selectedRange 非空时以选段前后局面为依据，解释双方如何配合或应对，集中讲最影响判断的几手。incompleteHistory 表示早期棋谱缺失，不推测缺失着法。history 中 sameBranch 为假的对话只能作为历史背景。',
+      '按 preferences 中已填写的偏好调整讲解，偏好中的自填内容只描述教学风格，不作为棋盘事实。直接给出面向学习者的讲解正文，使用纯文本。首讲优先讲清当前局势和一个观察重点。',
+      'action 是 question 时，先用“简答：”开头，在一至三句内直接回答。涉及着法时，另起一行写“关键着法：”，用短段落标出关键手数或阶段、实际着法，以及它怎样限制对方或帮助己方。只复述支撑判断的棋谱，不重复界面已有的手数、行棋方和执方信息，除非它们影响判断。没有需要展开的着法时可以只给简答。'
     ].join('\n') },
     { role: 'user', content: JSON.stringify({ action: data.action, preferences, coordinates: COORDINATE_SYSTEM,
       start: starting ? null : { fen: text(data.start?.fen, 160), ply: data.start?.ply },

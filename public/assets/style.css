@@ -538,6 +538,7 @@ body:has(#view-games:not([hidden])) main{max-width:none}
 #game-coach-content{display:grid;gap:12px}
 .game-coach-message{min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
 .game-coach-message p{margin:4px 0;white-space:pre-wrap}
+.game-coach-reply-label,.game-coach-reply-desktop{display:none}
 #game-coach-question-form,#coach-style-form{display:grid;gap:8px;margin-top:14px}
 :is(#game-coach-question-form,#coach-style-form) textarea{width:100%;resize:vertical}
 #game-coach-question-form button{justify-self:start}

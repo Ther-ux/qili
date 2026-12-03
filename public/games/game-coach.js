@@ -70,6 +70,53 @@ function node(tag, text, className) {
   return element;
 }
 
+function answerBody(text) {
+  const body = node('p', '', 'game-coach-answer');
+  const blocks = text.split(/(\r?\n(?:[^\S\r\n]*\r?\n)+)/);
+  blocks.forEach((block, index) => body.append(index % 2 ? block : node('span', block)));
+  return body;
+}
+
+function appendAnswer(article, entry, expanded) {
+  const answer = entry.answer;
+  if (entry.action !== 'question') {
+    article.append(answerBody(answer));
+    return;
+  }
+
+  const reply = node('div', '', 'game-coach-reply');
+  reply.append(node('p', '教练回答', 'game-coach-reply-label'));
+
+  // New replies use two plain-text labels. For older reviews, quote the phase
+  // headings as an overview and keep the complete original answer in the detail.
+  const sections = answer.match(/^简答[：:]\s*(\S[\s\S]*?)(?:\r?\n关键着法[：:]\s*(\S[\s\S]*))?$/u);
+  const phases = sections ? [] : answer.split(/\r?\n/).filter(line =>
+    /^第[一二三四五六七八九十\d]+段[（(][^）)]+[）)]\s*[：:]\s*\S.{0,70}$/u.test(line.trim()));
+  if (sections || phases.length >= 2) {
+    const desktop = node('div', '', 'game-coach-reply-desktop');
+    if (sections) desktop.append(answerBody(sections[1].trim()));
+    else {
+      const overview = node('ul', '', 'game-coach-overview');
+      overview.append(...phases.map(line => node('li', line.trim())));
+      desktop.append(overview);
+    }
+
+    if (!sections || sections[2]) {
+      const detail = node('details', '', 'game-coach-reply-detail');
+      detail.dataset.entryId = entry.id;
+      detail.open = expanded.has(entry.id);
+      detail.append(node('summary', sections ? '关键着法' : '关键着法与完整回答'),
+        answerBody(sections ? sections[2].trim() : answer));
+      desktop.append(detail);
+    }
+    reply.append(desktop);
+  }
+  const original = answerBody(answer);
+  if (sections || phases.length >= 2) original.classList.add('game-coach-reply-original');
+  reply.append(original);
+  article.append(reply);
+}
+
 export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, setModelBusy, setModelStatus, openApiDialog, openCoachStyles, store, isWriting, onRefresh }) {
   let game = null, line = null, picker = null;
   const sessions = new Map(), drafts = new Map(), notices = new Map();
@@ -121,9 +168,11 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
   function render() {
     const id = game?.id;
     const session = sessions.get(id);
+    const expanded = new Set(Array.from(content.querySelectorAll('details[open]'), detail => detail.dataset.entryId));
     content.replaceChildren();
     for (const entry of session?.entries ?? []) {
       const article = node('article', '', 'game-coach-message');
+      article.dataset.action = entry.action;
       const title = entry.action === 'start' ? session.style.name + ' · 首次讲解'
         : entry.action === 'share' ? '已发送局面分析' : '你的问题';
       const earlier = node('span', ' · 原讲解局面');
@@ -132,18 +181,13 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       position.append(earlier);
       article.append(node('strong', title), position);
       if (entry.board.range) article.append(node('p', '选段 · 第 ' + entry.board.range.from + ' 至 ' + entry.board.range.to + ' 手', 'caption'));
-      if (entry.question) article.append(node('p', entry.question));
+      if (entry.question) article.append(node('p', entry.question, 'game-coach-question-text'));
       if (entry.shared) {
         article.append(node('p', '报告基于' + label(entry.shared) +
           (entry.shared.fen !== entry.board.fen ? ' · 与发送时棋盘不同' : ''), 'caption'));
       }
       if (entry.verdict) article.append(node('p', entry.verdict, 'game-coach-verdict'), node('p', entry.engineWarning, 'caption'));
-      if (entry.answer) {
-        const answer = node('p', '', 'game-coach-answer');
-        const blocks = entry.answer.split(/(\r?\n(?:[^\S\r\n]*\r?\n)+)/);
-        blocks.forEach((block, index) => answer.append(index % 2 ? block : node('span', block)));
-        article.append(answer);
-      }
+      if (entry.answer) appendAnswer(article, entry, expanded);
       else if (running.get(id) !== entry.id) {
         article.append(node('p', entry.error || '这条消息还没有收到回复。', 'caption'));
         const retry = node('button', '在原提问局面重试', 'text-button');

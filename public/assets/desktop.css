@@ -347,3 +347,41 @@ h3 { line-height: 1.4; }
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
 }
+
+
+/* Put the question and the coach's reply on distinct reading lines. */
+.game-coach-message[data-action="question"] {
+  align-items: stretch;
+}
+.game-coach-message[data-action="question"] > strong {
+  order: -2;
+  color: var(--muted);
+  font-size: var(--note-size);
+  font-weight: 500;
+}
+.game-coach-message > .game-coach-question-text {
+  order: -1;
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.game-coach-reply { margin-top: 8px; }
+.game-coach-reply .game-coach-reply-label {
+  display: block;
+  margin: 0 0 4px;
+  color: var(--green);
+  font-size: var(--note-size);
+  font-weight: 600;
+}
+.game-coach-reply-desktop { display: block; }
+.game-coach-reply-original { display: none; }
+.game-coach-overview { margin: 0; padding-inline-start: 1.35em; }
+.game-coach-overview li + li { margin-top: 4px; }
+.game-coach-reply-detail { margin-top: 8px; }
+.game-coach-reply-detail > summary {
+  min-height: 32px;
+  font-size: var(--control-size);
+}
+.game-coach-reply-detail[open] > .game-coach-answer { margin-top: 6px; }
