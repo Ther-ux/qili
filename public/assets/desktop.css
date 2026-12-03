@@ -178,12 +178,25 @@ h1 { font-size: clamp(28px, 2.35vw, 34px); margin-bottom: 2px; }
   border-radius: 0;
   margin-top: var(--space-2);
 }
-#view-coach > .plain-card { max-width: 45rem; }
+#view-coach > .plain-card { max-width: 52rem; }
+#view-coach > .plain-card > label[for="coach-style-list"] {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: var(--control-weight);
+}
+#coach-style-list {
+  display: block;
+  width: min(100%, 24rem);
+  margin-bottom: 6px;
+}
+#coach-preferences .learner-fields:has(> :nth-child(3):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 #coach-preferences :is(fieldset, details) {
   border: 0;
   border-top: 1px solid var(--line);
   border-radius: 0;
-  padding: var(--space-1) 0;
+  padding: 12px 0 var(--space-1);
 }
 #coach-preferences legend { padding: 0 12px 0 0; }
 #view-coach :is(input, select, textarea) { background-color: white; }
@@ -193,13 +206,13 @@ h1 { font-size: clamp(28px, 2.35vw, 34px); margin-bottom: 2px; }
   border-top: 1px solid var(--line);
   background: transparent;
   border-radius: 0;
-  padding: var(--space-2) 0;
+  padding: 18px 0;
 }
 .item-card p { line-height: 1.8; }
 .empty-state { background: transparent; border: 0; border-block: 1px solid var(--line); border-radius: 0; }
 .empty-state .empty-icon { display: none; }
 .empty-state p { color: var(--muted); }
-dialog { border-radius: 6px; }
+dialog { border-radius: 8px; }
 
 
 /* Keep headings, reading text and control labels distinct across desktop pages. */
