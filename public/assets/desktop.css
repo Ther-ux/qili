@@ -153,6 +153,17 @@ h1 { font-size: clamp(29px, 2.45vw, 36px); margin-bottom: 2px; }
   padding: var(--space-2) 0;
 }
 .import-layout { column-gap: clamp(24px, 3vw, 48px); }
+.import-original {
+  padding-top: var(--space-2);
+}
+#position-image-empty {
+  min-height: 320px;
+  margin-top: 8px;
+}
+#position-board-turn {
+  font-weight: 600;
+  color: var(--ink);
+}
 .import-status {
   padding: 8px 0 0;
   border: 0;
