@@ -119,7 +119,7 @@ async function api(path, data) {
 function canUseModel() { return Boolean(state.modelSession?.canCall()); }
 function resetTrainingAiCaption() {
   $('ai-caption').textContent = canUseModel()
-    ? `当前局面尚未生成 AI 讲解。已选择 ${state.modelSession.summary().model}，点击“AI 复盘讲解”才调用，可能产生 API 费用。`
+    ? `当前局面尚未生成讲解。点击后调用 ${state.modelSession.summary().model}，可能产生 API 费用。`
     : 'AI 讲解需在「连接与数据设置」中配置 API Key；本地提示、解法回放与训练无需 Key。';
 }
 function modelSummaryText() {
@@ -208,7 +208,7 @@ function view(name, moveFocus = true, gameId) {
   if (name === 'endgames') void onlineEndgames.load();
   if (name === 'games') void games.show(gameId);
   if (name === 'mistakes') renderMistakes();
-  history.replaceState(null, '', `#${name}`);
+  if (!document.body.classList.contains('landing-open')) history.replaceState(null, '', `#${name}`);
   if (moveFocus) {
     const target = name === 'games' && $('game-picker').hasAttribute('inert') ? $('game-picker-toggle') : heading;
     target.focus({ preventScroll: true });
@@ -271,8 +271,8 @@ function selectPuzzle(id) {
   feedback(puzzle.maxRedMoves?'先读目标。你执红，黑方自动应将；完成最后的绝杀才计为通关。':'先读本题目标，试着独立完成。'); setPending(false); renderBoard();
   updateCoachFocus();
 }
-function renderBoard() {
-  trainingBoard(state);
+function renderBoard(motionMoves) {
+  trainingBoard({ ...state, motionMoves });
   const selection = $('coordinate-selection');
   if (!state.selected) {
     selection.textContent = '点一枚棋子，查看它的位置。坐标始终以红方为基准。';
@@ -316,7 +316,7 @@ async function clickSquare(row,col) {
       $('turn-badge').textContent=state.solved?'目标完成':`红方第 ${state.history.length+1} 步`;
       $('turn-badge').classList.toggle('complete', state.solved);
       if(!state.solved){state.hints=0;$('hint-list').replaceChildren();$('hint-counter').textContent='0 / 3';$('report-panel').hidden=true;trainingWalkthroughView?.dispose();trainingWalkthroughView=null;$('report-content').replaceChildren();$('evidence-list').replaceChildren();resetTrainingAiCaption();}
-      renderBoard();renderVariation(report.line);renderPuzzleLibrary();if(state.solved)showReport({...report,source:'lesson'});
+      renderBoard(report.opponentMove ? [move, report.opponentMove] : [move]);renderVariation(report.line);renderPuzzleLibrary();if(state.solved)showReport({...report,source:'lesson'});
     }
     else {feedback(report.message,'error');state.selected=null;renderBoard();}
   } catch(error){if(gen===state.generation)feedback(error.message,'error');}
@@ -365,7 +365,13 @@ async function lesson() {
     state.assisted = true;
     state.hintMove = state.solved ? null : result.move;
     renderBoard();
-    if (!$('view-training').hidden && !document.querySelector('dialog[open]')) $('report-title').focus();
+    if (!$('view-training').hidden && !document.querySelector('dialog[open]')) {
+      const title = $('report-title');
+      if (window.matchMedia?.('(min-width: 901px)').matches) {
+        title.focus({ preventScroll: true });
+        $('report-panel').scrollIntoView({ block: 'start', behavior: 'instant' });
+      } else title.focus();
+    }
   } catch (error) {
     toast(error.message);
   } finally {
@@ -399,8 +405,37 @@ async function aiCoach() {
   } finally { setModelBusy(false); if (gen === state.generation) setPending(false); }
 }
 async function engine(){const gen=state.generation;setPending(true);$('engine-result').textContent='正在分析当前训练局面…';try{const report=await api('/api/engine',{id:state.current.id,history:state.history});if(gen!==state.generation)return;const score=report.score?`${report.score.type==='mate'?'引擎胜负距离':'搜索评分'} ${report.score.value}`:'';const outcome=report.immediateOutcome?.reason?`；该推荐走后规则判定：${report.immediateOutcome.reason}`:'';$('engine-result').textContent=`推荐 ${report.bestMove} · 深度 ${report.depth||'—'} · ${score}（训练局面行棋方视角）${outcome}。不作为本题唯一判题标准；引擎胜负距离可能包含困毙。`;}catch(error){if(gen===state.generation)$('engine-result').textContent=error.message;}finally{if(gen===state.generation)setPending(false);}}
-function renderMistakes(){const root=$('mistake-list');root.replaceChildren();const list=state.puzzles.filter(p=>state.records[p.id]?.mistakes>0);if(!list.length){const empty=el('div',undefined,'empty-state');empty.append(el('span','◉','empty-icon'),el('h2','这里还没有错题'),el('p','去做几道练习。做错的题会留在这里，方便回来再想一遍。'));const btn=el('button','开始练习 →','button primary');btn.onclick=()=>view('training');empty.append(btn);root.append(empty);return;}for(const puzzle of list){const record=state.records[puzzle.id];const card=el('article',undefined,'item-card');card.append(el('p',record.resolved?'✓ 已重新完成':'待重练','eyebrow'),el('h2',puzzle.title),el('p',puzzle.objective),el('p',`尝试 ${record.attempts} 次 · 未完成目标 ${record.mistakes} 次${record.independent?' · 曾独立完成':''}`,'caption'));const btn=el('button','再练一次 →','button secondary');btn.onclick=()=>{selectPuzzle(puzzle.id);view('training');};card.append(btn);root.append(card);}}
-function renderKnowledge(){for(const item of state.knowledge){const card=el('article',undefined,'item-card');card.append(el('h2',item.title),el('p',item.text),el('p',item.scope,'caption'));const link=el('a','规则实现与出处 ↗','caption');link.href=item.source;link.target='_blank';link.rel='noreferrer';card.append(link);const p=state.puzzles.find(p=>p.knowledge.includes(item.id));if(p){const btn=el('button','用一道题练习 →','button secondary');btn.onclick=()=>{selectPuzzle(p.id);view('training');};card.append(el('br'),btn);}$('knowledge-list').append(card);}}
+function renderMistakes() {
+  const root = $('mistake-list');
+  root.replaceChildren();
+  const list = state.puzzles.filter(puzzle => state.records[puzzle.id]?.mistakes > 0);
+  if (!list.length) {
+    const empty = el('div', undefined, 'empty-state');
+    empty.append(el('span', '◉', 'empty-icon'), el('h2', '这里还没有错题'),
+      el('p', '去做几道练习。做错的题会留在这里，方便回来再想一遍。'));
+    const button = el('button', '开始练习 →', 'button primary');
+    button.onclick = () => view('training');
+    empty.append(button);
+    root.append(empty);
+    return;
+  }
+  for (const puzzle of list) {
+    const record = state.records[puzzle.id];
+    const card = el('article', undefined, 'item-card');
+    const heading = el('header', undefined, 'mistake-heading');
+    const status = el('p', record.resolved ? '✓ 已重新完成' : '待重练', 'eyebrow mistake-status');
+    status.dataset.resolved = String(record.resolved === true);
+    heading.append(el('h2', puzzle.title), status);
+    const learningRecord = `尝试 ${record.attempts} 次 · 未完成目标 ${record.mistakes} 次${record.independent ? ' · 曾独立完成' : ''}`;
+    const button = el('button', '再练一次 →', 'button secondary entry-action');
+    button.onclick = () => { selectPuzzle(puzzle.id); view('training'); };
+    card.append(heading, el('p', puzzle.objective, 'mistake-objective'),
+      el('p', learningRecord, 'caption mistake-record'), button);
+    root.append(card);
+  }
+}
+
+function renderKnowledge(){for(const item of state.knowledge){const card=el('article',undefined,'item-card');card.append(el('h2',item.title),el('p',item.text,'rule-text'),el('p',item.scope,'caption rule-scope'));const link=el('a','规则实现与出处 ↗','caption');link.href=item.source;link.target='_blank';link.rel='noreferrer';card.append(link);const p=state.puzzles.find(p=>p.knowledge.includes(item.id));if(p){const btn=el('button','用一道题练习 →','button secondary entry-action');btn.onclick=()=>{selectPuzzle(p.id);view('training');};card.append(el('br'),btn);}$('knowledge-list').append(card);}}
 function download(data,filename){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function init(){try{
   const [health,puzzles,knowledge]=await Promise.all([api('/api/health'),api('/api/puzzles'),api('/api/knowledge')]);state.health=health;state.modelSession=createModelSession({ storageProvider: pageKeyAllowed(location) ? () => window.localStorage : undefined });state.puzzles=puzzles.puzzles;state.knowledge=knowledge.knowledge;await loadRecords();
