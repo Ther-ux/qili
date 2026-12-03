@@ -283,27 +283,29 @@ to{opacity:1;transform:translateY(0)}
   .goal-card,.coach-card{padding:16px}
 }
 @media(max-width:900px){
-  .sidebar{position:static;width:100%;display:grid;grid-template-columns:1fr auto;gap:8px 12px;padding:11px var(--gutter) 8px;overflow:visible}
+  .sidebar{position:static;width:100%;display:grid;grid-template-columns:1fr auto;gap:8px 12px;padding:10px var(--gutter) 10px;overflow:visible}
   .brand{padding:0;font-size:20px}
   .brand img{width:36px;height:36px}
-  .sidebar nav{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
-  .nav-item{justify-content:center;min-height:42px;padding:5px 3px;margin:0;font-size:13px}
-  .nav-item small{margin-left:0}
-  .nav-item.active::before{inset:auto 15% -1px;width:auto;height:2px}
-  .nav-label,.local-note{display:none}
-  .settings-link{grid-column:2;grid-row:1;margin:0;min-height:38px}
+  .sidebar nav{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;gap:5px}
+  .nav-item{flex:1 1 auto;width:auto;justify-content:center;min-height:38px;padding:6px 10px;margin:0;font-size:13px}
+  .nav-item small{margin-left:4px}
+  .nav-item.active::before{inset:auto 20% -1px;width:auto;height:2px}
+  .nav-label,.local-note,#nav-toggle{display:none}
+  .settings-link{grid-column:2;grid-row:1;width:auto;margin:0;min-height:38px}
   .workspace{margin:0}
   .topbar{min-height:52px}
   #toast{left:50%}
 }
+@media(max-width:820px){
+  .nav-item>span{display:none}
+}
 @media(max-width:680px){
   :root{--gutter:14px}
-  .sidebar{gap:6px 12px}
-  .sidebar nav{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .settings-link{font-size:12px;padding:4px 6px}
-  .nav-item{font-size:12px;gap:3px}
-  .nav-item>span{display:none}
-  .nav-item small{font-size:10px;padding:0 4px}
+  .sidebar{gap:8px 12px}
+  .sidebar nav{gap:5px}
+  .settings-link{font-size:12px;padding:5px 8px}
+  .nav-item{min-height:36px;padding:5px 9px;font-size:12px;gap:4px}
+  .nav-item small{font-size:10px;padding:0 5px}
   .topbar{min-height:50px;padding-block:6px}
   .breadcrumb,#engine-status{display:none}
   .service-status{width:100%;gap:6px}
@@ -517,7 +519,7 @@ body.nav-collapsed #toast{left:50%}
   #nav-toggle{left:var(--nav-reveal-width);transition:left .16s ease-out}
   body.nav-dragging :is(.sidebar,.workspace,#nav-toggle){transition:none}
 }
-@media(max-width:900px){body.nav-collapsed .sidebar{display:none}}
+@media(max-width:900px){body.nav-collapsed .sidebar{display:grid}}
 @media(prefers-reduced-motion:reduce){:is(.sidebar,.workspace,#nav-toggle){transition:none}}
 body:has(#view-games:not([hidden])) main{max-width:none}
 #game-content{--game-board-bottom-gap:20px;--game-panel-rail:32px;--game-analysis-width:0px;--game-coach-width:0px}
