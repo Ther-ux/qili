@@ -21,7 +21,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
       imageName: $('position-image-name').textContent, corners: gridReady ? grid.corners() : null
     });
     const note = $('position-draft-status');
-    if (note) note.textContent = saved === 'full' ? '残局草稿已暂存在本标签页，刷新后可恢复。' : saved ? '棋盘草稿已暂存，图片可能需要重新选择。' : '草稿暂存失败。核对局面后可保存到我的对局。';
+    if (note) note.textContent = saved === 'full' ? '残局草稿已暂存在本标签页，刷新后可恢复。' : saved ? '棋盘草稿已暂存，图片可能需要重新选择。' : '草稿暂存失败。核对局面后可保存到「对局练习」。';
   }
   const scheduleDraft = () => { pageWindow.clearTimeout(draftTimer); draftTimer = pageWindow.setTimeout(saveDraft, 200); };
   let gridReady=false;
@@ -135,7 +135,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
       lastRecognition={app:'qili-vision-diagnostic',version:2,createdAt:new Date().toISOString(),mode:'manual',corners,result};
       board=parseFen(result.fen).board;renderBoard();
       const uncertain=result.reviewCells?.length||0;
-      status('识别完成（'+((Date.now()-started)/1000).toFixed(1)+' 秒；'+(orientation==='red-bottom'?'红方在下':'黑方在下')+'）。'+result.validation.message+(uncertain?' 有 '+uncertain+' 个位置识别不确定，请直接在棋盘上校正。':'')+' 核对棋盘后可保存到我的对局。',result.validation.ok?'success':'error');
+      status('识别完成（'+((Date.now()-started)/1000).toFixed(1)+' 秒；'+(orientation==='red-bottom'?'红方在下':'黑方在下')+'）。'+result.validation.message+(uncertain?' 有 '+uncertain+' 个位置识别不确定，请直接在棋盘上校正。':'')+' 核对棋盘后可保存到「对局练习」。',result.validation.ok?'success':'error');
       setModelStatus('success','图片识别已完成：deepseek-flash。');
     }
     catch(error){lastRecognition={app:'qili-vision-diagnostic',version:2,corners,error:error.message};status(`识别失败：${error.message} 可调整四角重试或手动摆棋。`,'error');setModelStatus('error',`图片识别失败：${error.message}`);}
@@ -166,7 +166,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
       savedGameId = saved.id;
       legacyAnalysis = null;
       saveDraft();
-      saveStatus('已保存到我的对局。', 'success');
+      saveStatus('已保存到对局练习。', 'success');
     } catch (error) {
       saveStatus('保存失败：' + error.message, 'error');
     } finally {
@@ -208,7 +208,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
       preview.src=image;
     }
     status('已恢复本标签页的残局草稿。');
-    if (savedGameId) saveStatus('已保存到我的对局。', 'success');
+    if (savedGameId) saveStatus('已保存到对局练习。', 'success');
   }
   pageWindow.addEventListener('pagehide',saveDraft);
   renderBoard();refresh();

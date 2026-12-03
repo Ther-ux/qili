@@ -33,7 +33,6 @@
 .nav-item:hover, .settings-link:hover, .landing-return-link:hover { background: #e6e8de; color: var(--ink); }
 .nav-item.active { background: var(--green); color: white; border-color: transparent; box-shadow: 0 1px 3px #162f2622; }
 .nav-item.active::before { display: none; }
-.nav-item[data-view="coach"] { margin-top: var(--space-2); }
 .landing-return-link { border-top-color: var(--line); }
 .settings-link { border-top-color: transparent; }
 
@@ -57,8 +56,8 @@ h1 { font-size: clamp(28px, 2.35vw, 34px); margin-bottom: 2px; }
 .text-button:hover:not(:disabled) { background: var(--green-light); }
 .import-options, .game-select-row, .coach-actions, .game-perspective { gap: var(--space-1); }
 
-#view-training .page-heading p, .lesson-strip > label, .training-layout .board-heading strong,
-.game-board-card .board-heading strong, .goal-card :is(.tags, #difficulty) { display: none; }
+.lesson-strip > label,
+.game-board-card .board-heading strong { display: none; }
 .training-progress { border: 0; background: transparent; padding: 0; flex-basis: 144px; }
 .training-progress strong { font-size: 17px; }
 #progress-fill { height: 6px; margin-top: 6px; background: #e3e8df; }
@@ -90,25 +89,6 @@ h1 { font-size: clamp(28px, 2.35vw, 34px); margin-bottom: 2px; }
 }
 .puzzle-card:is(:hover:not(:disabled), [aria-pressed="true"]) { border-color: #9cb5a0; }
 .training-layout { gap: 14px clamp(22px, 3vw, 44px); }
-.goal-card, .coach-card {
-  background: transparent;
-  color: var(--ink);
-  border: 0;
-  border-radius: 0;
-  padding: 0;
-}
-.goal-card { padding: 2px 0 14px; border-bottom: 1px solid var(--line); }
-.goal-card .card-eyebrow { margin: 0 0 var(--space-1); color: var(--muted); }
-#puzzle-title {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.goal-card p { margin: 0; color: var(--ink); font-size: 20px; line-height: 1.55; }
-.personal-focus { padding: 0; background: transparent; border: 0; margin-block: var(--space-1) 14px; }
 .hint-list li { border: 1px solid #d7e0d2; background: #f3f6ef; padding: 9px 12px; border-radius: var(--radius); }
 .coach-reflection { background: #fff; border-color: #d3d7cd; min-height: 68px; margin: 6px 0 12px; }
 .coach-card h2, .plain-card h2, .item-card h2 { font-family: var(--heading-font); }
@@ -116,7 +96,6 @@ h1 { font-size: clamp(28px, 2.35vw, 34px); margin-bottom: 2px; }
 
 .board-card { border: 1px solid #d5d6cb; background: #fffefb; }
 .board-toolbar { min-height: 44px; padding: 4px var(--space-2); background: #faf9f3; }
-.training-layout .board-heading span { color: var(--ink); font-size: 14px; font-weight: 600; }
 .board-toolbar .icon-button { background: #fffefb; border-color: #d8d9ce; }
 .turn-badge { background: #faeee9; border: 1px solid #ebd2c7; padding: 2px 10px; border-radius: 999px; }
 .turn-badge.black { background: #e8eeea; border-color: #cddbd1; color: #2b3f35; }
@@ -241,7 +220,7 @@ h3 { line-height: 1.4; }
   font-size: var(--control-size);
   line-height: 1.5;
 }
-.view :is(.field-label, .import-options label, .reflection-label) { font-weight: var(--control-weight); }
+.view :is(.field-label, .import-options label) { font-weight: var(--control-weight); }
 :is(.view, dialog) :is(.caption, .small, .import-status),
 .page-heading p, .board-footer, .service-status :is(span, #engine-status) {
   font-size: var(--note-size);
@@ -251,7 +230,6 @@ h3 { line-height: 1.4; }
 :is(.view, dialog) :is(p, textarea)::placeholder { color: var(--muted); }
 .feedback { font-size: var(--control-size); }
 
-.goal-card .card-eyebrow { font-size: var(--note-size); margin-bottom: 4px; }
 .goal-card #objective {
   font-size: 1.25rem;
   font-weight: 600;
@@ -261,8 +239,6 @@ h3 { line-height: 1.4; }
 #coach-focus, .hint-list li { font-size: var(--reading-size); line-height: 1.65; }
 #hint-counter { font-size: var(--note-size); font-weight: 400; color: var(--muted); }
 .coach-card :is(#hint-note, #ai-caption) { margin-top: 5px; }
-.coach-divider { margin-block: 12px; }
-.reflection-label .caption { font-size: var(--note-size); }
 #ai-caption { overflow-wrap: anywhere; }
 
 #position-report:not([hidden]) { display: flex; flex-direction: column; }

@@ -334,7 +334,7 @@ export function mountGames(model, { openImport, onDelete = () => {}, openCoachSt
       } else renderList();
       if (request !== listRequest) return;
       note.hidden = games.length > 0;
-      note.textContent = games.length ? '' : '还没有保存的对局。可新建对局，或从图片残局保存一盘。';
+      note.textContent = games.length ? '' : '还没有保存的对局。可新建对局，或从「图片识局」保存一盘。';
       if (!game || game.id !== previousId) resetPicker(game);
     } catch (error) {
       if (request !== listRequest) return;

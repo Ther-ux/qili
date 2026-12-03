@@ -133,8 +133,8 @@ test('a structurally failed AI request reveals no answer and does not remove ind
   const {$,apply,move,until}=await page(t,async(url,options)=>{
     const answer=detailedAnswer(JSON.parse(JSON.parse(options.body).messages[1].content));answer.steps.pop();return response(answer);
   });
-  assert.equal($('lesson-button').textContent,'查看本地解法');
-  assert.match($('ai-caption').textContent,/本地提示、解法回放与训练无需 Key/);
+  assert.equal($('lesson-button').textContent,'本地解法');
+  assert.match($('ai-caption').textContent,/AI 讲解需在设置中配置 API Key/);
   const board=$('chessboard').innerHTML;apply();await $('ai-button').onclick();
   assert.equal($('report-panel').hidden,true);assert.equal($('report-content').textContent,'');assert.equal($('evidence-list').textContent,'');
   assert.equal($('chessboard').innerHTML,board);assert.match($('ai-caption').textContent,/未自动展示答案/);
@@ -201,13 +201,13 @@ test('changing or resetting exercises and advancing a partial solution clears ol
     return response(detailedAnswer(JSON.parse(JSON.parse(options.body).messages[1].content)));
   });
   apply();await $('ai-button').onclick();assert.match($('ai-caption').textContent,/讲解已显示/);
-  select('ending-pawn-two');assert.match($('ai-caption').textContent,/当前局面尚未生成/);
+  select('ending-pawn-two');assert.match($('ai-caption').textContent,/可能产生 API 费用/);
   assert.equal($('report-panel').hidden,true);assert.equal($('report-content').textContent,'');assert.equal($('evidence-list').textContent,'');
   await $('ai-button').onclick();move('e7','e8');await until(()=>$('endgame-progress').textContent.includes('1 / 2'));
-  assert.match($('ai-caption').textContent,/当前局面尚未生成/);assert.equal($('report-content').textContent,'');
+  assert.match($('ai-caption').textContent,/可能产生 API 费用/);assert.equal($('report-content').textContent,'');
   fails=true;await $('ai-button').onclick();assert.match($('ai-caption').textContent,/失败/);
-  $('reset-button').onclick();assert.match($('ai-caption').textContent,/当前局面尚未生成/);
-  $('clear-api-button').onclick();select('rook-line');assert.match($('ai-caption').textContent,/本地提示、解法回放与训练无需 Key/);
+  $('reset-button').onclick();assert.match($('ai-caption').textContent,/可能产生 API 费用/);
+  $('clear-api-button').onclick();select('rook-line');assert.match($('ai-caption').textContent,/AI 讲解需在设置中配置 API Key/);
 });
 
 test('replay verification follows the actual displayed FEN while original citations stay separately labelled',async t=>{

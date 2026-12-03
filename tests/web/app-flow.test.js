@@ -45,7 +45,45 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.equal(document.querySelector('.short-mate-options'), null);
   $('api-key-input').value = 'page-mock-only'; $('apply-api-button').onclick();
   assert.equal($('learner-settings-button'), null);
+  const category = name => document.querySelector('[data-category="' + name + '"]');
+  const panel = name => document.querySelector('[data-category-panel="' + name + '"]');
+  const card = $('category-card');
+  card.showModal = () => card.setAttribute('open', '');
+  card.close = () => card.removeAttribute('open');
+  card.getBoundingClientRect = () => ({ left: 100, top: 100, right: 500, bottom: 500 });
+  let finishClose;
+  card.getAnimations = () => [{ finished: new Promise(resolve => { finishClose = resolve; }) }];
+  assert.equal(document.querySelectorAll('.category-nav button').length, 3);
+  assert.equal(document.querySelectorAll('.category-nav a').length, 0);
+  assert.equal($('reflection-details').open, false);
+  category('practice').click();
+  assert.equal($('category-card-title').textContent, '棋力训练');
+  assert.deepEqual([...panel('practice').querySelectorAll('a')].map(link => link.dataset.view), ['training', 'mistakes']);
+  assert.equal(document.activeElement.dataset.view, 'training');
+  card.dispatchEvent(new dom.window.MouseEvent('click', { clientX: 0, clientY: 0 }));
+  assert.equal(card.dataset.closing, 'true');
+  assert.equal(location.hash, '#training');
+  finishClose();
+  await until(() => !card.open);
+  assert.equal(document.activeElement, category('practice'));
+
+  category('rules').click();
+  assert.equal(panel('rules').querySelector('a').textContent, '象棋规则');
+  card.dispatchEvent(new dom.window.Event('cancel', { cancelable: true }));
+  finishClose();
+  await until(() => !card.open);
+  assert.equal(location.hash, '#training');
+
+  category('workspace').click();
+  assert.equal($('category-card-title').textContent, '对局工作台');
+  assert.deepEqual([...panel('workspace').querySelectorAll('a')].map(link => link.dataset.view),
+    ['import', 'endgames', 'games', 'coach']);
   document.querySelector('[data-view=coach]').click();
+  assert.equal(location.hash, '#training');
+  finishClose();
+  await until(() => !$('view-coach').hidden);
+  assert.equal(card.open, false);
+  assert.equal(category('workspace').classList.contains('active'), true);
   assert.equal($('view-coach').hidden, false);
   assert.equal(location.hash, '#coach');
   history.back();

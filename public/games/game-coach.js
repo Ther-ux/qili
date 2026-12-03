@@ -317,7 +317,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     $('game-coach-picker-submit').disabled = !styles.length;
     $('game-coach-picker-note').textContent = message || (styles.length
       ? '讲解将使用确认时的棋盘。棋盘、问题和风格偏好会发送给 DeepSeek。'
-      : '请先在「定制专属教练」保存一位教练。');
+      : '请先在「教练配置」保存一位教练。');
     $('game-coach-picker-submit').textContent = sessions.get(id) ? '继续重新启动' : '开始讲解';
     dialog.showModal();
   }
