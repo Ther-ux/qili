@@ -139,7 +139,7 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
       if (req.method !== 'GET') return json(res, 405, { error: '不支持此请求方法。' });
       let decoded;
       try { decoded = decodeURIComponent(url.pathname); } catch { return json(res, 400, { error: '路径无效。' }); }
-      const relative = decoded === '/' ? 'index.html' : decoded.replace(/^\/+/, '');
+      const relative = decoded === '/' || decoded === '/app' || decoded === '/app/' ? 'index.html' : decoded.replace(/^\/+/, '');
       const file = path.resolve(PUBLIC, relative);
       if (!file.startsWith(PUBLIC + path.sep) || relative.split(/[\\/]/).some(item => item.startsWith('.'))) return json(res, 403, { error: '不允许访问该文件。' });
       try {

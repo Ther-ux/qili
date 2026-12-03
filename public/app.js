@@ -208,7 +208,7 @@ function view(name, moveFocus = true, gameId) {
   if (name === 'endgames') void onlineEndgames.load();
   if (name === 'games') void games.show(gameId);
   if (name === 'mistakes') renderMistakes();
-  history.replaceState(null, '', `#${name}`);
+  if (!document.body.classList.contains('landing-open')) history.replaceState(null, '', `#${name}`);
   if (moveFocus) {
     const target = name === 'games' && $('game-picker').hasAttribute('inert') ? $('game-picker-toggle') : heading;
     target.focus({ preventScroll: true });
