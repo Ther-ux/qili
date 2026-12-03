@@ -28,13 +28,14 @@
 .brand img { width: 36px; height: 36px; border-radius: 7px; }
 .sidebar .nav-label, .local-note { display: none; }
 .sidebar nav { margin-top: 32px; }
-.nav-item, .settings-link { min-height: 42px; gap: 12px; color: #4e584f; border-radius: 4px; font-size: 14px; }
-.nav-item > span, .settings-link > span { color: inherit; display: inline-flex; justify-content: center; }
-.nav-item:hover, .settings-link:hover { background: #e6e8de; color: var(--ink); }
+.nav-item, .settings-link, .landing-return-link { min-height: 42px; gap: 12px; color: #4e584f; border-radius: 4px; font-size: 14px; }
+.nav-item > span, .settings-link > span, .landing-return-link > span { color: inherit; display: inline-flex; justify-content: center; }
+.nav-item:hover, .settings-link:hover, .landing-return-link:hover { background: #e6e8de; color: var(--ink); }
 .nav-item.active { background: var(--green); color: white; border-color: transparent; box-shadow: 0 1px 3px #162f2622; }
 .nav-item.active::before { display: none; }
 .nav-item[data-view="coach"] { margin-top: var(--space-2); }
-.settings-link { border-top-color: var(--line); }
+.landing-return-link { border-top-color: var(--line); }
+.settings-link { border-top-color: transparent; }
 
 .topbar { min-height: 40px; justify-content: space-between; background: transparent; padding-block: 4px; }
 .breadcrumb > span, body:not(:has(#view-games:not([hidden]) #game-picker[inert])) .breadcrumb { visibility: hidden; }
