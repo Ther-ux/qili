@@ -231,6 +231,9 @@ select{background:var(--white);color:var(--ink);border:1px solid var(--line);bor
 .item-card h2{font-size:19px;font-family:serif}
 .item-card p{font-size:13px;color:var(--muted)}
 .item-card .button{margin-top:10px}
+.mistake-heading{display:flex;flex-direction:column}
+.mistake-heading .mistake-status{order:-1}
+.import-desktop-copy,.analysis-origin-perspective{display:none}
 .empty-state{grid-column:1/-1;padding:65px 20px;text-align:center;background:#fff;border:1px dashed #d8dfce;border-radius:12px}
 .empty-state .empty-icon{font-size:36px;color:#bcc7ad;display:block;margin-bottom:20px}
 .empty-state p{color:#8c9880}

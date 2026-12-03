@@ -11,3 +11,4 @@ dist/
 *.tmp
 /SOURCE-MANIFEST.json
 /docs/
+/.agents/

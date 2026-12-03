@@ -137,8 +137,13 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
         article.append(node('p', '报告基于' + label(entry.shared) +
           (entry.shared.fen !== entry.board.fen ? ' · 与发送时棋盘不同' : ''), 'caption'));
       }
-      if (entry.verdict) article.append(node('p', entry.verdict), node('p', entry.engineWarning, 'caption'));
-      if (entry.answer) article.append(node('p', entry.answer));
+      if (entry.verdict) article.append(node('p', entry.verdict, 'game-coach-verdict'), node('p', entry.engineWarning, 'caption'));
+      if (entry.answer) {
+        const answer = node('p', '', 'game-coach-answer');
+        const blocks = entry.answer.split(/(\r?\n(?:[^\S\r\n]*\r?\n)+)/);
+        blocks.forEach((block, index) => answer.append(index % 2 ? block : node('span', block)));
+        article.append(answer);
+      }
       else if (running.get(id) !== entry.id) {
         article.append(node('p', entry.error || '这条消息还没有收到回复。', 'caption'));
         const retry = node('button', '在原提问局面重试', 'text-button');

@@ -4,21 +4,22 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
   <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=game-coach-2">
+  <link rel="stylesheet" href="/assets/desktop.css?v=typeset" media="(min-width: 901px)">
 </head>
 <body>
   <aside id="site-nav" class="sidebar">
     <a class="brand" href="#training"><img src="/assets/logo.svg" width="44" height="44" alt=""><span>棋理学伴</span></a>
     <p class="nav-label">学习空间</p>
     <nav aria-label="主导航">
-      <button data-view="training" class="nav-item active" aria-current="page"><span aria-hidden="true">◈</span>战术练习</button>
-      <button data-view="import" class="nav-item"><span aria-hidden="true">⊞</span>图片残局</button>
-      <button data-view="endgames" class="nav-item"><span aria-hidden="true">▦</span>获取残局</button>
-      <button data-view="games" class="nav-item"><span aria-hidden="true">▣</span>我的对局</button>
-      <button data-view="coach" class="nav-item"><span aria-hidden="true">◇</span>定制专属教练</button>
-      <button data-view="mistakes" class="nav-item"><span aria-hidden="true">▤</span>我的错题<small id="mistake-badge" hidden>0</small></button>
-      <button data-view="knowledge" class="nav-item"><span aria-hidden="true">▧</span>规则小册</button>
+      <button data-view="training" class="nav-item active" aria-current="page"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14v13H3z M7 4v13m6-13v13M3 8h14M3 13h14"/></svg></span>战术练习</button>
+      <button data-view="import" class="nav-item"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14v12H3z M3 14l4-4 3 2 3-4 4 5 M6 7h1"/></svg></span>图片残局</button>
+      <button data-view="endgames" class="nav-item"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12v4H4z M3 10h14M3 14h14"/></svg></span>获取残局</button>
+      <button data-view="games" class="nav-item"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h5l2 2h7v9H3z"/></svg></span>我的对局</button>
+      <button data-view="coach" class="nav-item"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11v9H9l-4 3z M8 7h5M8 10h3"/></svg></span>定制专属教练</button>
+      <button data-view="mistakes" class="nav-item"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h10v14l-5-3-5 3z"/></svg></span>我的错题<small id="mistake-badge" hidden>0</small></button>
+      <button data-view="knowledge" class="nav-item"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4q4-1 8 2 4-3 8-2v12q-4-1-8 1-4-2-8-1z M10 6v11"/></svg></span>规则小册</button>
     </nav>
-    <button class="settings-link" id="settings-button" aria-haspopup="dialog"><span aria-hidden="true">⚙</span> 连接与数据设置</button>
+    <button class="settings-link" id="settings-button" aria-haspopup="dialog"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h5m3 0h6M3 14h9m3 0h2 M8 4v4m5 4v4"/></svg></span> 连接与数据设置</button>
     <div class="local-note"><span class="dot"></span> 学习记录保存在本机</div>
   </aside>
   <button id="nav-toggle" class="panel-handle" type="button" aria-controls="site-nav" aria-expanded="true" aria-label="收起导航" title="收起导航"></button>
@@ -70,7 +71,7 @@
             <div class="coach-divider"></div>
             <label class="reflection-label" for="learner-reflection">你这步想做什么？ <span class="caption">选填 · 最多 240 字</span></label>
             <textarea id="learner-reflection" class="coach-reflection" rows="2" maxlength="240" placeholder="例如：我想先挡住黑将的退路。"></textarea>
-            <div class="coach-actions"><button id="lesson-button" class="button secondary">查看本地解法</button><button id="ai-button" class="button primary">AI 复盘讲解</button></div>
+            <div class="coach-actions"><button id="lesson-button" class="button secondary">查看本地解法</button><button id="ai-button" class="button primary" aria-describedby="ai-caption">AI 复盘讲解</button></div>
             <p id="ai-caption" class="caption">AI 功能检查中</p>
           </aside>
         </div>
@@ -78,11 +79,12 @@
       </section>
       <section id="view-import" class="view" hidden>
         <div class="page-heading"><div><h1 tabindex="-1">图片残局</h1><p class="muted">识别图片或手动摆棋，核对后保存到我的对局。</p></div></div>
-        <section class="plain-card import-upload"><h2>1. 选择棋盘图片</h2><p class="small muted">请选择清晰完整的棋盘，先裁掉姓名、聊天等个人信息。PNG / JPEG / WebP，原图最多 10 MB；浏览器压缩并移除图片元数据后才发送。</p><label id="position-file-button" class="button secondary file-label" role="button" tabindex="0">选择棋盘图片<input id="position-image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><button id="position-example" class="text-button">先用示例残局体验</button><p id="position-image-name" class="caption">尚未选择图片，也可在下方手动摆棋。</p>
+        <section class="plain-card import-upload"><h2 class="import-compact-copy">1. 选择棋盘图片</h2><p class="small muted import-compact-copy">请选择清晰完整的棋盘，先裁掉姓名、聊天等个人信息。PNG / JPEG / WebP，原图最多 10 MB；浏览器压缩并移除图片元数据后才发送。</p><label id="position-file-button" class="button secondary file-label" role="button" tabindex="0" aria-describedby="position-file-formats position-file-privacy">选择棋盘图片<input id="position-image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><span class="caption import-desktop-copy" id="position-file-formats">PNG / JPEG / WebP，最多 10 MB</span><button id="position-example" class="text-button">先用示例残局体验</button><p class="import-desktop-copy" id="position-file-privacy">选择文件不会上传。确认识别时，才向 DeepSeek 发送棋位裁片。</p><p id="position-image-name" class="caption">尚未选择图片，也可在下方手动摆棋。</p>
           <div class="import-options"><label>原图下方是哪一方？<select id="position-orientation"><option value="red-bottom">红方在下（正常方向）</option><option value="black-bottom">黑方在下（旋转 180°）</option></select></label><label>谁先走？<select id="position-turn"><option value="w">红方先行</option><option value="b">黑方先行</option></select></label></div>
-          <p class="caption">手动对齐四角后在本机裁剪，仅发送棋位裁片给 DS 识别。识别后直接摆棋校正，无需逐格确认。使用 deepseek-flash，选择文件本身不会上传。</p><button id="position-vision-diagnostic" class="text-button" disabled>导出识图诊断（无图片、无 Key）</button><p id="position-status" class="import-status" role="status" aria-live="polite">请先选择图片，或载入示例体验。</p>
+          <p class="caption import-compact-copy">手动对齐四角后在本机裁剪，仅发送棋位裁片给 DS 识别。识别后直接摆棋校正，无需逐格确认。使用 deepseek-flash，选择文件本身不会上传。</p>
+          <details class="import-desktop-copy import-technical"><summary>图片处理说明</summary><p>请选清晰完整的棋盘，并先裁掉姓名、聊天等个人信息。浏览器在本机压缩、移除元数据，并按四角裁剪。使用 deepseek-flash 识别后，可直接摆棋校正。</p></details><button id="position-vision-diagnostic" class="text-button" disabled>导出识图诊断（无图片、无 Key）</button><p id="position-status" class="import-status" role="status" aria-live="polite">请先选择图片，或载入示例体验。</p>
         </section>
-        <div class="import-layout"><section class="plain-card import-original"><h2>2. 手动选四角裁剪</h2><img id="position-image-preview" alt="待核对的象棋棋盘原图" hidden><details id="position-grid-panel" open><summary>在原图上点选四角</summary><div id="position-image-empty" class="empty-small">先在上方选择棋盘图片。图片会在这里显示，按左上 → 右上 → 右下 → 左下点选四角；边框和网格实时跟随。</div><div id="position-grid-editor" hidden><p class="caption">绿线应穿过 9 列 × 10 行交叉点。四角按左上、右上、右下、左下，放在最外侧交叉点上。可拖动角点或输入坐标微调。对齐的是棋盘线交叉点，不是外边框；河界不多算一行。</p><canvas id="position-grid-canvas" role="img" aria-label="棋盘定位预览；可点击调整选中的角点，也可使用下方坐标输入"></canvas><div class="grid-controls"><label>角点<select id="position-grid-corner"><option value="0">1 左上</option><option value="1">2 右上</option><option value="2">3 右下</option><option value="3">4 左下</option></select></label><label>横向 %<input id="position-grid-x" type="number" min="0" max="100" step="0.1"></label><label>纵向 %<input id="position-grid-y" type="number" min="0" max="100" step="0.1"></label></div><p id="position-grid-hint" class="small" role="status">点选最外侧交叉点，绿色边框和网格会实时更新。</p><label class="import-check"><input id="position-image-consent" type="checkbox">允许将这张棋盘图发送至 DeepSeek 官方接口进行识别，可能产生 API 费用。</label><button id="position-recognize" class="button primary" disabled>裁剪识别＋字形复核（最多 3 次调用）</button></div></details></section>
+        <div class="import-layout"><section class="plain-card import-original"><h2>2. 手动选四角裁剪</h2><img id="position-image-preview" alt="待核对的象棋棋盘原图" hidden><details id="position-grid-panel" open><summary>在原图上点选四角</summary><div id="position-image-empty" class="empty-small">所选图片会在这里显示，按左上 → 右上 → 右下 → 左下点选四角；边框和网格实时跟随。</div><div id="position-grid-editor" hidden><p class="caption">绿线应穿过 9 列 × 10 行交叉点。四角按左上、右上、右下、左下，放在最外侧交叉点上。可拖动角点或输入坐标微调。对齐的是棋盘线交叉点，不是外边框；河界不多算一行。</p><canvas id="position-grid-canvas" role="img" aria-label="棋盘定位预览；可点击调整选中的角点，也可使用下方坐标输入"></canvas><div class="grid-controls"><label>角点<select id="position-grid-corner"><option value="0">1 左上</option><option value="1">2 右上</option><option value="2">3 右下</option><option value="3">4 左下</option></select></label><label>横向 %<input id="position-grid-x" type="number" min="0" max="100" step="0.1"></label><label>纵向 %<input id="position-grid-y" type="number" min="0" max="100" step="0.1"></label></div><p id="position-grid-hint" class="small" role="status">点选最外侧交叉点，绿色边框和网格会实时更新。</p><label class="import-check"><input id="position-image-consent" type="checkbox">允许将这张棋盘图发送至 DeepSeek 官方接口进行识别，可能产生 API 费用。</label><button id="position-recognize" class="button primary" disabled>裁剪识别＋字形复核（最多 3 次调用）</button></div></details></section>
           <section class="board-card"><div class="board-toolbar"><strong>3. 核对与校正</strong><span id="position-board-turn" class="muted">红方先行</span></div><div class="board-wrap"><svg id="position-board" viewBox="0 0 540 600" role="group" aria-label="导入残局校正棋盘"></svg></div><p class="import-edit-note caption">下方始终是红方底线。选择棋子，再点交叉点放置；选择擦除可清空一格。</p><div id="position-palette" class="position-palette" role="group" aria-label="校正棋子选择"></div><div class="import-board-actions"><button id="position-rotate" class="text-button">旋转识别结果 180°</button><button id="position-clear" class="text-button">清空摆棋</button></div>
             <div class="import-save">
               <label class="import-check"><input id="position-confirm" type="checkbox">我已核对棋子位置、颜色、方向和行棋方。</label>
@@ -316,5 +318,5 @@
     </section>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/app.js?v=game-coach-3"></script>
+  <script type="module" src="/app.js?v=typeset-2"></script>
 </body></html>
