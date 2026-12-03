@@ -31,7 +31,7 @@
 .nav-item, .settings-link { min-height: 42px; gap: 12px; color: #4e584f; border-radius: 4px; font-size: 14px; }
 .nav-item > span, .settings-link > span { color: inherit; display: inline-flex; justify-content: center; }
 .nav-item:hover, .settings-link:hover { background: #e6e8de; color: var(--ink); }
-.nav-item.active { background: var(--green); color: white; border-color: transparent; }
+.nav-item.active { background: var(--green); color: white; border-color: transparent; box-shadow: 0 1px 3px #162f2622; }
 .nav-item.active::before { display: none; }
 .nav-item[data-view="coach"] { margin-top: var(--space-2); }
 .settings-link { border-top-color: var(--line); }
@@ -42,9 +42,9 @@
 .service-status :is(span, #engine-status) { background: transparent; border: 0; border-radius: 0; }
 #engine-status { text-decoration: underline; text-underline-offset: 4px; }
 
-main { padding-top: var(--space-3); }
-.page-heading { margin-bottom: var(--space-2); }
-h1 { font-size: clamp(29px, 2.45vw, 36px); margin-bottom: 2px; }
+main { padding-top: 16px; }
+.page-heading { margin-bottom: 14px; }
+h1 { font-size: clamp(28px, 2.35vw, 34px); margin-bottom: 2px; }
 .page-heading p { font-size: 13px; }
 
 .button, .icon-button, select, input:not([type]), input[type="text"], textarea {
@@ -58,8 +58,9 @@ h1 { font-size: clamp(29px, 2.45vw, 36px); margin-bottom: 2px; }
 
 #view-training .page-heading p, .lesson-strip > label, .training-layout .board-heading strong,
 .game-board-card .board-heading strong, .goal-card :is(.tags, #difficulty) { display: none; }
-.training-progress { border: 0; background: transparent; padding: 0; flex-basis: 132px; }
+.training-progress { border: 0; background: transparent; padding: 0; flex-basis: 144px; }
 .training-progress strong { font-size: 17px; }
+#progress-fill { height: 6px; margin-top: 6px; background: #e3e8df; }
 .curriculum-panel {
   display: flex;
   align-items: center;
@@ -70,22 +71,24 @@ h1 { font-size: clamp(29px, 2.45vw, 36px); margin-bottom: 2px; }
   border: solid var(--line);
   border-width: 1px 0;
   border-radius: 0;
-  margin-bottom: var(--space-3);
+  margin-bottom: 16px;
 }
-.lesson-strip { flex: 1 1 270px; max-width: 31rem; padding-block: var(--space-1); }
+.lesson-strip { flex: 1 1 270px; max-width: 31rem; padding-block: 7px; }
 #puzzle-library { margin-left: auto; border: 0; }
+#puzzle-library summary { padding: 5px 8px; border-radius: 4px; transition: background-color .15s ease; }
+#puzzle-library summary:hover { background: var(--green-light); }
 #puzzle-library[open] { flex-basis: 100%; padding-bottom: var(--space-1); }
 .course-tabs { padding: 0; background: transparent; }
-.puzzle-grid { grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); gap: 0 18px; }
+.puzzle-grid { grid-template-columns: repeat(auto-fit, minmax(154px, 1fr)); gap: 4px 16px; }
 .puzzle-card {
   border: 0;
   border-bottom: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: 4px 4px 0 0;
   background: transparent;
-  padding: 8px 6px;
+  padding: 9px 8px;
 }
-.puzzle-card:is(:hover:not(:disabled), [aria-pressed="true"]) { border-color: var(--line); }
-.training-layout { gap: var(--space-2) clamp(22px, 3vw, 44px); }
+.puzzle-card:is(:hover:not(:disabled), [aria-pressed="true"]) { border-color: #9cb5a0; }
+.training-layout { gap: 14px clamp(22px, 3vw, 44px); }
 .goal-card, .coach-card {
   background: transparent;
   color: var(--ink);
@@ -93,7 +96,7 @@ h1 { font-size: clamp(29px, 2.45vw, 36px); margin-bottom: 2px; }
   border-radius: 0;
   padding: 0;
 }
-.goal-card { padding: 4px 0 var(--space-2); border-bottom: 1px solid var(--line); }
+.goal-card { padding: 2px 0 14px; border-bottom: 1px solid var(--line); }
 .goal-card .card-eyebrow { margin: 0 0 var(--space-1); color: var(--muted); }
 #puzzle-title {
   position: absolute;
@@ -104,27 +107,31 @@ h1 { font-size: clamp(29px, 2.45vw, 36px); margin-bottom: 2px; }
   white-space: nowrap;
 }
 .goal-card p { margin: 0; color: var(--ink); font-size: 20px; line-height: 1.55; }
-.personal-focus { padding: 0; background: transparent; border: 0; margin-block: var(--space-1) var(--space-2); }
-.hint-list li { border: 0; padding: 8px 10px; border-radius: var(--radius); }
+.personal-focus { padding: 0; background: transparent; border: 0; margin-block: var(--space-1) 14px; }
+.hint-list li { border: 1px solid #d7e0d2; background: #f3f6ef; padding: 9px 12px; border-radius: var(--radius); }
+.coach-reflection { background: #fff; border-color: #d3d7cd; min-height: 68px; margin: 6px 0 12px; }
 .coach-card h2, .plain-card h2, .item-card h2 { font-family: var(--heading-font); }
 .coach-card .coach-actions > * { flex: 0 1 auto; }
 
-.board-card { border: 1px solid var(--line); background: transparent; }
-.board-toolbar { min-height: 46px; padding: 4px var(--space-2); }
+.board-card { border: 1px solid #d5d6cb; background: #fffefb; }
+.board-toolbar { min-height: 44px; padding: 4px var(--space-2); background: #faf9f3; }
 .training-layout .board-heading span { color: var(--ink); font-size: 14px; font-weight: 600; }
-.board-toolbar .icon-button { background: transparent; }
-.turn-badge, .turn-badge.black, .turn-badge.complete { background: transparent; padding-inline: 2px; }
+.board-toolbar .icon-button { background: #fffefb; border-color: #d8d9ce; }
+.turn-badge { background: #faeee9; border: 1px solid #ebd2c7; padding: 2px 10px; border-radius: 999px; }
+.turn-badge.black { background: #e8eeea; border-color: #cddbd1; color: #2b3f35; }
+.turn-badge.complete { background: var(--green-light); border-color: #c2d6c4; color: var(--green); }
 .board-wrap, .training-layout .board-wrap, .game-board-card .board-wrap:not([data-mate]) {
   background: var(--board-paper);
+  padding-block: 10px;
 }
 :is(#chessboard, #game-board) {
-  width: min(100%, 512px);
+  width: min(100%, 482px);
   background: transparent;
   box-shadow: none;
   border-radius: 0;
 }
 .board-footer, .feedback, .coordinate-guide { padding-inline: var(--space-2); }
-.feedback { background: transparent; color: var(--muted); }
+.feedback { background: #f8f8f2; color: var(--muted); }
 .feedback.success { background: #eaf4e9; color: #275c3c; }
 .feedback.error { background: #fdf0ea; color: #963f2d; }
 

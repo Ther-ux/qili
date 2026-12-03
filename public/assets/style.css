@@ -19,7 +19,7 @@
 .learner-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
 .learner-fields label{display:flex;flex-direction:column;gap:6px;font-size:13px}
 .learner-fields select{width:100%;min-width:0;min-height:44px}
-.personal-focus{padding:11px 14px;margin:12px 0 16px;border-left:3px solid #84a58d;border-radius:0 7px 7px 0;background:var(--green-light)}
+.personal-focus{padding:11px 14px;margin:12px 0 16px;border:1px solid #c9dac9;border-radius:8px;background:var(--green-light)}
 .personal-focus p{margin:0;font-size:13px;line-height:1.75}
 .reflection-label{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;font-size:13px;font-weight:700}
 .reflection-label .caption{font-weight:400}
@@ -217,7 +217,7 @@ select{background:var(--white);color:var(--ink);border:1px solid var(--line);bor
 .section-title h2{font-size:16px;margin:0}
 .source-pill{font-size:11px;color:var(--green);padding:3px 8px;background:var(--green-light);border-radius:5px}
 .hint-list{list-style:none;margin:0;padding:0}
-.hint-list li{font-size:13px;color:var(--ink);background:#f6f8f1;border-left:2px solid #a9ba91;padding:10px 12px;margin:10px 0;animation:appear .2s ease-out}
+.hint-list li{font-size:13px;color:var(--ink);background:#f6f8f1;border:1px solid #d5e0d0;border-radius:8px;padding:10px 12px;margin:10px 0;animation:appear .2s ease-out}
 .hint-list li small{display:block;color:var(--muted);font-size:11px;margin-bottom:3px}
 .button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;padding:8px 13px;font-size:13px;font-weight:600;min-height:40px;border:1px solid transparent;transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .1s ease}
 .button:active:not(:disabled),.icon-button:active:not(:disabled),.puzzle-card:active:not(:disabled){transform:translateY(0.5px)}
