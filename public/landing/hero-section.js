@@ -140,8 +140,7 @@ export function mountHeroSection(parent, { onSkip }) {
     el('span', 'hero-word hero-word--3', 'SIM')
   );
   const subtitle = el('p', 'landing-hero-sub', '棋理学伴 · 方寸楚汉，运筹帷幄之间');
-  const hint = el('p', 'landing-hero-hint', 'DRAG 360° TO INSPECT · SCROLL TO ENTER');
-  copy.append(title, subtitle, hint);
+  copy.append(title, subtitle);
   section.append(copy);
 
   const hud = el('div', 'landing-hero-hud');

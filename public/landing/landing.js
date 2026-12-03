@@ -2,7 +2,7 @@ import { mountHeroSection } from './hero-section.js';
 import { mountAnatomySection } from './anatomy-section.js';
 
 const SESSION_KEY = 'qili-landing-entered-v1';
-const APP_HASHES = new Set(['#training', '#import', '#endgames', '#games', '#coach', '#mistakes', '#knowledge']);
+const DIRECT_SUBVIEW_HASHES = new Set(['#import', '#endgames', '#games', '#coach', '#mistakes', '#knowledge']);
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -85,7 +85,7 @@ function createSplitSnapshot(mainEl, scrollTop) {
 function shouldOpenByDefault() {
   if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '')) return false;
   if (location.hash === '#landing') return true;
-  if (APP_HASHES.has(location.hash)) return false;
+  if (DIRECT_SUBVIEW_HASHES.has(location.hash)) return false;
   try {
     return sessionStorage.getItem(SESSION_KEY) !== '1';
   } catch {
