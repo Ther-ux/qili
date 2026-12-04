@@ -7,11 +7,12 @@
   <link rel="stylesheet" href="/assets/desktop.css?v=ink-mate" media="(min-width: 901px)">
   <link rel="stylesheet" href="/import/import-workspace.css">
   <link rel="stylesheet" href="/training/ink-picker.css">
+  <link rel="stylesheet" href="/assets/welcome.css">
   <link rel="stylesheet" href="/landing/landing.css?v=routes">
 </head>
 <body>
   <aside id="site-nav" class="sidebar">
-    <a class="brand" href="/app#training"><picture>
+    <a class="brand" href="/app#welcome"><picture>
       <source media="(max-width: 900px)" srcset="/assets/moyi_logo_on_dark.svg">
       <img src="/assets/moyi_logo.svg" width="1049" height="366" alt="墨弈">
     </picture></a>
@@ -46,6 +47,7 @@
   </dialog>
   <button id="nav-toggle" class="panel-handle" type="button" aria-controls="site-nav" aria-expanded="true" aria-label="收起导航" title="收起导航"></button>
   <div class="workspace">
+    <div id="app-page-turn" class="app-page-turn" aria-hidden="true" hidden></div>
     <header class="topbar">
       <div class="breadcrumb"><span>学习空间</span><span aria-hidden="true">/</span><b id="breadcrumb">战术解题</b></div>
       <div class="service-status">
@@ -55,7 +57,14 @@
     </header>
     <main>
       <div id="model-call-status" class="model-call-status" role="status" aria-live="polite" data-state="idle" hidden></div>
-      <section id="view-training" class="view">
+      <section id="view-welcome" class="view" aria-labelledby="welcome-title" hidden>
+        <h1 id="welcome-title" class="welcome-title" tabindex="-1">墨弈开屏</h1>
+        <picture class="welcome-art">
+          <source media="(orientation: portrait) and (max-width: 900px)" srcset="/assets/welcome-portrait.webp">
+          <img src="/assets/welcome-wide.webp" loading="lazy" decoding="async" alt="">
+        </picture>
+      </section>
+      <section id="view-training" class="view" hidden>
         <div class="page-heading">
           <h1 tabindex="-1">战术解题</h1>
           <div class="training-progress">
@@ -482,5 +491,5 @@
     </section>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/landing/landing.js?v=routes"></script>
+  <script type="module" src="/landing/landing.js?v=welcome"></script>
 </body></html>

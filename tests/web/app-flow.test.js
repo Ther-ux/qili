@@ -117,6 +117,10 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   $('coach-style-method').value = 'explain';
   $('coach-style-copy').onclick();
   assert.equal($('coach-style-list').options.length, 3);
+  document.querySelector('.brand').click();
+  assert.equal(location.hash, '#welcome');
+  assert.deepEqual([...document.querySelectorAll('.view:not([hidden])')].map(node => node.id), ['view-welcome']);
+  assert.equal(document.querySelectorAll('.category-nav .active').length, 0);
   document.querySelector('[data-view=training]').click();
   openRook();
   await $('ai-button').onclick(); assert.equal($('report-title').textContent, 'AI 复盘讲解');

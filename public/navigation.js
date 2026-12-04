@@ -1,7 +1,8 @@
 export const LANDING_PATH = '/';
 export const APP_PATH = '/app';
+export const DEFAULT_APP_VIEW = 'welcome';
 
-const APP_VIEWS = new Set(['training', 'import', 'endgames', 'games', 'coach', 'mistakes', 'knowledge']);
+const APP_VIEWS = new Set([DEFAULT_APP_VIEW, 'training', 'import', 'endgames', 'games', 'coach', 'mistakes', 'knowledge']);
 
 export function isAppPath(pathname) {
   return pathname === APP_PATH || pathname === `${APP_PATH}/`;

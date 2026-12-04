@@ -12,9 +12,9 @@ import { mountCoachStyles } from './coach/coach-styles.js';
 import { COORDINATE_SYSTEM, serializeBoard } from './board/board-state.js';
 import { mountTrainingBoard } from './training/training-board.js';
 import { mountInkPicker } from './training/ink-picker.js';
-import { isAppPath, mountCategoryNavigation, trainingPuzzleFromHash, viewFromHash } from './navigation.js';
+import { DEFAULT_APP_VIEW, isAppPath, mountCategoryNavigation, trainingPuzzleFromHash, viewFromHash } from './navigation.js';
 
-let trainingBoard, trainingPicker;
+let trainingBoard, trainingPicker, pageTurn;
 let trainingWalkthroughView = null;
 let pageRequests = new AbortController();
 window.addEventListener('pagehide', () => pageRequests.abort());
@@ -209,10 +209,27 @@ async function testApiConnection() {
   catch (error) { setModelStatus('error', `连接失败：${error.message}`); }
   finally { setModelBusy(false); }
 }
+function playPageTurn() {
+  const sheet = $('app-page-turn');
+  pageTurn?.cancel();
+  if (!sheet.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (!sheet.hidden) sheet.hidden = true;
+    return;
+  }
+  sheet.hidden = false;
+  pageTurn = sheet.animate([
+    { opacity: .87, clipPath: 'inset(0)' },
+    { opacity: 0, clipPath: 'inset(0 0 0 100%)' }
+  ], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  pageTurn.onfinish = () => { sheet.hidden = true; };
+}
+
 function view(name, moveFocus = true, entryId) {
-  for (const node of document.querySelectorAll('.view')) node.hidden = node.id !== `view-${name}`;
+  const target = $(`view-${name}`), changedView = target.hidden;
+  for (const node of document.querySelectorAll('.view')) node.hidden = node !== target;
   categoryNavigation.setCurrent(name);
-  const heading = $(`view-${name}`).querySelector('h1');
+  const heading = target.querySelector('h1');
+  if (name === DEFAULT_APP_VIEW && document.body.classList.contains('nav-collapsed')) $('nav-toggle').click();
   $('breadcrumb').textContent = name === 'training' ? '战术解题' : heading.textContent;
   let focusTarget = heading;
   if (name === 'training') {
@@ -235,6 +252,7 @@ function view(name, moveFocus = true, entryId) {
   if (moveFocus) {
     focusTarget.focus({ preventScroll: true });
     document.documentElement.scrollTop = 0;
+    if (changedView) playPageTurn();
   }
 }
 function navigate(name, entryId) {
@@ -247,9 +265,9 @@ function openPuzzle(id) {
   navigate('training', id);
 }
 
-function syncViewFromUrl() {
-  if (!isAppPath(location.pathname)) return;
-  const name = viewFromHash(location.hash) ?? 'training';
+export function syncViewFromUrl() {
+  if (!categoryNavigation || !isAppPath(location.pathname)) return;
+  const name = viewFromHash(location.hash) ?? DEFAULT_APP_VIEW;
   const id = trainingPuzzleFromHash(location.hash);
   const puzzle = state.puzzles.find(item => item.id === id);
   const exerciseHidden = !puzzle;
@@ -513,7 +531,7 @@ async function init(){try{
   document.querySelector('.brand').onclick = event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    navigate('training');
+    navigate(DEFAULT_APP_VIEW);
   };
   $('training-back').onclick=()=>navigate('training');
   $('puzzle-select').onchange=event=>openPuzzle(event.target.value);$('next-top').onclick=nextPuzzle;$('reset-button').onclick=()=>selectPuzzle(state.current.id);$('hint-button').onclick=hint;$('lesson-button').onclick=lesson;$('ai-button').onclick=aiCoach;$('engine-button').onclick=engine;
@@ -544,7 +562,7 @@ async function init(){try{
   $('engine-status').onclick = $('settings-button').onclick;
   $('export-button').onclick=async()=>{try{await refreshRecords();download({app:'qili-study',version:1,exportedAt:new Date().toISOString(),records:state.records},'墨弈-学习记录.json');}catch{toast('记录读取失败，请刷新页面后重试导出。');}};
   $('import-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100000)throw new Error('记录文件不能超过 100 KB。');const data=JSON.parse(await file.text());if(data.app!=='qili-study'||data.version!==1)throw new Error('这不是受支持的墨弈记录。');const imported=sanitizeRecords(data.records);if(!confirm('将导入记录合并到本机；同一题以导入记录为准。是否继续？'))return;if(learningStore){await learningStore.importRecords(imported);await refreshRecords();signalRecordsChanged();$('data-status').textContent='记录已导入并保存。';}else{state.records={...state.records,...imported};updateStats();$('data-status').textContent='记录已导入当前页面，持久保存不可用，请保留导出备份。';}}catch(error){$('data-status').textContent=error.message;}finally{event.target.value='';}};
-  view(viewFromHash(location.hash) ?? 'training', false, trainingPuzzleFromHash(location.hash));
+  view(viewFromHash(location.hash) ?? DEFAULT_APP_VIEW, false, trainingPuzzleFromHash(location.hash));
   refreshModelControls();
   window.addEventListener('popstate', syncViewFromUrl);
   window.addEventListener('hashchange', syncViewFromUrl);

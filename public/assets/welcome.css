@@ -1,0 +1,53 @@
+body:has(#view-welcome:not([hidden])) :is(.topbar, main > footer, #model-call-status) {
+  display: none;
+}
+body:has(#view-welcome:not([hidden])) .sidebar {
+  background: rgb(244 240 225 / 94%);
+}
+#view-welcome {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.welcome-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  background: #e8d3b8;
+  pointer-events: none;
+}
+.welcome-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 56%;
+  opacity: .78;
+}
+.welcome-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.app-page-turn {
+  position: fixed;
+  z-index: 2;
+  inset: 0 0 0 var(--nav-reveal-width, var(--sidebar-width));
+  background: linear-gradient(100deg, #d6bd9c, #f6ebd9 60%, #f3ece1);
+  pointer-events: none;
+}
+@media (max-width: 900px) {
+  body:has(#view-welcome:not([hidden])) .sidebar {
+    position: relative;
+    background: rgb(19 45 37 / 96%);
+  }
+  .app-page-turn { inset-inline-start: 0; }
+}
+@media (orientation: portrait) and (max-width: 900px) {
+  .welcome-art img { object-position: center 63%; }
+}
