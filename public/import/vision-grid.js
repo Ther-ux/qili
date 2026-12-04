@@ -52,11 +52,12 @@ export function buildCellSheets(sourceCanvas, corners, createCanvas=()=>document
 
 export function mountGridEditor(canvas, onChange, locked = () => false) {
   const defaults=()=>[{x:.08,y:.06},{x:.92,y:.06},{x:.92,y:.94},{x:.08,y:.94}];
-  let source=null, points=defaults(), active=0, touched=new Set(), dragging=null;
+  let source=null, points=defaults(), active=0, touched=new Set(), dragging=null, overlay=true;
   function notify(){onChange(points.map(p=>({...p})),active,touched.size);}
   function draw(){
     if(!source)return;const ctx=canvas.getContext('2d');
-    canvas.width=source.width;canvas.height=source.height;ctx.drawImage(source,0,0);
+    ctx.drawImage(source,0,0);
+    if (!overlay) return;
     const trace=()=>{ctx.beginPath();points.forEach((p,i)=>ctx[i?'lineTo':'moveTo'](p.x*canvas.width,p.y*canvas.height));ctx.lineTo(points[0].x*canvas.width,points[0].y*canvas.height);};
     // Keep the outline visible even while the user temporarily crosses corners.
     trace();ctx.lineWidth=Math.max(5,canvas.width/140);ctx.strokeStyle='#fff';ctx.stroke();
@@ -70,7 +71,7 @@ export function mountGridEditor(canvas, onChange, locked = () => false) {
   }
   function point(event){const r=canvas.getBoundingClientRect();return r.width&&r.height?{x:Math.max(0,Math.min(1,(event.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(event.clientY-r.top)/r.height))}:null;}
   canvas.onpointerdown=event=>{
-    if(!source||locked()||event.button>0)return;
+    if(!source||!overlay||locked()||dragging||event.button>0)return;
     const p=point(event);if(!p)return;event.preventDefault();
     const rect=canvas.getBoundingClientRect(),nearest=points.findIndex(v=>Math.hypot((p.x-v.x)*rect.width,(p.y-v.y)*rect.height)<24);
     dragging={id:event.pointerId,advance:nearest<0};if(nearest>=0)active=nearest;
@@ -80,7 +81,24 @@ export function mountGridEditor(canvas, onChange, locked = () => false) {
   const finish=event=>{if(!dragging||dragging.id!==event.pointerId)return;if(dragging.advance)active=(active+1)%4;dragging=null;draw();notify();};
   canvas.onpointerup=finish;canvas.onpointercancel=finish;
   return {
-    load(value,corners){source=value;active=0;touched=new Set(corners?[0,1,2,3]:[]);points=corners?validateGridCorners(corners).map(p=>({...p})):defaults();draw();notify();},
+    load(value, corners, selected) {
+      source = value;
+      active = 0;
+      dragging = null;
+      const hasPoints = Array.isArray(corners) && corners.length === 4 && corners.every(finitePoint);
+      points = hasPoints ? corners.map(p => ({...p})) : defaults();
+      touched = new Set(hasPoints ? (Array.isArray(selected) ? selected.filter(i => Number.isInteger(i) && i >= 0 && i < 4) : [0, 1, 2, 3]) : []);
+      canvas.width = source?.width ?? 0;
+      canvas.height = source?.height ?? 0;
+      draw();
+      notify();
+    },
+    setOverlay(visible) {
+      if (overlay === visible) return;
+      overlay = visible;
+      draw();
+    },
+    selectedCorners() { return [...touched]; },
     select(index){if(locked())return;active=Math.max(0,Math.min(3,index));draw();notify();},
     update(x,y){if(locked()||!Number.isFinite(x)||!Number.isFinite(y))return;points[active]={x:Math.max(0,Math.min(1,x)),y:Math.max(0,Math.min(1,y))};touched.add(active);draw();notify();},
     ready(){try{return touched.size===4&&Boolean(validateGridCorners(points));}catch{return false;}},

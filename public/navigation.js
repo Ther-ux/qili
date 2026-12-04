@@ -1,7 +1,8 @@
 export const LANDING_PATH = '/';
 export const APP_PATH = '/app';
+export const DEFAULT_APP_VIEW = 'welcome';
 
-const APP_VIEWS = new Set(['training', 'import', 'endgames', 'games', 'coach', 'mistakes', 'knowledge']);
+const APP_VIEWS = new Set([DEFAULT_APP_VIEW, 'training', 'import', 'endgames', 'games', 'coach', 'mistakes', 'knowledge']);
 
 export function isAppPath(pathname) {
   return pathname === APP_PATH || pathname === `${APP_PATH}/`;
@@ -9,7 +10,11 @@ export function isAppPath(pathname) {
 
 export function viewFromHash(hash) {
   const view = hash.slice(1);
-  return APP_VIEWS.has(view) ? view : null;
+  return APP_VIEWS.has(view) ? view : trainingPuzzleFromHash(hash) ? 'training' : null;
+}
+
+export function trainingPuzzleFromHash(hash) {
+  return /^#training\/([a-z0-9-]+)$/.exec(hash)?.[1] ?? null;
 }
 
 export function mountCategoryNavigation(navigate) {
@@ -19,6 +24,7 @@ export function mountCategoryNavigation(navigate) {
   const panels = new Map(Array.from(card.querySelectorAll('[data-category-panel]'),
     panel => [panel.dataset.categoryPanel, panel]));
   const links = Array.from(card.querySelectorAll('[data-view]'));
+  const shortcuts = document.getElementById('welcome-shortcuts');
   let opener = null;
 
   async function close(destination) {
@@ -54,6 +60,15 @@ export function mountCategoryNavigation(navigate) {
       event?.preventDefault();
       return card.open ? close(link.dataset.view) : navigate(link.dataset.view);
     };
+
+    const shortcut = document.createElement('a');
+    shortcut.className = 'welcome-shortcut';
+    shortcut.href = link.getAttribute('href');
+    const label = document.createElement('span');
+    label.textContent = link.querySelector('span').textContent;
+    shortcut.append(label);
+    shortcut.onclick = link.onclick;
+    shortcuts.append(shortcut);
   }
   card.addEventListener('cancel', event => {
     event.preventDefault();

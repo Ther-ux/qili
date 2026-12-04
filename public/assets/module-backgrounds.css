@@ -1,0 +1,61 @@
+#view-training,
+body:has(#view-training:not([hidden])) {
+  --module-wide: url("/assets/learning/training-wide.webp");
+  --module-portrait: url("/assets/learning/training-portrait.webp");
+}
+
+#view-mistakes,
+body:has(#view-mistakes:not([hidden])) {
+  --module-wide: url("/assets/learning/mistakes-wide.webp");
+  --module-portrait: url("/assets/learning/mistakes-portrait.webp");
+}
+
+#view-knowledge,
+body:has(#view-knowledge:not([hidden])) {
+  --module-wide: url("/assets/learning/knowledge-wide.webp");
+  --module-portrait: url("/assets/learning/knowledge-portrait.webp");
+}
+
+#view-import,
+body:has(#view-import:not([hidden])) {
+  --module-wide: url("/assets/workbench/import-wide.webp");
+  --module-portrait: url("/assets/workbench/import-portrait.webp");
+}
+
+#view-endgames,
+body:has(#view-endgames:not([hidden])) {
+  --module-wide: url("/assets/workbench/endgames-wide.webp");
+  --module-portrait: url("/assets/workbench/endgames-portrait.webp");
+}
+
+#view-games,
+body:has(#view-games:not([hidden])) {
+  --module-wide: url("/assets/workbench/games-wide.webp");
+  --module-portrait: url("/assets/workbench/games-portrait.webp");
+}
+
+#view-coach,
+body:has(#view-coach:not([hidden])) {
+  --module-wide: url("/assets/workbench/coach-wide.webp");
+  --module-portrait: url("/assets/workbench/coach-portrait.webp");
+}
+
+body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #view-endgames, #view-games, #view-coach):not([hidden])) {
+  isolation: isolate;
+}
+
+:root:not([data-background-images-off]) body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: var(--module-wide) center / cover no-repeat;
+  opacity: var(--art-opacity);
+  pointer-events: none;
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  :root:not([data-background-images-off]) body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
+    background-image: var(--module-portrait);
+  }
+}

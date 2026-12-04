@@ -21,8 +21,25 @@ import { createModelRequestGate } from './src/model/model-request.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC = path.join(ROOT, 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8' };
 const costlyPaths = new Set(['/api/engine', '/api/coach', '/api/model/test', '/api/import/locate', '/api/import/recognize', '/api/import/solve', '/api/import/explain', '/api/study/analyze', '/api/games/coach']);
+
+function createImportExamples() {
+  const examples = new Map();
+  const candidates = [findPuzzle('ending-ladder-two'), ...PUZZLES.filter(puzzle => puzzle.course === 'endgame')];
+  for (const puzzle of candidates) {
+    try {
+      const { fen, status } = validateImportedPosition(puzzle.fen);
+      const placement = fen.split(' ')[0];
+      if (status.state === 'playing' && !examples.has(placement)) examples.set(placement, fen);
+    } catch (error) {
+      if (error.status !== 400) throw error;
+    }
+  }
+  return [...examples.values()];
+}
+
+const importExamples = createImportExamples();
 
 function json(res, status, data) { if (res.destroyed || res.writableEnded) return; res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); }
 async function bodyJson(req, limit = 16384) {
@@ -62,8 +79,8 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
         const expected = process.env.PUBLIC_ORIGIN || `http://${req.headers.host}`;
         if (origin && origin !== expected) return json(res, 403, { error: '不接受跨站请求。' });
       }
-      if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { name: '棋理学伴', version: '0.3.0', coachValidationMode:'advisory', engine: engineReady(), modelCredentialMode: 'session', defaultModel: DEFAULT_MODEL, models: MODEL_OPTIONS, mode: publicMode ? 'server' : 'local', curriculumCount: PUZZLES.length });
-      if (req.method === 'GET' && url.pathname === '/api/puzzles') return json(res, 200, { puzzles: PUZZLES.map(publicPuzzle) });
+      if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { name: '墨弈', version: '0.3.0', coachValidationMode:'advisory', engine: engineReady(), modelCredentialMode: 'session', defaultModel: DEFAULT_MODEL, models: MODEL_OPTIONS, mode: publicMode ? 'server' : 'local', curriculumCount: PUZZLES.length });
+      if (req.method === 'GET' && url.pathname === '/api/puzzles') return json(res, 200, { puzzles: PUZZLES.map(publicPuzzle), importExamples });
       if (req.method === 'GET' && url.pathname === '/api/endgames') return json(res, 200, { puzzles: await endgameCatalog() });
       if (req.method === 'GET' && url.pathname === '/api/knowledge') return json(res, 200, { knowledge: KNOWLEDGE });
       if (req.method === 'GET' && url.pathname === '/api/coach/diagnostics') return json(res,publicMode?404:200,publicMode?{error:'接口不存在。'}:{busy:modelRequests.busy(),failures:coachFailures});
@@ -170,13 +187,13 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const host = process.env.HOST || '127.0.0.1';
   if (!['127.0.0.1', 'localhost', '::1'].includes(host)) {
-    throw new Error('棋理学伴仅监听本机地址，请将 HOST 设置为 127.0.0.1、localhost 或 ::1。');
+    throw new Error('墨弈仅监听本机地址，请将 HOST 设置为 127.0.0.1、localhost 或 ::1。');
   }
   const server = createApp({ publicMode: Boolean(process.env.PUBLIC_ORIGIN) });
   server.requestTimeout = 10000; server.headersTimeout = 12000;
   server.on('error', error => {
-    console.error(error.code === 'EADDRINUSE' ? '该端口已在使用中。若棋理学伴已启动，请直接访问原页面；否则在 .env 中更换 PORT。' : '服务启动失败，请检查 HOST、PORT 与运行环境。');
+    console.error(error.code === 'EADDRINUSE' ? '该端口已在使用中。若墨弈已启动，请直接访问原页面；否则在 .env 中更换 PORT。' : '服务启动失败，请检查 HOST、PORT 与运行环境。');
     process.exitCode = 1;
   });
-  server.listen(Number(process.env.PORT || 8787), host, () => console.log(`棋理学伴 Local: http://${host === '::1' ? '[::1]' : host}:${server.address().port}`));
+  server.listen(Number(process.env.PORT || 8787), host, () => console.log(`墨弈 Local: http://${host === '::1' ? '[::1]' : host}:${server.address().port}`));
 }

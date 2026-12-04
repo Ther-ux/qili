@@ -79,12 +79,12 @@ test('unknown tiles do not silently become verified empty squares; identical pas
   const known=mergeCellRecognition([parseCellSheet({cells:cells(0)},0),parseCellSheet({cells:cells(5)},5)],rows,'red-bottom','w');
   assert.equal(known.fen,fen);assert.equal(known.reviewCells.length,0);assert.equal(known.requiresConfirmation,true);assert.match(known.warnings[0],/一致不代表准确/);
 });
-async function page(t,{partialFailure=false}={}){
+async function page(t,{partialFailure=false,totalFailure=false,drop=false}={}){
   const upstream=[],draws=[];
   const server=createApp({engineReady:()=>false,fetchImpl:async(url,options)=>{
     const body=JSON.parse(options.body),content=body.messages[1].content;upstream.push(content);
     const ids=content.filter(c=>c.type==='text').flatMap(c=>[...c.text.matchAll(/唯一图片编号 (G\d{2})/g)].map(m=>m[1]));
-    if(partialFailure&&ids[0]==='G00')return {ok:false,status:503};
+    if(totalFailure||(partialFailure&&ids[0]==='G00'))return {ok:false,status:503};
     return response({cells:ids.map(id=>{const n=Number(id.slice(1));return {id,piece:rows[Math.floor(n/9)][n%9]};})});
   }});
   server.listen(0,'127.0.0.1');await once(server,'listening');const base='http://127.0.0.1:'+server.address().port;
@@ -97,9 +97,25 @@ async function page(t,{partialFailure=false}={}){
   let busy=false;const $=id=>document.getElementById(id);
   const api=async(path,data)=>{const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw new Error(result.error);return result;};
   const savedGames = [];
-  mountImportLab({api,saveGame:async game=>{savedGames.push(game);return {id:'test-game'};},canUseModel:()=>true,modelSettings:()=>settings,modelBusy:()=>busy,setModelBusy:value=>{busy=value;},setModelStatus(){},openApiDialog(){assert.fail('unexpected settings prompt');},exampleFen:fen});
+  mountImportLab({api,saveGame:async game=>{savedGames.push(game);return {id:'test-game'};},canUseModel:()=>true,modelSettings:()=>settings,modelBusy:()=>busy,setModelBusy:value=>{busy=value;},setModelStatus(){},openApiDialog(){assert.fail('unexpected settings prompt');},exampleFens:[fen]});
   t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));dom.window.close();Object.assign(globalThis,saved);});
-  await $('position-image-file').onchange({target:{files:[{type:'image/png',size:1000,name:'any-board.png'}],value:''}});
+  assert.equal($('position-workspace').dataset.layout, 'start');
+  assert.equal($('position-tools').hidden, true);
+  assert.equal($('position-result').hidden, true);
+  const files = [{type:'image/png',size:1000,name:'any-board.png'}];
+  if (drop) {
+    const event = { dataTransfer: { types: ['Files'], files }, preventDefault() {}, relatedTarget: null };
+    const zone = $('position-dropzone');
+    zone.ondragover(event);
+    assert.ok(zone.hasAttribute('data-dragging'));
+    zone.ondragleave(event);
+    assert.equal(zone.hasAttribute('data-dragging'), false);
+    zone.ondragover(event);
+    await zone.ondrop(event);
+    assert.equal(zone.hasAttribute('data-dragging'), false);
+  } else {
+    await $('position-image-file').onchange({target:{files,value:''}});
+  }
   const align=()=>{for(let i=0;i<4;i++){$('position-grid-corner').value=String(i);$('position-grid-corner').onchange({target:$('position-grid-corner')});$('position-grid-x').value=String(corners[i].x*100);$('position-grid-y').value=String(corners[i].y*100);$('position-grid-x').oninput();}};
   return {$,dom,upstream,draws,api,align,savedGames};
 }
@@ -112,6 +128,9 @@ test('manual crop reads fixed cells then independently reviews glyphs without pe
   assert.equal($('position-recognize').disabled,true);align();assert.equal($('position-recognize').disabled,false);
   await $('position-recognize').onclick();
   assert.equal(upstream.length,3);
+  assert.equal($('position-workspace').dataset.layout, 'compare');
+  assert.equal($('position-result-status').hidden, false);
+  assert.equal($('position-grid-panel').open, false);
   assert.deepEqual(upstream.slice(0,2).map(c=>c.filter(p=>p.type==='image_url').length),[45,45]);
   assert.ok(upstream[2].filter(p=>p.type==='image_url').length<=36);
   assert.equal(draws.filter(args=>args.length===9).length,180);
@@ -137,6 +156,32 @@ test('partially failed recognition leaves an editable draft without mandatory pe
   assert.equal($('position-confirm').disabled,false);assert.equal($('position-review'),null);
   document.querySelector('[data-import-piece="k"]').click();$('position-board').querySelector('[data-import-square="e9"]').onclick();
   assert.match($('position-board').querySelector('[data-import-square="e9"]').getAttribute('aria-label'), /黑将/);
+});
+test('dropping a picture only previews it and an upstream failure keeps corners and opens diagnostics', async t => {
+  const {$,upstream,align} = await page(t, {drop:true,totalFailure:true});
+  assert.equal(upstream.length, 0);
+  assert.equal($('position-workspace').dataset.layout, 'crop');
+  assert.equal($('position-result').hidden, true);
+  assert.equal($('position-image-name').textContent, 'any-board.png');
+  align();
+  $('position-image-consent').checked = true;
+  const before = ['position-grid-x','position-grid-y'].map(id => $(id).value);
+  const request = $('position-recognize').onclick();
+  assert.equal($('position-recognize').getAttribute('aria-busy'), 'true');
+  await request;
+  assert.ok(upstream.length > 0);
+  assert.match($('position-status').textContent, /识别失败/);
+  assert.equal($('position-workspace').dataset.layout, 'crop');
+  assert.deepEqual(['position-grid-x','position-grid-y'].map(id => $(id).value), before);
+  assert.equal($('position-recognize').disabled, false);
+  assert.equal($('position-processing').open, false);
+  $('position-diagnostic-link').click();
+  assert.equal($('position-processing').open, true);
+  assert.equal($('position-vision-diagnostic').disabled, false);
+  $('position-manual').click();
+  assert.equal($('position-workspace').dataset.layout, 'compare');
+  assert.equal($('position-original').hidden, false);
+  assert.equal($('position-result').hidden, false);
 });
 test('four-corner outline and grid redraw during pointer drags and coordinate input',()=>{
   const operations=[],ctx={drawImage(){},beginPath(){operations.push('path');},moveTo(x,y){operations.push(['move',x,y]);},lineTo(x,y){operations.push(['line',x,y]);},stroke(){operations.push(['stroke',this.strokeStyle,this.lineWidth]);},arc(){},fill(){},fillText(){}};

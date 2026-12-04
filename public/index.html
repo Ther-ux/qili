@@ -2,23 +2,35 @@
 <html lang="zh-CN" class="route-pending">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
-  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=ink-mate">
+  <meta name="description" content="墨弈：先独立思考，再用规则证据与分级提示理解象棋。">
+  <title>墨弈 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg?v=moyi" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=ink-mate">
   <link rel="stylesheet" href="/assets/desktop.css?v=ink-mate" media="(min-width: 901px)">
+  <link rel="stylesheet" href="/import/import-workspace.css">
+  <link rel="stylesheet" href="/training/ink-picker.css">
+  <link rel="stylesheet" href="/assets/welcome.css">
+  <link rel="stylesheet" href="/assets/module-backgrounds.css">
+  <link rel="stylesheet" href="/assets/settings.css">
   <link rel="stylesheet" href="/landing/landing.css?v=routes">
 </head>
 <body>
   <aside id="site-nav" class="sidebar">
-    <a class="brand" href="/app#training"><img src="/assets/logo.svg" width="44" height="44" alt=""><span>棋理学伴</span></a>
-    <p class="nav-label">学习空间</p>
-    <nav class="category-nav" aria-label="主导航">
-      <button class="nav-item" type="button" data-category="practice" aria-haspopup="dialog" aria-controls="category-card" aria-expanded="false"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14v13H3z M7 4v13m6-13v13M3 8h14M3 13h14"/></svg></span>棋力训练</button>
-      <button class="nav-item" type="button" data-category="rules" aria-haspopup="dialog" aria-controls="category-card" aria-expanded="false"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4q4-1 8 2 4-3 8-2v12q-4-1-8 1-4-2-8-1z M10 6v11"/></svg></span>规则学习</button>
-      <button class="nav-item" type="button" data-category="workspace" aria-haspopup="dialog" aria-controls="category-card" aria-expanded="false"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h5l2 2h7v9H3z"/></svg></span>对局工作台</button>
-    </nav>
-    <button class="landing-return-link" id="landing-return-button" type="button"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6.5"/><path d="M10 6.8v6.4M6.8 10h6.4"/></svg></span> 开场导览</button>
-    <button class="settings-link" id="settings-button" aria-haspopup="dialog"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h5m3 0h6M3 14h9m3 0h2 M8 4v4m5 4v4"/></svg></span> 连接与数据设置</button>
-    <div class="local-note"><span class="dot"></span> 学习记录保存在本机</div>
+    <div id="site-nav-content" class="sidebar-content">
+      <a class="brand" href="/app#welcome">
+        <img src="/assets/moyi_logo.svg" width="1049" height="366" alt="墨弈">
+      </a>
+      <p class="nav-label">学习空间</p>
+      <nav class="category-nav" aria-label="主导航">
+        <button class="nav-item" type="button" data-category="practice" aria-haspopup="dialog" aria-controls="category-card" aria-expanded="false"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14v13H3z M7 4v13m6-13v13M3 8h14M3 13h14"/></svg></span>棋力训练</button>
+        <button class="nav-item" type="button" data-category="rules" aria-haspopup="dialog" aria-controls="category-card" aria-expanded="false"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4q4-1 8 2 4-3 8-2v12q-4-1-8 1-4-2-8-1z M10 6v11"/></svg></span>规则学习</button>
+        <button class="nav-item" type="button" data-category="workspace" aria-haspopup="dialog" aria-controls="category-card" aria-expanded="false"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h5l2 2h7v9H3z"/></svg></span>对局工作台</button>
+      </nav>
+      <div class="sidebar-utilities">
+        <button class="landing-return-link" id="landing-return-button" type="button"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6.5"/><path d="M10 6.8v6.4M6.8 10h6.4"/></svg></span> 开场导览</button>
+        <button class="settings-link" id="settings-button" type="button" aria-haspopup="dialog" aria-controls="settings-dialog"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h5m3 0h6M3 14h9m3 0h2 M8 4v4m5 4v4"/></svg></span> 通用设置</button>
+      </div>
+      <div class="local-note"><span class="dot"></span> 学习记录保存在本机</div>
+    </div>
+    <button id="nav-toggle" class="panel-handle" type="button" aria-controls="site-nav-content" aria-expanded="true" aria-label="收起导航" title="收起导航"></button>
   </aside>
   <dialog id="category-card" aria-labelledby="category-card-title">
     <header class="category-card-header">
@@ -26,20 +38,19 @@
       <button id="category-card-close" class="icon-button" type="button" aria-label="关闭分类卡片">×</button>
     </header>
     <div class="category-links" data-category-panel="practice" hidden>
-      <a href="/app#training" data-view="training" class="category-link">战术解题</a>
-      <a href="/app#mistakes" data-view="mistakes" class="category-link">错题重练<small id="mistake-badge" hidden></small></a>
+      <a href="/app#training" data-view="training" class="category-link"><span>战术解题</span></a>
+      <a href="/app#mistakes" data-view="mistakes" class="category-link"><span>错题重练</span><small id="mistake-badge" hidden></small></a>
     </div>
     <div class="category-links" data-category-panel="rules" hidden>
-      <a href="/app#knowledge" data-view="knowledge" class="category-link">象棋规则</a>
+      <a href="/app#knowledge" data-view="knowledge" class="category-link"><span>象棋规则</span></a>
     </div>
     <div class="category-links" data-category-panel="workspace" hidden>
-      <a href="/app#import" data-view="import" class="category-link">图片识局</a>
-      <a href="/app#endgames" data-view="endgames" class="category-link">在线残局库</a>
-      <a href="/app#games" data-view="games" class="category-link">对局练习</a>
-      <a href="/app#coach" data-view="coach" class="category-link">教练配置</a>
+      <a href="/app#import" data-view="import" class="category-link"><span>图片识局</span></a>
+      <a href="/app#endgames" data-view="endgames" class="category-link"><span>在线残局库</span></a>
+      <a href="/app#games" data-view="games" class="category-link"><span>对局练习</span></a>
+      <a href="/app#coach" data-view="coach" class="category-link"><span>教练配置</span></a>
     </div>
   </dialog>
-  <button id="nav-toggle" class="panel-handle" type="button" aria-controls="site-nav" aria-expanded="true" aria-label="收起导航" title="收起导航"></button>
   <div class="workspace">
     <header class="topbar">
       <div class="breadcrumb"><span>学习空间</span><span aria-hidden="true">/</span><b id="breadcrumb">战术解题</b></div>
@@ -50,25 +61,73 @@
     </header>
     <main>
       <div id="model-call-status" class="model-call-status" role="status" aria-live="polite" data-state="idle" hidden></div>
-      <section id="view-training" class="view">
+      <section id="view-welcome" class="view" aria-labelledby="welcome-title" hidden>
+        <h1 id="welcome-title" class="welcome-title" tabindex="-1">墨弈开屏</h1>
+        <picture class="welcome-art">
+          <source media="(orientation: portrait) and (max-width: 900px)" srcset="/assets/welcome-portrait.webp">
+          <img src="/assets/welcome-wide.webp" loading="lazy" decoding="async" alt="">
+        </picture>
+        <nav id="welcome-shortcuts" class="welcome-shortcuts" aria-label="快捷入口"></nav>
+      </section>
+      <section id="view-training" class="view" hidden>
         <div class="page-heading">
           <h1 tabindex="-1">战术解题</h1>
           <div class="training-progress">
             <div><span id="progress-label">独立完成</span><strong id="complete-count">0<span> / —</span></strong></div>
-            <progress id="progress-fill" aria-labelledby="progress-label" value="0" max="1"></progress>
           </div>
         </div>
-        <section class="curriculum-panel" aria-label="练习题库">
-          <div class="lesson-strip"><label for="puzzle-select" class="label">当前练习</label><select id="puzzle-select" aria-label="选择练习题"></select><button class="button secondary" id="next-top">下一题 <span aria-hidden="true">→</span></button></div>
-          <details id="puzzle-library">
-            <summary id="library-summary">筛选与题库</summary>
-            <div class="curriculum-heading">
-              <div class="course-tabs" role="group" aria-label="练习分类"><button data-course="all" aria-pressed="true">全部</button><button data-course="basic" aria-pressed="false">基础入门</button><button data-course="endgame" aria-pressed="false">残局专题</button></div>
-              <select id="theme-filter" aria-label="练习主题"><option value="all">全部主题</option></select>
+        <div id="training-picker" class="training-picker">
+          <div class="ink-picker-tools curriculum-heading">
+            <div class="course-tabs" role="group" aria-label="练习分类"><button data-course="all" aria-pressed="true">全部</button><button data-course="basic" aria-pressed="false">基础入门</button><button data-course="endgame" aria-pressed="false">残局专题</button></div>
+            <select id="theme-filter" aria-label="练习主题"><option value="all">全部主题</option></select>
+          </div>
+          <section class="ink-picker-sheet" aria-labelledby="training-picker-title">
+            <div class="ink-picker-heading">
+              <h2 id="training-picker-title">选择练习题</h2>
+              <div class="ink-choice">
+                <label class="ink-sr-only" for="training-slider">选题进度</label>
+                <input class="ink-sr-only" id="training-slider" type="range" min="1" max="1" value="1" aria-describedby="training-slider-help">
+                <span id="training-slider-help" class="ink-sr-only">用方向键选择题目，再激活「开始解题」。</span>
+                <span id="training-choice" aria-live="polite"></span>
+                <button id="training-start" class="button primary" type="button" disabled>开始解题</button>
+              </div>
             </div>
-            <div id="puzzle-grid" class="puzzle-grid"></div>
-          </details>
-        </section>
+            <template id="training-stamp">
+              <svg class="ink-stamp" viewBox="0 0 64 64" aria-hidden="true" hidden>
+                <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="2.4"/>
+                <circle cx="32" cy="32" r="25.5" fill="none" stroke="currentColor" stroke-width=".65"/>
+                <g fill="currentColor" text-anchor="middle" class="ink-stamp-lettering">
+                  <text x="18" y="24" rotate="-35" font-size="9.5">战</text>
+                  <text x="26" y="18" rotate="-13" font-size="9.5">术</text>
+                  <text x="38" y="18" rotate="13" font-size="9.5">练</text>
+                  <text x="46" y="24" rotate="35" font-size="9.5">习</text>
+                  <text x="32" y="50" font-size="12">已成</text>
+                </g>
+                <path d="M32 22.5l2.1 6.5h6.8l-5.5 4 2.1 6.4-5.5-4-5.5 4 2.1-6.4-5.5-4h6.8z" fill="currentColor"/>
+              </svg>
+            </template>
+            <div id="training-trail" class="ink-trail">
+              <svg class="ink-trail-art" aria-hidden="true">
+                <defs><linearGradient id="training-ink-wash"><stop stop-color="#35443d"/><stop offset=".44" stop-color="#7e8a7f"/><stop offset="1" stop-color="#46554c"/></linearGradient></defs>
+                <defs><path id="training-trail-path" fill="none"/></defs>
+                <use class="ink-trail-line" href="#training-trail-path"/>
+                <use class="ink-trail-edge" href="#training-trail-path"/>
+                <use class="ink-trail-grain" href="#training-trail-path"/>
+                <use class="ink-trail-touch" href="#training-trail-path"/>
+              </svg>
+              <div id="training-nodes" class="ink-nodes" role="group" aria-label="题目"></div>
+            </div>
+            <p id="training-empty" class="muted" hidden>当前筛选下没有练习题。</p>
+          </section>
+        </div>
+        <div id="training-exercise" hidden>
+          <div class="training-exercise-header">
+            <div class="lesson-strip">
+              <button id="training-back" class="button secondary" type="button">返回选题</button>
+              <select id="puzzle-select" aria-label="切换练习题"></select>
+              <button class="button secondary" id="next-top" type="button">下一题 <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
         <div class="training-layout">
           <section class="goal-card" aria-labelledby="goal-title"><h2 id="goal-title">本题目标</h2><p id="objective"></p></section>
           <section class="board-card" aria-label="象棋训练棋盘">
@@ -99,24 +158,106 @@
           </aside>
         </div>
         <section id="report-panel" class="report-panel" hidden><div class="section-title"><h2 id="report-title" tabindex="-1">本题讲解</h2><span id="report-source" class="source-pill"></span></div><div id="report-content"></div><div id="evidence-list" class="evidence-grid"></div><div class="report-bottom"><button id="engine-button" class="text-button">查看引擎参考分析 →</button><span id="engine-result" class="caption"></span><button id="next-button" class="button primary">继续下一题 →</button></div></section>
+        </div>
       </section>
       <section id="view-import" class="view" hidden>
-        <div class="page-heading"><div><h1 tabindex="-1">图片识局</h1><p class="muted">识别图片或手动摆棋，核对后保存到「对局练习」。</p></div></div>
-        <section class="plain-card import-upload"><h2 class="import-compact-copy">1. 选择棋盘图片</h2><p class="small muted import-compact-copy">请选择清晰完整的棋盘，先裁掉姓名、聊天等个人信息。PNG / JPEG / WebP，原图最多 10 MB；浏览器压缩并移除图片元数据后才发送。</p><label id="position-file-button" class="button secondary file-label" role="button" tabindex="0" aria-describedby="position-file-formats position-file-privacy">选择棋盘图片<input id="position-image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><span class="caption import-desktop-copy" id="position-file-formats">PNG / JPEG / WebP，最多 10 MB</span><button id="position-example" class="text-button">先用示例残局体验</button><p class="import-desktop-copy" id="position-file-privacy">选择文件不会上传。确认识别时，才向 DeepSeek 发送棋位裁片。</p><p id="position-image-name" class="caption">尚未选择图片，也可在下方手动摆棋。</p>
-          <div class="import-options"><label>原图下方是哪一方？<select id="position-orientation"><option value="red-bottom">红方在下（正常方向）</option><option value="black-bottom">黑方在下（旋转 180°）</option></select></label><label>谁先走？<select id="position-turn"><option value="w">红方先行</option><option value="b">黑方先行</option></select></label></div>
-          <p class="caption import-compact-copy">手动对齐四角后在本机裁剪，仅发送棋位裁片给 DS 识别。识别后直接摆棋校正，无需逐格确认。使用 deepseek-flash，选择文件本身不会上传。</p>
-          <details class="import-desktop-copy import-technical"><summary>图片处理说明</summary><p>请选清晰完整的棋盘，并先裁掉姓名、聊天等个人信息。浏览器在本机压缩、移除元数据，并按四角裁剪。使用 deepseek-flash 识别后，可直接摆棋校正。</p></details><button id="position-vision-diagnostic" class="text-button" disabled>导出识图诊断（无图片、无 Key）</button><p id="position-status" class="import-status" role="status" aria-live="polite">请先选择图片，或载入示例体验。</p>
-        </section>
-        <div class="import-layout"><section class="plain-card import-original"><h2>2. 手动选四角裁剪</h2><img id="position-image-preview" alt="待核对的象棋棋盘原图" hidden><details id="position-grid-panel" open><summary>在原图上点选四角</summary><div id="position-image-empty" class="empty-small">所选图片会在这里显示，按左上 → 右上 → 右下 → 左下点选四角；边框和网格实时跟随。</div><div id="position-grid-editor" hidden><p class="caption">绿线应穿过 9 列 × 10 行交叉点。四角按左上、右上、右下、左下，放在最外侧交叉点上。可拖动角点或输入坐标微调。对齐的是棋盘线交叉点，不是外边框；河界不多算一行。</p><canvas id="position-grid-canvas" role="img" aria-label="棋盘定位预览；可点击调整选中的角点，也可使用下方坐标输入"></canvas><div class="grid-controls"><label>角点<select id="position-grid-corner"><option value="0">1 左上</option><option value="1">2 右上</option><option value="2">3 右下</option><option value="3">4 左下</option></select></label><label>横向 %<input id="position-grid-x" type="number" min="0" max="100" step="0.1"></label><label>纵向 %<input id="position-grid-y" type="number" min="0" max="100" step="0.1"></label></div><p id="position-grid-hint" class="small" role="status">点选最外侧交叉点，绿色边框和网格会实时更新。</p><label class="import-check"><input id="position-image-consent" type="checkbox">允许将这张棋盘图发送至 DeepSeek 官方接口进行识别，可能产生 API 费用。</label><button id="position-recognize" class="button primary" disabled>裁剪识别＋字形复核（最多 3 次调用）</button></div></details></section>
-          <section class="board-card"><div class="board-toolbar"><strong>3. 核对与校正</strong><span id="position-board-turn" class="muted">红方先行</span></div><div class="board-wrap"><svg id="position-board" viewBox="0 0 540 600" role="group" aria-label="导入残局校正棋盘"></svg></div><p class="import-edit-note caption">下方始终是红方底线。选择棋子，再点交叉点放置；选择擦除可清空一格。</p><div id="position-palette" class="position-palette" role="group" aria-label="校正棋子选择"></div><div class="import-board-actions"><button id="position-rotate" class="text-button">旋转识别结果 180°</button><button id="position-clear" class="text-button">清空摆棋</button></div>
-            <div class="import-save">
-              <label class="import-check"><input id="position-confirm" type="checkbox">我已核对棋子位置、颜色、方向和行棋方。</label>
-              <div class="import-options"><button id="position-save" class="button primary" disabled>保存到对局练习</button><button id="position-open-game" class="button secondary" hidden>打开这盘棋</button></div>
-              <p id="position-save-status" class="import-status" role="status" aria-live="polite" hidden></p>
+        <div class="page-heading import-heading">
+          <div><h1 tabindex="-1">图片识局</h1><p class="muted">把棋盘截图变成可编辑棋局，核对后保存到「对局练习」。</p></div>
+        </div>
+        <div id="position-workspace" class="import-workspace" data-layout="start">
+          <div class="import-input">
+            <section class="import-source" aria-label="棋盘图片">
+              <input id="position-image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+              <div id="position-dropzone" class="import-dropzone">
+                <button id="position-file-button" type="button" class="import-drop-target" aria-labelledby="position-file-label" aria-describedby="position-file-formats position-file-privacy">
+                  <svg class="import-upload-icon" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+                    <path d="M22 7H10a3 3 0 0 0-3 3v12m43-15h12a3 3 0 0 1 3 3v12M7 50v12a3 3 0 0 0 3 3h12m28 0h12a3 3 0 0 0 3-3V50" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    <rect x="21" y="23" width="30" height="26" rx="3" stroke="currentColor" stroke-width="1.7"/>
+                    <path d="m22 43 8-8 7 6 6-5 7 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="41" cy="31" r="2" fill="currentColor"/>
+                  </svg>
+                  <span id="position-file-label">选择棋盘图片</span>
+                  <span class="import-drop-hint">也可将图片拖到这里</span>
+                </button>
+                <p id="position-file-formats">PNG / JPEG / WebP · 最多 10 MB</p>
+                <p id="position-file-privacy">选图只在本机预览</p>
+              </div>
+              <div id="position-original" class="import-original-frame" hidden>
+                <div class="import-panel-header">
+                  <div><h2>原图</h2><p id="position-image-name" class="caption"></p></div>
+                  <button id="position-replace" type="button" class="button secondary">更换图片</button>
+                </div>
+                <div id="position-grid-editor" class="import-photo">
+                  <canvas id="position-grid-canvas" role="img" aria-label="棋盘定位预览。可在原图上点选或拖动角点，也可使用角点坐标输入。"></canvas>
+                </div>
+              </div>
+              <div id="position-feedback" class="import-feedback" hidden>
+                <p id="position-status" role="status" aria-live="polite"></p>
+                <button id="position-diagnostic-link" class="text-button" type="button" hidden>查看识图诊断</button>
+              </div>
+            </section>
+            <div id="position-tools" class="import-tools" hidden>
+              <details id="position-grid-panel" class="import-calibration" open>
+                <summary>对齐棋盘四角</summary>
+                <p class="caption">按左上、右上、右下、左下点选最外侧交叉点，使绿线穿过棋盘上的 9 列 × 10 行交叉点。可拖动角点或输入坐标微调。</p>
+                <label class="import-field">原图下方是哪方？<select id="position-orientation"><option value="red-bottom">红方在下</option><option value="black-bottom">黑方在下</option></select></label>
+                <div class="grid-controls">
+                  <label>角点<select id="position-grid-corner"><option value="0">左上</option><option value="1">右上</option><option value="2">右下</option><option value="3">左下</option></select></label>
+                  <label>横向 %<input id="position-grid-x" type="number" min="0" max="100" step="0.1"></label>
+                  <label>纵向 %<input id="position-grid-y" type="number" min="0" max="100" step="0.1"></label>
+                </div>
+                <p id="position-grid-hint" class="caption"></p>
+                <div class="import-authorization">
+                  <label class="import-check"><input id="position-image-consent" type="checkbox">我同意将棋位裁片发送给 DeepSeek 识别，可能产生 API 费用。</label>
+                  <button id="position-recognize" class="button primary" type="button" disabled>确认识别</button>
+                </div>
+              </details>
+              <details id="position-processing" class="import-processing">
+                <summary>图片处理说明</summary>
+                <p class="caption">请选清晰完整的棋盘，尽量避开姓名、聊天等个人信息。浏览器会在本机压缩图片、移除元数据，并按四角裁剪棋位。DeepSeek 使用 deepseek-flash 识别并复核字形，最多调用 3 次。</p>
+                <button id="position-vision-diagnostic" class="text-button" type="button" disabled>导出识图诊断（无图片、无 Key）</button>
+              </details>
+            </div>
+            <div id="position-routes" class="import-routes" aria-label="其他建局方式">
+              <h2 class="import-routes-heading">从棋盘开始</h2>
+              <button id="position-edit-select" class="button secondary" type="button" hidden>选择棋盘图片</button>
+              <button id="position-manual" class="button secondary" type="button">手动摆棋</button>
+              <button id="position-example" class="text-button" type="button">载入示例</button>
+            </div>
+          </div>
+          <section id="position-result" class="import-result" aria-labelledby="position-result-title" hidden>
+            <div class="import-panel-header">
+              <div>
+                <h2 id="position-result-title" tabindex="-1">核对棋子</h2>
+                <p id="position-result-status" class="import-result-status" role="status" aria-live="polite" hidden><span>已识别，可校正棋子</span></p>
+              </div>
+              <span id="position-board-turn" class="turn-badge">红方行棋</span>
+            </div>
+            <div class="import-result-body">
+              <div class="import-board-surface">
+                <svg id="position-board" viewBox="0 0 540 600" role="group" aria-label="可编辑象棋棋盘" aria-describedby="position-edit-note"></svg>
+              </div>
+              <div class="import-editor-tools">
+                <label class="import-field">谁先走？<select id="position-turn"><option value="w">红方先行</option><option value="b">黑方先行</option></select></label>
+                <p id="position-edit-note" class="caption">红方在下。选棋子或擦除，再点交叉点。键盘可用方向键移动，回车放置。</p>
+                <div id="position-palette" class="position-palette" role="group" aria-label="校正棋子选择"></div>
+                <div class="import-board-actions">
+                  <button id="position-rotate" class="text-button" type="button">旋转棋盘 180°</button>
+                  <button id="position-clear" class="text-button" type="button">清空摆棋</button>
+                </div>
+                <div class="import-save">
+                  <label class="import-check"><input id="position-confirm" type="checkbox">我已核对棋子、方向和行棋方。</label>
+                  <div class="import-options">
+                    <button id="position-save" class="button primary" type="button" disabled>保存到对局练习</button>
+                    <button id="position-open-game" class="button secondary" type="button" hidden>打开这盘棋</button>
+                  </div>
+                  <p id="position-save-status" class="import-status" role="status" aria-live="polite" hidden></p>
+                  <p id="position-draft-status" class="caption">校正草稿暂存在本标签页。</p>
+                </div>
+              </div>
             </div>
           </section>
         </div>
-        <p id="position-draft-status" class="caption">本标签页会暂存校正草稿，保存到「对局练习」后即可长期练习。</p>
       </section>
       <section id="view-endgames" class="view" hidden>
         <div class="page-heading"><div><h1 tabindex="-1">在线残局库</h1><p class="muted">题库来源 · <a href="https://github.com/xqbase/xqwlight/blob/master/Ajax/test/FUNNY.EPD" target="_blank" rel="noreferrer">象棋小巫师 ↗</a></p></div></div>
@@ -323,37 +464,65 @@
       </section>
       <section id="view-mistakes" class="view" hidden><div class="page-heading"><div><h1 tabindex="-1">错题重练</h1><p class="muted">只保存在当前浏览器；可在设置中导出备份。</p></div></div><div id="mistake-list" class="item-grid"></div></section>
       <section id="view-knowledge" class="view" hidden><div class="page-heading"><div><h1 tabindex="-1">象棋规则</h1><p class="muted">基础走子与短局面知识，不包含长将、长捉等比赛裁定。</p></div></div><div id="knowledge-list" class="item-grid"></div></section>
-      <footer>棋理学伴 <span>·</span> v0.3.0 <a href="https://github.com/WildWriter/ChineseChess-with-deepseek" target="_blank" rel="noreferrer">规则来源与开源致谢 ↗</a></footer>
+      <footer>墨弈 <span>·</span> v0.3.0 <a href="https://github.com/WildWriter/ChineseChess-with-deepseek" target="_blank" rel="noreferrer">规则来源与开源致谢 ↗</a></footer>
     </main>
   </div>
   <dialog id="settings-dialog" aria-labelledby="settings-title">
-    <form method="dialog"><button class="dialog-close" aria-label="关闭设置">×</button></form>
-    <h2 id="settings-title">连接与数据设置</h2>
-    <p class="muted small" id="settings-status"></p>
-    <section aria-labelledby="learning-data-heading">
-      <h3 id="learning-data-heading">我的学习记录</h3>
-      <p class="caption">记录保存在本机浏览器。</p>
-      <div class="coach-actions">
-        <button id="export-button" class="button secondary">导出记录</button>
-        <label class="button secondary file-label">导入记录<input id="import-file" type="file" accept="application/json,.json" hidden></label>
+    <header class="settings-header">
+      <div>
+        <h2 id="settings-title">通用设置</h2>
+        <p class="settings-engine" id="settings-status"></p>
       </div>
-      <p id="data-status" role="status" class="caption"></p>
-    </section>
-    <hr>
-    <section class="api-settings" aria-labelledby="api-settings-heading">
-      <h3 id="api-settings-heading">API 设置</h3>
-      <p id="api-active-summary" class="small muted"></p>
-      <label class="field-label" for="api-key-input">API Key</label>
-      <input id="api-key-input" class="api-field" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="api-security-note" placeholder="在此粘贴 DeepSeek API Key">
-      <label class="field-label" for="model-select">模型</label>
-      <select id="model-select" class="api-field"><option value="deepseek-flash" selected>deepseek-flash（默认）</option><option value="deepseek-v4-pro">deepseek-v4-pro</option></select>
-      <label class="import-check"><input id="api-remember" type="checkbox" aria-describedby="api-security-note">在此浏览器记住 API Key 与模型</label>
-      <p id="api-security-note" class="caption">默认只在当前页面使用。勾选并应用后，密钥保存在此浏览器的网站数据中，刷新或重开页面时自动恢复。请在自己的浏览器中使用记忆功能。</p>
-      <div class="api-actions"><button id="apply-api-button" class="button secondary">应用设置</button><button id="test-api-button" class="button primary">应用并测试连接</button><button id="clear-api-button" class="text-button">清除密钥并停用</button></div>
-      <div id="api-test-status" class="api-test-status" role="status" aria-live="polite" data-state="idle">尚未测试。测试会向所选模型发送一次短请求，可能产生 API 费用。</div>
-      <a href="https://api-docs.deepseek.com/" target="_blank" rel="noreferrer">DeepSeek 官方接口说明 ↗</a>
-    </section>
+      <form method="dialog"><button class="icon-button settings-close" type="submit" aria-label="关闭设置" autofocus>×</button></form>
+    </header>
+    <div class="settings-content">
+      <section class="settings-card" aria-labelledby="appearance-settings-heading">
+        <h3 id="appearance-settings-heading">外观</h3>
+        <label class="settings-switch-row">
+          <span>
+            <strong id="background-images-label">背景图片</strong>
+            <span class="caption" id="background-images-note">显示开屏页和各模块的水墨背景。</span>
+          </span>
+          <span class="settings-switch">
+            <input id="background-images" type="checkbox" role="switch" aria-labelledby="background-images-label" aria-describedby="background-images-note" checked>
+            <span aria-hidden="true"></span>
+          </span>
+        </label>
+      </section>
+      <section class="settings-card" aria-labelledby="learning-data-heading">
+        <h3 id="learning-data-heading">我的学习记录</h3>
+        <p class="caption">记录保存在本机浏览器。</p>
+        <div class="settings-actions">
+          <button id="export-button" class="button secondary" type="button">导出记录</button>
+          <label class="button secondary settings-file">导入记录<input id="import-file" type="file" accept="application/json,.json"></label>
+        </div>
+        <p id="data-status" role="status" class="caption"></p>
+      </section>
+      <section class="settings-card" aria-labelledby="api-settings-heading">
+        <h3 id="api-settings-heading">API 设置</h3>
+        <p id="api-active-summary" class="caption"></p>
+        <div class="settings-fields">
+          <label for="api-key-input">API Key
+            <input id="api-key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="api-security-note" placeholder="在此粘贴 DeepSeek API Key">
+          </label>
+          <label for="model-select">模型
+            <select id="model-select"><option value="deepseek-flash" selected>deepseek-flash（默认）</option><option value="deepseek-v4-pro">deepseek-v4-pro</option></select>
+          </label>
+        </div>
+        <label class="settings-remember"><input id="api-remember" type="checkbox" aria-describedby="api-security-note">在此浏览器记住 API Key 与模型</label>
+        <p id="api-security-note" class="caption">默认只在当前页面使用。勾选并应用后，密钥和模型会保存在此浏览器，刷新或重开页面时自动恢复。请仅在自己的浏览器中使用。</p>
+        <div class="settings-actions">
+          <button id="apply-api-button" class="button secondary" type="button">应用设置</button>
+          <button id="test-api-button" class="button primary" type="button">应用并测试连接</button>
+        </div>
+        <div id="api-test-status" class="api-test-status" role="status" aria-live="polite" data-state="idle">尚未测试。测试会向所选模型发送一次短请求，可能产生 API 费用。</div>
+        <div class="settings-api-links">
+          <button id="clear-api-button" class="text-button" type="button">清除密钥并停用</button>
+          <a href="https://api-docs.deepseek.com/" target="_blank" rel="noreferrer">DeepSeek 官方接口说明 ↗</a>
+        </div>
+      </section>
+    </div>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
-  <script type="module" src="/landing/landing.js?v=routes"></script>
+  <script type="module" src="/landing/landing.js?v=welcome"></script>
 </body></html>

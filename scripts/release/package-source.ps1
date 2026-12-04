@@ -18,7 +18,7 @@ $qiliStage = Join-Path $qiliTemp 'qili-study'
 [IO.Directory]::CreateDirectory($qiliStage) | Out-Null
 
 # Explicit allowlist: never recursively copy the whole working directory.
-$qiliRootFiles = @('README.md','package.json','package-lock.json','server.js','start.ps1','启动棋理学伴.cmd','LICENSE','THIRD_PARTY.md','.env.example','.gitignore')
+$qiliRootFiles = @('README.md','package.json','package-lock.json','server.js','start.ps1','启动墨弈.cmd','LICENSE','THIRD_PARTY.md','.env.example','.gitignore')
 $qiliFiles = @($qiliRootFiles | ForEach-Object { Get-Item -LiteralPath (Join-Path $qiliRoot $_) })
 $qiliDirectories = @('public','src','tests','scripts','engine','prototype-design')
 if (Test-Path -LiteralPath (Join-Path $qiliRoot 'docs') -PathType Container) { $qiliDirectories += 'docs' }

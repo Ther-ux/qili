@@ -11,9 +11,10 @@ import { loadLearnerProfile, saveLearnerProfile } from './coach/learner-profile.
 import { mountCoachStyles } from './coach/coach-styles.js';
 import { COORDINATE_SYSTEM, serializeBoard } from './board/board-state.js';
 import { mountTrainingBoard } from './training/training-board.js';
-import { isAppPath, mountCategoryNavigation, viewFromHash } from './navigation.js';
+import { mountInkPicker } from './training/ink-picker.js';
+import { DEFAULT_APP_VIEW, isAppPath, mountCategoryNavigation, trainingPuzzleFromHash, viewFromHash } from './navigation.js';
 
-let trainingBoard;
+let trainingBoard, trainingPicker, routeChange;
 let trainingWalkthroughView = null;
 let pageRequests = new AbortController();
 window.addEventListener('pagehide', () => pageRequests.abort());
@@ -21,6 +22,7 @@ window.addEventListener('pageshow', () => { if (pageRequests.signal.aborted) pag
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'qili-study-v1';
+const BACKGROUND_IMAGES_KEY = 'qili-background-images';
 const NOTICE_DURATION_MS = 5000;
 const state = { puzzles: [], knowledge: [], health: {}, current: null, board: null, selected: null, legal: [], flipped: false, hints: 0, assisted: false, solved: false, pending: false, generation: 0, lastMove: null, hintMove: null, records: {}, modelSession: null, modelBusy: false, history: [], course: 'all', theme: 'all' };
 let onlineEndgames, categoryNavigation;
@@ -109,11 +111,9 @@ function updateStats() {
   const independent = values.filter(item => item.independent).length;
   const mistakes = values.filter(item => item.mistakes > 0 && !item.resolved).length;
   $('complete-count').replaceChildren(document.createTextNode(String(independent)), el('span', ` / ${state.puzzles.length}`));
-  $('progress-fill').max = state.puzzles.length || 1;
-  $('progress-fill').value = independent;
   $('mistake-badge').textContent = mistakes + ' 题';
   $('mistake-badge').hidden = mistakes === 0;
-  if(state.current)renderPuzzleLibrary();
+  trainingPicker?.setRecords(state.records);
 }
 async function api(path, data, signal) {
   if (data && ['/api/coach', '/api/import/explain', '/api/study/analyze'].includes(path)) data = { ...data, learner: learnerRequest(path, data) };
@@ -162,8 +162,10 @@ function refreshModelControls() {
   games?.refresh();
   $('ai-button').disabled = state.pending || state.modelBusy || !canUseModel();
   for (const id of ['apply-api-button','test-api-button','clear-api-button','model-select','api-key-input','api-remember']) $(id).disabled = state.modelBusy;
-  for (const id of ['puzzle-select','next-top','next-button','reset-button','theme-filter']) $(id).disabled = state.modelBusy || state.pending;
-  for(const node of document.querySelectorAll('[data-course],[data-puzzle-id]'))node.disabled=state.modelBusy||state.pending;
+  const locked = state.modelBusy || state.pending;
+  for (const id of ['puzzle-select','training-back','next-top','next-button','reset-button','theme-filter']) $(id).disabled = locked;
+  for (const node of document.querySelectorAll('[data-course]')) node.disabled = locked;
+  trainingPicker?.setLocked(locked);
   for (const id of ['learner-age', 'learner-level', 'learner-goal', 'learner-pace', 'learner-reflection']) $(id).disabled = state.modelBusy || state.pending;
 }
 function setModelBusy(value) { state.modelBusy = value; refreshModelControls(); }
@@ -172,6 +174,19 @@ function syncApiSummary() {
   $('api-active-summary').textContent = `当前：${modelSummaryText()}${canUseModel() ? '' : '（尚未填写密钥）'}`;
   $('api-key-input').placeholder = summary.hasSessionKey ? '已设置密钥，留空可继续使用，输入新值可替换' : '在此粘贴 DeepSeek API Key';
   refreshModelControls();
+}
+function mountBackgroundPreference() {
+  const toggle = $('background-images');
+  const root = document.documentElement;
+  try { toggle.checked = localStorage.getItem(BACKGROUND_IMAGES_KEY) !== 'off'; } catch {}
+  root.toggleAttribute('data-background-images-off', !toggle.checked);
+  toggle.addEventListener('change', () => {
+    root.toggleAttribute('data-background-images-off', !toggle.checked);
+    try {
+      if (toggle.checked) localStorage.removeItem(BACKGROUND_IMAGES_KEY);
+      else localStorage.setItem(BACKGROUND_IMAGES_KEY, 'off');
+    } catch {}
+  });
 }
 function openSettings({ focusApi = false } = {}) {
   const summary = state.modelSession.summary();
@@ -208,53 +223,126 @@ async function testApiConnection() {
   catch (error) { setModelStatus('error', `连接失败：${error.message}`); }
   finally { setModelBusy(false); }
 }
-function view(name, moveFocus = true, gameId) {
-  for (const node of document.querySelectorAll('.view')) node.hidden = node.id !== `view-${name}`;
+function prepareRouteArtwork(target) {
+  if (document.documentElement.hasAttribute('data-background-images-off')) return;
+  const image = document.createElement('img');
+  if (!image.decode) return;
+  const portrait = window.matchMedia?.('(orientation: portrait) and (max-width: 900px)').matches;
+  const welcome = target.querySelector('.welcome-art');
+  const cssImage = window.getComputedStyle(target).getPropertyValue(portrait ? '--module-portrait' : '--module-wide').trim();
+  const source = welcome
+    ? (portrait ? welcome.querySelector('source').srcset : welcome.querySelector('img').src)
+    : /^url\("([^"]+)"\)$/.exec(cssImage)?.[1];
+  if (!source) return;
+  image.src = source;
+  return new Promise(resolve => {
+    // A slow image request should never hold up navigation indefinitely.
+    const timeout = window.setTimeout(resolve, 180);
+    const finish = () => { window.clearTimeout(timeout); resolve(); };
+    void image.decode().then(finish, finish);
+  });
+}
+
+function transitionToView(name, moveFocus, entryId) {
+  if (routeChange?.name === name && routeChange.entryId === entryId) return;
+  routeChange?.cancel?.();
+  const change = { name, entryId };
+  routeChange = change;
+  const target = $(`view-${name}`);
+  const render = () => {
+    if (routeChange !== change) return false;
+    view(name, moveFocus, entryId);
+    return true;
+  };
+  const finish = () => { if (routeChange === change) routeChange = null; };
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!target.hidden || reducedMotion || (!document.startViewTransition && !target.animate)) {
+    render();
+    finish();
+    return;
+  }
+
+  const artworkReady = prepareRouteArtwork(target);
+  if (document.startViewTransition) {
+    const animation = document.startViewTransition(async () => {
+      await artworkReady;
+      render();
+    });
+    change.cancel = () => animation.skipTransition();
+    void animation.ready.catch(() => {});
+    void animation.finished.then(finish, finish);
+    return;
+  }
+
+  const fadeIn = () => {
+    if (!render()) return;
+    const mobile = window.matchMedia?.('(max-width: 900px)').matches;
+    const animation = target.animate([
+      { opacity: .72, translate: mobile || name === DEFAULT_APP_VIEW ? 'none' : '0 5px' },
+      { opacity: 1, translate: 'none' }
+    ], { duration: mobile ? 180 : 230, easing: 'ease-out' });
+    change.cancel = () => animation.cancel();
+    void animation.finished.then(finish, finish);
+  };
+  if (artworkReady) void artworkReady.then(fadeIn);
+  else fadeIn();
+}
+
+function view(name, moveFocus = true, entryId) {
+  const target = $(`view-${name}`);
+  for (const node of document.querySelectorAll('.view')) node.hidden = node !== target;
   categoryNavigation.setCurrent(name);
-  const heading = $(`view-${name}`).querySelector('h1');
-  $('breadcrumb').textContent = heading.textContent;
+  const heading = target.querySelector('h1');
+  $('breadcrumb').textContent = name === 'training' ? '战术解题' : heading.textContent;
+  let focusTarget = heading;
+  if (name === 'training') {
+    const puzzle = state.puzzles.find(item => item.id === entryId);
+    $('training-picker').hidden = Boolean(puzzle);
+    $('training-exercise').hidden = !puzzle;
+    heading.textContent = puzzle?.title ?? '战术解题';
+    if (puzzle) {
+      if (state.current?.id !== puzzle.id) selectPuzzle(puzzle.id);
+    } else {
+      trainingPicker.layout();
+    }
+  }
   if (name === 'endgames') void onlineEndgames.load();
-  if (name === 'games') void games.show(gameId);
-  else games.hide();
+  if (name === 'games') {
+    void games.show(entryId);
+    if ($('game-picker').hasAttribute('inert')) focusTarget = $('game-picker-toggle');
+  } else games.hide();
   if (name === 'mistakes') renderMistakes();
   if (moveFocus) {
-    const target = name === 'games' && $('game-picker').hasAttribute('inert') ? $('game-picker-toggle') : heading;
-    target.focus({ preventScroll: true });
+    focusTarget.focus({ preventScroll: true });
     document.documentElement.scrollTop = 0;
   }
 }
-function navigate(name, gameId) {
-  const hash = `#${name}`;
+function navigate(name, entryId) {
+  const hash = name === 'training' && entryId ? `#training/${entryId}` : `#${name}`;
   if (location.hash !== hash) history.pushState(null, '', hash);
-  view(name, true, gameId);
+  transitionToView(name, true, entryId);
+}
+function openPuzzle(id) {
+  if (state.current?.id === id) selectPuzzle(id);
+  navigate('training', id);
 }
 
-function syncViewFromUrl() {
-  if (!isAppPath(location.pathname)) return;
-  const name = viewFromHash(location.hash) ?? 'training';
-  if ($(`view-${name}`).hidden) {
+export function syncViewFromUrl() {
+  if (!categoryNavigation || !isAppPath(location.pathname)) return;
+  const name = viewFromHash(location.hash) ?? DEFAULT_APP_VIEW;
+  const id = trainingPuzzleFromHash(location.hash);
+  const puzzle = state.puzzles.find(item => item.id === id);
+  const exerciseHidden = !puzzle;
+  const trainingChanged = name === 'training' && ($('training-exercise').hidden !== exerciseHidden
+    || (puzzle && state.current?.id !== id));
+  if (routeChange || $(`view-${name}`).hidden || trainingChanged) {
     void categoryNavigation.close();
-    view(name, false);
+    transitionToView(name, false, id);
   }
 }
 
 function visiblePuzzles(){return filterCurriculum(state.puzzles,state.course,state.theme);}
-function renderPuzzleLibrary(){
-  const puzzles=visiblePuzzles();
-  $('library-summary').textContent=`筛选与题库 · ${puzzles.length} 题`;
-  $('puzzle-grid').replaceChildren(...puzzles.map(puzzle=>{
-    const button=el('button',undefined,'puzzle-card');button.type='button';button.dataset.puzzleId=puzzle.id;button.disabled=state.pending||state.modelBusy;
-    button.setAttribute('aria-pressed',String(state.current?.id===puzzle.id));
-    button.append(el('span',`${puzzle.course==='basic'?'基础':'残局'} · ${puzzle.maxRedMoves?`红方 ${puzzle.maxRedMoves} 步内`:'一步目标'}`,'caption'),el('strong',puzzle.title),el('small',`${puzzle.theme} · ${state.records[puzzle.id]?.completed?'✓ 已完成':'待练习'}`));
-    button.onclick = () => {
-      selectPuzzle(puzzle.id);
-      $('puzzle-library').open = false;
-      $('puzzle-select').focus();
-    };
-    return button;
-  }));
-}
-function renderCurriculum(){
+function renderCurriculum(preferredId) {
   const themes=[...new Set(filterCurriculum(state.puzzles,state.course).map(p=>p.theme))];
   if(state.theme!=='all'&&!themes.includes(state.theme))state.theme='all';
   $('theme-filter').replaceChildren(new Option('全部主题','all'),...themes.map(theme=>new Option(theme,theme)));
@@ -266,7 +354,7 @@ function renderCurriculum(){
   const puzzles=visiblePuzzles();
   $('puzzle-select').replaceChildren(...puzzles.map(puzzle=>new Option(puzzle.title,puzzle.id)));
   $('puzzle-select').value=state.current?.id||puzzles[0]?.id;
-  renderPuzzleLibrary();
+  trainingPicker.setPuzzles(puzzles, preferredId);
 }
 function renderVariation(line=[]){
   const active=state.current.goal==='forced-mate';$('variation-panel').hidden=!active;
@@ -274,6 +362,7 @@ function renderVariation(line=[]){
   $('move-history').replaceChildren(...line.map(item=>el('li',`${item.side}：${item.notation}（${item.move}）`)));
 }
 function selectPuzzle(id) {
+  trainingBoard ??= mountTrainingBoard($('chessboard'), { onSquare: clickSquare, onCancel: cancelSelection });
   trainingWalkthroughView?.dispose(); trainingWalkthroughView = null;
   const puzzle = state.puzzles.find(item => item.id === id) || state.puzzles[0];
   const { board, turn } = parseFen(puzzle.fen);
@@ -283,7 +372,7 @@ function selectPuzzle(id) {
   $('reflection-details').open = false;
   state.selected = null; state.hints = 0; state.assisted = false; state.solved = false; state.pending = false; state.lastMove = null; state.hintMove = null; state.history=[]; state.generation++;
   if(!visiblePuzzles().some(item=>item.id===puzzle.id)){state.course=puzzle.course;state.theme='all';}
-  renderCurriculum();renderVariation();
+  renderCurriculum(puzzle.id);renderVariation();
   state.legal = generateLegalMoves(board, turn);
   $('puzzle-select').value = puzzle.id;
   $('objective').textContent = puzzle.objective;
@@ -340,7 +429,7 @@ async function clickSquare(row,col) {
       $('turn-badge').textContent=state.solved?'目标完成':`红方第 ${state.history.length+1} 步`;
       $('turn-badge').classList.toggle('complete', state.solved);
       if(!state.solved){state.hints=0;$('hint-list').replaceChildren();$('hint-counter').textContent='0 / 3';$('report-panel').hidden=true;trainingWalkthroughView?.dispose();trainingWalkthroughView=null;$('report-content').replaceChildren();$('evidence-list').replaceChildren();resetTrainingAiCaption();}
-      renderBoard(report.opponentMove ? [move, report.opponentMove] : [move]);renderVariation(report.line);renderPuzzleLibrary();if(state.solved)showReport({...report,source:'lesson'});
+      renderBoard(report.opponentMove ? [move, report.opponentMove] : [move]);renderVariation(report.line);if(state.solved)showReport({...report,source:'lesson'});
     }
     else {feedback(report.message,'error');state.selected=null;renderBoard();}
   } catch(error){if(gen===state.generation)feedback(error.message,'error');}
@@ -377,7 +466,11 @@ function showReport(report) {
     content.append(original);
   }
 }
-function nextPuzzle(){const puzzles=visiblePuzzles(),index=puzzles.findIndex(item=>item.id===state.current.id);selectPuzzle(puzzles[(index+1)%puzzles.length].id);}
+function nextPuzzle() {
+  const puzzles = visiblePuzzles();
+  const index = puzzles.findIndex(item => item.id === state.current?.id);
+  if (puzzles.length) openPuzzle(puzzles[(index + 1) % puzzles.length].id);
+}
 async function hint(){if(state.hints>=3||state.pending)return;const gen=state.generation,id=state.current.id;setPending(true);try{const result=await api('/api/hint',{id,level:state.hints+1,history:state.history});if(gen!==state.generation)return;state.hints=result.level;const item=el('li');item.append(el('small',`提示 ${result.level}`),document.createTextNode(result.text));$('hint-list').append(item);$('hint-counter').textContent=`${state.hints} / 3`;state.assisted=true;state.hintMove=result.move;renderBoard();}catch(error){toast(error.message);}finally{if(gen===state.generation)setPending(false);}}
 async function lesson() {
   const gen = state.generation;
@@ -452,14 +545,14 @@ function renderMistakes() {
     heading.append(el('h2', puzzle.title), status);
     const learningRecord = `尝试 ${record.attempts} 次 · 未完成目标 ${record.mistakes} 次${record.independent ? ' · 曾独立完成' : ''}`;
     const button = el('button', '再练一次 →', 'button secondary entry-action');
-    button.onclick = () => { selectPuzzle(puzzle.id); navigate('training'); };
+    button.onclick = () => openPuzzle(puzzle.id);
     card.append(heading, el('p', puzzle.objective, 'mistake-objective'),
       el('p', learningRecord, 'caption mistake-record'), button);
     root.append(card);
   }
 }
 
-function renderKnowledge(){for(const item of state.knowledge){const card=el('article',undefined,'item-card');card.append(el('h2',item.title),el('p',item.text,'rule-text'),el('p',item.scope,'caption rule-scope'));const link=el('a','规则实现与出处 ↗','caption');link.href=item.source;link.target='_blank';link.rel='noreferrer';card.append(link);const p=state.puzzles.find(p=>p.knowledge.includes(item.id));if(p){const btn=el('button','用一道题练习 →','button secondary entry-action');btn.onclick=()=>{selectPuzzle(p.id);navigate('training');};card.append(el('br'),btn);}$('knowledge-list').append(card);}}
+function renderKnowledge(){for(const item of state.knowledge){const card=el('article',undefined,'item-card');card.append(el('h2',item.title),el('p',item.text,'rule-text'),el('p',item.scope,'caption rule-scope'));const link=el('a','规则实现与出处 ↗','caption');link.href=item.source;link.target='_blank';link.rel='noreferrer';card.append(link);const p=state.puzzles.find(p=>p.knowledge.includes(item.id));if(p){const btn=el('button','用一道题练习 →','button secondary entry-action');btn.onclick=()=>openPuzzle(p.id);card.append(el('br'),btn);}$('knowledge-list').append(card);}}
 function download(data,filename){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=el('a');a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function init(){try{
   const [health,puzzles,knowledge]=await Promise.all([api('/api/health'),api('/api/puzzles'),api('/api/knowledge')]);state.health=health;state.modelSession=createModelSession({ storageProvider: pageKeyAllowed(location) ? () => window.localStorage : undefined });state.puzzles=puzzles.puzzles;state.knowledge=knowledge.knowledge;await loadRecords();
@@ -470,12 +563,22 @@ async function init(){try{
   $('engine-status').textContent=health.engine?'Pikafish 已就绪':'引擎未配置';$('engine-status').className=health.engine?'ready':'offline';
   resetTrainingAiCaption();
   syncApiSummary();
-  setModelStatus('idle', canUseModel() ? '已恢复本浏览器记住的 API 设置。' : '请在「连接与数据设置」中配置 API Key。');
+  setModelStatus('idle', canUseModel() ? '已恢复本浏览器记住的 API 设置。' : '请在「通用设置」中配置 API Key。');
+  $('settings-status').dataset.state = health.engine ? 'ready' : 'offline';
   $('settings-status').textContent=`${health.engine?'引擎文件已就绪':'引擎文件未就绪'}`;
-  for(const node of document.querySelectorAll('[data-course]'))node.onclick=()=>{state.course=node.dataset.course;state.theme='all';renderCurriculum();if(!visiblePuzzles().some(p=>p.id===state.current.id))selectPuzzle(visiblePuzzles()[0].id);refreshModelControls();};
-  $('theme-filter').onchange=event=>{state.theme=event.target.value;renderCurriculum();if(!visiblePuzzles().some(p=>p.id===state.current.id))selectPuzzle(visiblePuzzles()[0].id);refreshModelControls();};
-  trainingBoard = mountTrainingBoard($('chessboard'), { onSquare: clickSquare, onCancel: cancelSelection });
-  selectPuzzle(state.puzzles[0].id);renderKnowledge();
+  trainingPicker = mountInkPicker({ onOpen: openPuzzle });
+  trainingPicker.setRecords(state.records);
+  for (const node of document.querySelectorAll('[data-course]')) node.onclick = () => {
+    state.course = node.dataset.course;
+    state.theme = 'all';
+    renderCurriculum();
+  };
+  $('theme-filter').onchange = event => {
+    state.theme = event.target.value;
+    renderCurriculum();
+  };
+  renderCurriculum();
+  renderKnowledge();
   const model = { api, canUseModel, modelSettings: () => state.modelSession.requestSettings(), modelBusy: () => state.modelBusy, setModelBusy, setModelStatus, openApiDialog: () => openSettings({ focusApi: true }) };
   games = mountGames(model, { onDelete(id) {
     onlineEndgames?.forgetGame(id);
@@ -484,23 +587,24 @@ async function init(){try{
   onlineEndgames = mountOnlineEndgames({ api, saveGame: games.saveGame, openGame: id => navigate('games', id) });
   mountGameLayout();
   importLab = mountImportLab({
-    ...model, exampleFen: state.puzzles.find(p => p.id === 'ending-ladder-two').fen,
+    ...model, exampleFens: puzzles.importExamples,
     saveGame: games.saveGame, openGame: id => navigate('games', id)
   });
   categoryNavigation = mountCategoryNavigation(navigate);
   document.querySelector('.brand').onclick = event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    navigate('training');
+    navigate(DEFAULT_APP_VIEW);
   };
-  $('puzzle-select').onchange=event=>selectPuzzle(event.target.value);$('next-top').onclick=nextPuzzle;$('reset-button').onclick=()=>selectPuzzle(state.current.id);$('hint-button').onclick=hint;$('lesson-button').onclick=lesson;$('ai-button').onclick=aiCoach;$('engine-button').onclick=engine;
-  $('next-button').onclick = () => { nextPuzzle(); navigate('training'); };
+  $('training-back').onclick=()=>navigate('training');
+  $('puzzle-select').onchange=event=>openPuzzle(event.target.value);$('next-top').onclick=nextPuzzle;$('reset-button').onclick=()=>selectPuzzle(state.current.id);$('hint-button').onclick=hint;$('lesson-button').onclick=lesson;$('ai-button').onclick=aiCoach;$('engine-button').onclick=engine;
+  $('next-button').onclick = nextPuzzle;
   $('flip-button').onclick = () => {
     state.flipped = !state.flipped;
     $('flip-button').setAttribute('aria-pressed', String(state.flipped));
     renderBoard();
   };
-  $('export-board-state').onclick = () => download({ app: 'qili-study', coordinates: COORDINATE_SYSTEM, board: serializeBoard(state.positionFen) }, '棋理学伴-结构化棋盘.json');
+  $('export-board-state').onclick = () => download({ app: 'qili-study', coordinates: COORDINATE_SYSTEM, board: serializeBoard(state.positionFen) }, '墨弈-结构化棋盘.json');
   $('settings-button').onclick = () => openSettings();
   $('apply-api-button').onclick=()=>{if(!state.modelBusy)applyApiSettings();};
   $('test-api-button').onclick=testApiConnection;
@@ -519,12 +623,14 @@ async function init(){try{
   for(const id of ['api-key-input','model-select','api-remember'])$(id).addEventListener('input',()=>{$('api-test-status').dataset.state='idle';$('api-test-status').textContent='设置已修改，尚未应用或测试。';});
   $('settings-dialog').addEventListener('close',()=>{$('api-key-input').value='';});
   $('engine-status').onclick = $('settings-button').onclick;
-  $('export-button').onclick=async()=>{try{await refreshRecords();download({app:'qili-study',version:1,exportedAt:new Date().toISOString(),records:state.records},'棋理学伴-学习记录.json');}catch{toast('记录读取失败，请刷新页面后重试导出。');}};
-  $('import-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100000)throw new Error('记录文件不能超过 100 KB。');const data=JSON.parse(await file.text());if(data.app!=='qili-study'||data.version!==1)throw new Error('这不是受支持的棋理学伴记录。');const imported=sanitizeRecords(data.records);if(!confirm('将导入记录合并到本机；同一题以导入记录为准。是否继续？'))return;if(learningStore){await learningStore.importRecords(imported);await refreshRecords();signalRecordsChanged();$('data-status').textContent='记录已导入并保存。';}else{state.records={...state.records,...imported};updateStats();$('data-status').textContent='记录已导入当前页面，持久保存不可用，请保留导出备份。';}}catch(error){$('data-status').textContent=error.message;}finally{event.target.value='';}};
-  view(viewFromHash(location.hash) ?? 'training', false);
+  $('export-button').onclick=async()=>{try{await refreshRecords();download({app:'qili-study',version:1,exportedAt:new Date().toISOString(),records:state.records},'墨弈-学习记录.json');}catch{toast('记录读取失败，请刷新页面后重试导出。');}};
+  $('import-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100000)throw new Error('记录文件不能超过 100 KB。');const data=JSON.parse(await file.text());if(data.app!=='qili-study'||data.version!==1)throw new Error('这不是受支持的墨弈记录。');const imported=sanitizeRecords(data.records);if(!confirm('将导入记录合并到本机；同一题以导入记录为准。是否继续？'))return;if(learningStore){await learningStore.importRecords(imported);await refreshRecords();signalRecordsChanged();$('data-status').textContent='记录已导入并保存。';}else{state.records={...state.records,...imported};updateStats();$('data-status').textContent='记录已导入当前页面，持久保存不可用，请保留导出备份。';}}catch(error){$('data-status').textContent=error.message;}finally{event.target.value='';}};
+  view(viewFromHash(location.hash) ?? DEFAULT_APP_VIEW, false, trainingPuzzleFromHash(location.hash));
+  refreshModelControls();
   window.addEventListener('popstate', syncViewFromUrl);
   window.addEventListener('hashchange', syncViewFromUrl);
 }catch(error){feedback(`初始化失败：${error.message}`,'error');toast('加载失败，请确认本地服务正在运行并刷新页面。');}
 finally { document.documentElement.classList.remove('route-pending'); }
 }
+mountBackgroundPreference();
 init();

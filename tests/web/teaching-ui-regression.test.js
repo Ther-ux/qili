@@ -34,6 +34,8 @@ async function page(t, provider, { stored = [] } = {}) {
   async function until(predicate){for(let i=0;i<200;i++){if(predicate())return;await new Promise(resolve=>saved.setTimeout(resolve,20));}assert.fail('Page operation timed out');}
   await import(`../../public/app.js?teaching-regression=${++pageNumber}`);
   await until(()=>Boolean($('position-example').onclick));
+  $('training-nodes').querySelector('[data-puzzle-id="rook-line"]').click();
+  $('training-start').click();
   return {dom,$,until,apply(){ $('api-key-input').value=`mock-ui-only-${pageNumber}`;$('apply-api-button').onclick(); },
     select(id){$('puzzle-select').value=id;$('puzzle-select').onchange({target:$('puzzle-select')});},
     move(from,to){for(const square of [from,to])$('chessboard').querySelector(`[data-square="${square}"]`).dispatchEvent(new dom.window.MouseEvent('click'));}};
@@ -141,6 +143,8 @@ test('a structurally failed AI request reveals no answer and does not remove ind
   assert.equal($('model-status').dataset.state,'error');
   move('a1','a7');await until(()=>$('feedback').textContent.includes('本次为'));
   assert.match($('feedback').textContent,/本次为独立完成/);assert.match($('complete-count').textContent,/1 \/ 20/);
+  const stamp = $('training-nodes').querySelector('[data-puzzle-id="rook-line"] .ink-stamp');
+  assert.equal(stamp.hasAttribute('hidden'), false);
 });
 
 test('local replay never changes the exercise board and previously viewed answers remain assisted after an AI failure',async t=>{
@@ -156,6 +160,8 @@ test('local replay never changes the exercise board and previously viewed answer
   assert.match($('ai-caption').textContent,/本地提示、解法回放与训练仍可使用/);assert.ok(!$('ai-caption').textContent.includes('教案'));
   move('a1','a7');await until(()=>$('feedback').textContent.includes('本次为'));
   assert.match($('feedback').textContent,/本次为提示后完成/);assert.match($('complete-count').textContent,/0 \/ 20/);
+  const stamp = $('training-nodes').querySelector('[data-puzzle-id="rook-line"] .ink-stamp');
+  assert.equal(stamp.hasAttribute('hidden'), false);
 });
 
 test('sandbox calls synchronize pending, failure, advisory success and success in training and saved-game explanations',async t=>{
@@ -251,7 +257,7 @@ test('remembered API settings restore blank inputs and require an explicit reque
   assert.equal($('model-call-status').hidden, true);
 });
 
-test('connection and data settings contain learning records and all API controls in one dialog', async t => {
+test('general settings group appearance, learning records and API controls in one dialog', async t => {
   const { $, dom } = await page(t, async () => assert.fail('Opening settings must not call the model'));
   assert.equal(dom.window.document.querySelector('[data-view="evaluation"]'), null);
   assert.equal($('view-evaluation'), null);
@@ -260,13 +266,36 @@ test('connection and data settings contain learning records and all API controls
   dialog.showModal = () => { dialog.setAttribute('open', ''); };
   $('settings-button').onclick();
   assert.equal(dialog.open, true);
-  for (const id of ['export-button', 'import-file', 'api-key-input', 'model-select', 'api-remember', 'test-api-button', 'api-test-status']) {
+  assert.equal($('settings-title').textContent, '通用设置');
+  assert.equal($('settings-button').textContent.trim(), '通用设置');
+  assert.equal($('background-images').checked, true);
+  assert.equal(dom.window.document.documentElement.hasAttribute('data-background-images-off'), false);
+  for (const id of ['background-images', 'export-button', 'import-file', 'api-key-input', 'model-select', 'api-remember', 'test-api-button', 'api-test-status']) {
     assert.ok(dialog.contains($(id)), id);
   }
   assert.equal(dom.window.document.querySelectorAll('dialog[open]').length, 1);
   $('api-key-input').value = 'typed-not-applied';
   dialog.dispatchEvent(new dom.window.Event('close'));
   assert.equal($('api-key-input').value, '');
+});
+
+test('the background switch restores the saved preference and applies changes immediately', async t => {
+  const preference = 'qili-background-images';
+  const { $, dom } = await page(t, async () => assert.fail('Appearance changes should not call the model'), {
+    stored: [[preference, 'off']]
+  });
+  const root = dom.window.document.documentElement;
+  const toggle = $('background-images');
+  assert.equal(toggle.checked, false);
+  assert.equal(root.hasAttribute('data-background-images-off'), true);
+  toggle.click();
+  assert.equal(toggle.checked, true);
+  assert.equal(root.hasAttribute('data-background-images-off'), false);
+  assert.equal(dom.window.localStorage.getItem(preference), null);
+  toggle.click();
+  assert.equal(toggle.checked, false);
+  assert.equal(root.hasAttribute('data-background-images-off'), true);
+  assert.equal(dom.window.localStorage.getItem(preference), 'off');
 });
 
 test('global notices expire after five seconds and replace the previous timer', async t => {

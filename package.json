@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "棋理学伴：象棋战术练习、证据讲解与错题重练",
+  "description": "墨弈：象棋战术练习、证据讲解与错题重练",
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test \"tests/*/*.test.js\"",

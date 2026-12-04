@@ -1,7 +1,7 @@
-import { APP_PATH, LANDING_PATH, isAppPath, viewFromHash } from '../navigation.js';
+import { APP_PATH, DEFAULT_APP_VIEW, LANDING_PATH, isAppPath, viewFromHash } from '../navigation.js';
 
-const LANDING_TITLE = '棋理学伴 · 中国象棋 3D 导览';
-const APP_TITLE = '棋理学伴 · 象棋练习与复盘';
+const LANDING_TITLE = '墨弈 · 中国象棋 3D 导览';
+const APP_TITLE = '墨弈 · 象棋练习与复盘';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -32,7 +32,7 @@ function buildLaunchSection(parent, { onLaunch }) {
 
   const label = el('span', 'portal-cta__label');
   label.append(
-    document.createTextNode('进入棋理学伴 · ENTER STUDIO '),
+    document.createTextNode('进入墨弈 · ENTER STUDIO '),
     el('span', 'portal-cta__arrow', '→')
   );
   cta.append(label);
@@ -117,15 +117,26 @@ function initLandingPortal() {
   }
 
   function enterAppUrl() {
-    const activeView = document.querySelector('.nav-item.active')?.dataset.view || 'training';
-    history.pushState(null, '', `${APP_PATH}#${activeView}`);
+    history.pushState(null, '', `${APP_PATH}#${DEFAULT_APP_VIEW}`);
     document.title = APP_TITLE;
-    loadApp();
+    void loadApp().then(app => app.syncViewFromUrl());
+  }
+
+  function finishLaunch() {
+    closeLanding();
+    if (location.hash === `#${DEFAULT_APP_VIEW}`) {
+      document.querySelector('.category-nav button')?.focus({ preventScroll: true });
+    }
   }
 
   function launch() {
     if (splitting || !overlay) return;
     splitting = true;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      enterAppUrl();
+      finishLaunch();
+      return;
+    }
 
     const mainEl = overlay.querySelector('.landing-main');
     const scrollTop = overlay.scrollTop;
@@ -136,7 +147,7 @@ function initLandingPortal() {
     enterAppUrl();
 
     if (!leftSnapshot || !rightSnapshot) {
-      closeLanding();
+      finishLaunch();
       return;
     }
 
@@ -161,16 +172,13 @@ function initLandingPortal() {
     splitOverlay.append(leftDoor, rightDoor, leftSeam, rightSeam);
     document.body.append(splitOverlay);
 
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     requestAnimationFrame(() => {
       splitOverlay?.classList.add('is-seamed');
     });
     timers.push(window.setTimeout(() => {
       splitOverlay?.classList.add('is-open');
-    }, reducedMotion ? 40 : 260));
-    timers.push(window.setTimeout(() => {
-      closeLanding();
-    }, reducedMotion ? 260 : 1850));
+    }, 75));
+    timers.push(window.setTimeout(finishLaunch, 630));
   }
 
   function openLanding() {
@@ -183,7 +191,7 @@ function initLandingPortal() {
     overlay = el('div', 'landing-overlay');
     overlay.id = 'landing-overlay';
     overlay.setAttribute('role', 'region');
-    overlay.setAttribute('aria-label', '棋理学伴开场展示');
+    overlay.setAttribute('aria-label', '墨弈开场展示');
 
     const main = el('div', 'landing-main');
     overlay.append(main);
@@ -204,13 +212,13 @@ function initLandingPortal() {
   }
 
   function loadApp() {
-    appModule ??= import('../app.js?v=routes');
+    return appModule ??= import('../app.js?v=welcome');
   }
 
   function syncSurface() {
     const { pathname, search, hash } = location;
     const view = viewFromHash(hash);
-    const legacySubview = view && view !== 'training';
+    const legacySubview = view && hash !== '#training';
     if (hash === '#landing' || (!isAppPath(pathname) && !legacySubview)) {
       if (pathname !== LANDING_PATH || hash) {
         history.replaceState(null, '', `${LANDING_PATH}${search}`);
@@ -219,7 +227,7 @@ function initLandingPortal() {
       return;
     }
 
-    const appHash = `#${view ?? 'training'}`;
+    const appHash = view ? hash : `#${DEFAULT_APP_VIEW}`;
     if (pathname !== APP_PATH || hash !== appHash) {
       history.replaceState(null, '', `${APP_PATH}${search}${appHash}`);
     }
