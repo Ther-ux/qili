@@ -26,40 +26,60 @@ export function validatePV(fen, tokens) {
   return moves;
 }
 
-async function acquire() {
+async function acquire(signal) {
+  signal?.throwIfAborted();
   if (running < 1) { running++; return; }
   if (waiting.length >= 3) throw Object.assign(new Error('引擎忙，请稍后再试。'), { status: 429 });
-  await new Promise(resolve => waiting.push(resolve));
+  await new Promise((resolve, reject) => {
+    const start = () => {
+      signal?.removeEventListener('abort', cancel);
+      resolve();
+    };
+    const cancel = () => {
+      waiting.splice(waiting.indexOf(start), 1);
+      reject(signal.reason);
+    };
+    waiting.push(start);
+    signal?.addEventListener('abort', cancel, { once: true });
+  });
 }
 function release() { if (waiting.length) waiting.shift()(); else running--; }
 
-export async function analyze(fen, moveTime = 600) {
+export async function analyze(fen, moveTime = 600, { signal } = {}) {
   checkedPosition(fen);
   if (!engineAvailable()) throw Object.assign(new Error('棋力引擎尚未就绪，请运行准备脚本。'), { status: 503 });
-  await acquire();
-  try { return await runEngine(fen, Math.max(100, Math.min(1200, moveTime))); }
+  await acquire(signal);
+  try { return await runEngine(fen, Math.max(100, Math.min(1200, moveTime)), { signal }); }
   finally { release(); }
 }
 
-export async function analyzeCandidates(fen, candidates = [], moveTime = 220) {
+export async function analyzeCandidates(fen, candidates = [], moveTime = 220, { signal } = {}) {
   const {board,turn}=checkedPosition(fen),legal=generateLegalMoves(board,turn).map(moveToUci);
   if(!Array.isArray(candidates)||candidates.length>4||candidates.some(m=>!legal.includes(m)))throw Object.assign(new Error('待比较着法必须是当前局面的合法走法。'),{status:400});
   if(!engineAvailable())throw Object.assign(new Error('棋力引擎尚未就绪。'),{status:503});
-  await acquire();
-  try{return await runEngine(fen,Math.max(100,Math.min(600,moveTime)),{searchMoves:[...new Set(candidates)],multiPv:Math.min(4,candidates.length||3,legal.length)});}
+  await acquire(signal);
+  try {
+    return await runEngine(fen, Math.max(100, Math.min(600, moveTime)), {
+      searchMoves: [...new Set(candidates)], multiPv: Math.min(4, candidates.length || 3, legal.length), signal
+    });
+  }
   finally{release();}
 }
 
-function runEngine(fen, moveTime, {searchMoves=[],multiPv=1}={}) {
+function runEngine(fen, moveTime, { searchMoves = [], multiPv = 1, signal } = {}) {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     // Each analysis gets its own process: no cross-user board or broadcast state.
     const child = spawn(ENGINE_PATH, [], { cwd: path.dirname(ENGINE_PATH), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     const lines = createInterface({ input: child.stdout });
     let result = {}, settled = false, stderr = ''; const frames=new Map(); let completedFrame=[];
     const timer = setTimeout(() => finish(new Error('引擎分析超时。')), 12000);
     const send = command => { if (!child.stdin.destroyed) child.stdin.write(`${command}\n`); };
+    const cancel = () => finish(new Error('引擎请求已取消。'));
+    signal?.addEventListener('abort', cancel, { once: true });
     function finish(error, value) {
       if (settled) return;
+      signal?.removeEventListener('abort', cancel);
       settled = true; clearTimeout(timer); lines.close(); child.kill();
       if (error) reject(Object.assign(error, { status: 503 })); else resolve(value);
     }

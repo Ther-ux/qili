@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createApp } from '../../server.js';
 import { engineAvailable } from '../../src/analysis/engine.js';
+import { findPuzzle } from '../../src/training/puzzles.js';
+import { applyMove, boardToFen, generateLegalMoves, moveToUci, opposite, parseFen, START_FEN, uciToMove } from '../../public/vendor/xiangqi.js';
 
 // Unit tests never inherit real model credentials or make billable requests.
 delete process.env.LLM_API_KEY;
@@ -14,7 +16,15 @@ delete process.env.LLM_MODEL;
 async function withServer(run,options={}) {const server=createApp(options);server.listen(0,'127.0.0.1');await once(server,'listening');const base=`http://127.0.0.1:${server.address().port}`;try{await run(base);}finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}}
 const post=(base,path,data,headers={})=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)});
 test('health, assets, curriculum, and legal attempt work over HTTP',()=>withServer(async base=>{
-  assert.equal((await fetch(base+'/')).status,200);assert.equal((await fetch(base+'/app')).status,200);assert.equal((await fetch(base+'/app.js')).status,200);assert.equal((await fetch(base+'/api/health')).status,200);
+  for (const route of ['/', '/app', '/app/', '/app#training', '/app#games']) {
+    const page = await fetch(base + route, { redirect: 'error' });
+    assert.equal(page.status, 200, route);
+    assert.match(page.headers.get('content-type'), /^text\/html/);
+    const html = await page.text();
+    assert.match(html, /class="route-pending"/);
+    assert.match(html, /src="\/landing\/landing\.js\?/);
+  }
+  assert.equal((await fetch(base+'/app.js')).status,200);assert.equal((await fetch(base+'/api/health')).status,200);
   const curriculum=await(await fetch(base+'/api/puzzles')).json();assert.equal(curriculum.puzzles.length,20);assert.equal(curriculum.puzzles[0].canonical,undefined);
   const response=await post(base,'/api/attempt',{id:'rook-line',move:'a1a7'});assert.equal(response.status,200);assert.equal((await response.json()).correct,true);
 }));
@@ -27,6 +37,63 @@ test('invalid data, paths, methods and cross-origin requests fail safely',()=>wi
   assert.equal((await fetch(base+'/',{method:'DELETE'})).status,405);
   assert.equal((await post(base,'/api/attempt',{id:'rook-line',huge:'x'.repeat(20000)})).status,413);
 }));
+const opponentRoute = '/api/games/opponent-move';
+
+test('opponent validates positions, restricts candidates, and uses the configured thinking times', async () => {
+  const calls = [];
+  const top = ['a3a4', 'c3c4', 'e3e4'];
+  const options = {
+    engineReady: () => true,
+    engineAnalyze: async (fen, time) => {
+      calls.push(time);
+      return { bestMove: time === 1200 ? 'invalid' : top[0] };
+    },
+    engineCompare: async (fen, candidates, time) => {
+      assert.deepEqual(candidates, []);
+      calls.push(time);
+      return { bestMove: top[0], variations: top.map(move => ({ move })) };
+    },
+    fetchImpl: async () => assert.fail('The opponent must not call the model')
+  };
+  await withServer(async base => {
+    const play = (difficulty, fen = START_FEN) => post(base, opponentRoute, { fen, difficulty });
+    assert.equal((await play('unknown')).status, 400);
+    assert.equal((await play('standard', 'bad')).status, 400);
+    const ending = parseFen(findPuzzle('cannon-mate').fen);
+    const terminal = boardToFen(applyMove(ending.board, uciToMove('d7c7')), 'b');
+    assert.equal((await play('standard', terminal)).status, 409);
+    assert.ok(top.includes((await (await play('beginner')).json()).move));
+    assert.deepEqual(await (await play('standard')).json(), { move: top[0] });
+    assert.equal((await play('challenge')).status, 503);
+    assert.deepEqual(calls, [200, 600, 1200]);
+  }, options);
+  await withServer(async base => {
+    const response = await post(base, opponentRoute, { fen: START_FEN, difficulty: 'beginner' });
+    assert.deepEqual(await response.json(), { move: top[0] });
+  }, { ...options, engineCompare: async () => ({
+    bestMove: top[0], variations: [{ move: 'invalid' }, { move: top[1] }, { move: top[2] }]
+  }) });
+  await withServer(async base => {
+    assert.equal((await post(base, opponentRoute, { fen: START_FEN, difficulty: 'standard' })).status, 503);
+  }, { engineReady: () => false });
+});
+
+test('real Pikafish responds legally at all difficulties for either side', { skip: !engineAvailable() }, () =>
+  withServer(async base => {
+    async function play(fen, difficulty) {
+      const { board, turn } = parseFen(fen);
+      const response = await post(base, opponentRoute, { fen, difficulty });
+      const result = await response.json();
+      assert.equal(response.status, 200, JSON.stringify(result));
+      assert.ok(generateLegalMoves(board, turn).some(move => moveToUci(move) === result.move));
+      return boardToFen(applyMove(board, uciToMove(result.move)), opposite(turn));
+    }
+    const blackTurn = await play(START_FEN, 'beginner');
+    await play(blackTurn, 'standard');
+    const blackFirst = '4k4/9/9/4p4/9/4P4/9/9/9/4K4 b - - 0 1';
+    await play(blackFirst, 'challenge');
+  }));
+
 test('a retired access token setting does not block same-origin requests',async()=>{
   const old = process.env.APP_ACCESS_TOKEN;
   process.env.APP_ACCESS_TOKEN = 'test-stale-setting';

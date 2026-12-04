@@ -12,7 +12,7 @@ export function mountOnlineEndgames({ api, saveGame, openGame }) {
     byId('turn').textContent = puzzle.turn === 'w' ? '红方先行' : '黑方先行';
     byId('preview').hidden = false;
     status.textContent = `共 ${puzzles.length} 局 · 当前局面 ${puzzle.pieceCount} 枚棋子`;
-    save.textContent = imported.has(puzzle.fen) ? '打开已导入的对局' : '导入到我的对局';
+    save.textContent = imported.has(puzzle.fen) ? '打开已导入的对局' : '导入到对局练习';
   }
 
   async function load() {

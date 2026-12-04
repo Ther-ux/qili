@@ -72,7 +72,7 @@ function drawSquare(piece, { last, hint, selected, legal }, stoneId) {
   return content;
 }
 
-export function mountTrainingBoard(root, { onSquare, onCancel, fourSidedCoordinates = false }) {
+export function mountTrainingBoard(root, { onSquare, onCancel, fourSidedCoordinates = false, destinationLabel = '合法落点' }) {
   const defs = svg('defs', {});
   const stoneId = root.id === 'chessboard' ? 'stone' : root.id + '-stone';
   const gradient = svg('radialGradient', { id: stoneId, cx: '.38', cy: '.28', r: '.8' });
@@ -161,7 +161,7 @@ export function mountTrainingBoard(root, { onSquare, onCancel, fourSidedCoordina
       cell.previous = appearance;
       const red = pieceSide(piece) === 'w';
       const name = piece === '.' ? '空位' : `${red ? '红' : '黑'}${pieceName(piece)}`;
-      node.setAttribute('aria-label', `${name} ${square}${marks.legal ? '，合法落点' : ''}`);
+      node.setAttribute('aria-label', `${name} ${square}${marks.legal ? '，' + destinationLabel : ''}`);
       if (selectable) node.setAttribute('aria-pressed', String(marks.selected));
       else node.removeAttribute('aria-pressed');
       content.replaceChildren(...drawSquare(piece, marks, stoneId));
