@@ -18,13 +18,6 @@
 
 ::selection { background: #e3e8d9; color: #203d30; }
 
-.sidebar {
-  --sidebar-glass: rgb(246 242 229 / 84%);
-  --sidebar-divider: rgb(108 113 91 / 25%);
-  padding-top: var(--space-3);
-  border-right: 1px solid var(--sidebar-divider);
-  color: var(--ink);
-}
 .brand { padding: 2px 0; }
 .brand img { width: 136px; }
 .sidebar .nav-label, .local-note { display: none; }
@@ -46,20 +39,13 @@
   padding: 8px 12px;
   border: 0;
   border-radius: 0;
-  color: #414c41;
   font-size: 14px;
 }
 .sidebar .nav-item { grid-template-columns: 20px minmax(0, 1fr) 9px; }
 .sidebar .nav-item + .nav-item, .sidebar .sidebar-utilities button + button { border-top: 1px solid var(--sidebar-divider); }
 .sidebar :is(.nav-item, .settings-link, .landing-return-link) > span { color: inherit; display: inline-flex; justify-content: center; }
 .sidebar .nav-item::after { margin: 0; justify-self: end; }
-.sidebar :is(.nav-item, .settings-link, .landing-return-link):is(:hover, [aria-expanded="true"]) {
-  background: #e5e8dc;
-  color: var(--ink);
-}
 .sidebar :is(.nav-item, .settings-link, .landing-return-link):focus-visible { outline-offset: -3px; }
-.sidebar .nav-item.active { background: var(--green); color: #fff; }
-.sidebar .nav-item.active::before { display: none; }
 
 .topbar { min-height: 40px; justify-content: space-between; background: transparent; padding-block: 4px; }
 .breadcrumb > span, body:not(:has(#view-games:not([hidden]) #game-picker[inert])) .breadcrumb { visibility: hidden; }

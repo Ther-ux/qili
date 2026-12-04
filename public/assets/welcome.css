@@ -39,9 +39,6 @@ body:has(#view-welcome:not([hidden])) :is(.topbar, main > footer, #model-call-st
   pointer-events: none;
 }
 @media (max-width: 900px) {
-  body:has(#view-welcome:not([hidden])) .sidebar {
-    position: relative;
-  }
   .app-page-turn { inset-inline-start: 0; }
 }
 @media (orientation: portrait) and (max-width: 900px) {
