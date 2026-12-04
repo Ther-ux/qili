@@ -22,6 +22,7 @@ window.addEventListener('pageshow', () => { if (pageRequests.signal.aborted) pag
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'qili-study-v1';
+const BACKGROUND_IMAGES_KEY = 'qili-background-images';
 const NOTICE_DURATION_MS = 5000;
 const state = { puzzles: [], knowledge: [], health: {}, current: null, board: null, selected: null, legal: [], flipped: false, hints: 0, assisted: false, solved: false, pending: false, generation: 0, lastMove: null, hintMove: null, records: {}, modelSession: null, modelBusy: false, history: [], course: 'all', theme: 'all' };
 let onlineEndgames, categoryNavigation;
@@ -173,6 +174,19 @@ function syncApiSummary() {
   $('api-active-summary').textContent = `当前：${modelSummaryText()}${canUseModel() ? '' : '（尚未填写密钥）'}`;
   $('api-key-input').placeholder = summary.hasSessionKey ? '已设置密钥，留空可继续使用，输入新值可替换' : '在此粘贴 DeepSeek API Key';
   refreshModelControls();
+}
+function mountBackgroundPreference() {
+  const toggle = $('background-images');
+  const root = document.documentElement;
+  try { toggle.checked = localStorage.getItem(BACKGROUND_IMAGES_KEY) !== 'off'; } catch {}
+  root.toggleAttribute('data-background-images-off', !toggle.checked);
+  toggle.addEventListener('change', () => {
+    root.toggleAttribute('data-background-images-off', !toggle.checked);
+    try {
+      if (toggle.checked) localStorage.removeItem(BACKGROUND_IMAGES_KEY);
+      else localStorage.setItem(BACKGROUND_IMAGES_KEY, 'off');
+    } catch {}
+  });
 }
 function openSettings({ focusApi = false } = {}) {
   const summary = state.modelSession.summary();
@@ -501,7 +515,8 @@ async function init(){try{
   $('engine-status').textContent=health.engine?'Pikafish 已就绪':'引擎未配置';$('engine-status').className=health.engine?'ready':'offline';
   resetTrainingAiCaption();
   syncApiSummary();
-  setModelStatus('idle', canUseModel() ? '已恢复本浏览器记住的 API 设置。' : '请在「连接与数据设置」中配置 API Key。');
+  setModelStatus('idle', canUseModel() ? '已恢复本浏览器记住的 API 设置。' : '请在「通用设置」中配置 API Key。');
+  $('settings-status').dataset.state = health.engine ? 'ready' : 'offline';
   $('settings-status').textContent=`${health.engine?'引擎文件已就绪':'引擎文件未就绪'}`;
   trainingPicker = mountInkPicker({ onOpen: openPuzzle });
   trainingPicker.setRecords(state.records);
@@ -569,4 +584,5 @@ async function init(){try{
 }catch(error){feedback(`初始化失败：${error.message}`,'error');toast('加载失败，请确认本地服务正在运行并刷新页面。');}
 finally { document.documentElement.classList.remove('route-pending'); }
 }
+mountBackgroundPreference();
 init();

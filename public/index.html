@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/training/ink-picker.css">
   <link rel="stylesheet" href="/assets/welcome.css">
   <link rel="stylesheet" href="/assets/module-backgrounds.css">
+  <link rel="stylesheet" href="/assets/settings.css">
   <link rel="stylesheet" href="/landing/landing.css?v=routes">
 </head>
 <body>
@@ -24,7 +25,7 @@
     </nav>
     <div class="sidebar-utilities">
       <button class="landing-return-link" id="landing-return-button" type="button"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="6.5"/><path d="M10 6.8v6.4M6.8 10h6.4"/></svg></span> 开场导览</button>
-      <button class="settings-link" id="settings-button" aria-haspopup="dialog"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h5m3 0h6M3 14h9m3 0h2 M8 4v4m5 4v4"/></svg></span> 连接与数据设置</button>
+      <button class="settings-link" id="settings-button" type="button" aria-haspopup="dialog" aria-controls="settings-dialog"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h5m3 0h6M3 14h9m3 0h2 M8 4v4m5 4v4"/></svg></span> 通用设置</button>
     </div>
     <div class="local-note"><span class="dot"></span> 学习记录保存在本机</div>
   </aside>
@@ -465,32 +466,60 @@
     </main>
   </div>
   <dialog id="settings-dialog" aria-labelledby="settings-title">
-    <form method="dialog"><button class="dialog-close" aria-label="关闭设置">×</button></form>
-    <h2 id="settings-title">连接与数据设置</h2>
-    <p class="muted small" id="settings-status"></p>
-    <section aria-labelledby="learning-data-heading">
-      <h3 id="learning-data-heading">我的学习记录</h3>
-      <p class="caption">记录保存在本机浏览器。</p>
-      <div class="coach-actions">
-        <button id="export-button" class="button secondary">导出记录</button>
-        <label class="button secondary file-label">导入记录<input id="import-file" type="file" accept="application/json,.json" hidden></label>
+    <header class="settings-header">
+      <div>
+        <h2 id="settings-title">通用设置</h2>
+        <p class="settings-engine" id="settings-status"></p>
       </div>
-      <p id="data-status" role="status" class="caption"></p>
-    </section>
-    <hr>
-    <section class="api-settings" aria-labelledby="api-settings-heading">
-      <h3 id="api-settings-heading">API 设置</h3>
-      <p id="api-active-summary" class="small muted"></p>
-      <label class="field-label" for="api-key-input">API Key</label>
-      <input id="api-key-input" class="api-field" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="api-security-note" placeholder="在此粘贴 DeepSeek API Key">
-      <label class="field-label" for="model-select">模型</label>
-      <select id="model-select" class="api-field"><option value="deepseek-flash" selected>deepseek-flash（默认）</option><option value="deepseek-v4-pro">deepseek-v4-pro</option></select>
-      <label class="import-check"><input id="api-remember" type="checkbox" aria-describedby="api-security-note">在此浏览器记住 API Key 与模型</label>
-      <p id="api-security-note" class="caption">默认只在当前页面使用。勾选并应用后，密钥保存在此浏览器的网站数据中，刷新或重开页面时自动恢复。请在自己的浏览器中使用记忆功能。</p>
-      <div class="api-actions"><button id="apply-api-button" class="button secondary">应用设置</button><button id="test-api-button" class="button primary">应用并测试连接</button><button id="clear-api-button" class="text-button">清除密钥并停用</button></div>
-      <div id="api-test-status" class="api-test-status" role="status" aria-live="polite" data-state="idle">尚未测试。测试会向所选模型发送一次短请求，可能产生 API 费用。</div>
-      <a href="https://api-docs.deepseek.com/" target="_blank" rel="noreferrer">DeepSeek 官方接口说明 ↗</a>
-    </section>
+      <form method="dialog"><button class="icon-button settings-close" type="submit" aria-label="关闭设置" autofocus>×</button></form>
+    </header>
+    <div class="settings-content">
+      <section class="settings-card" aria-labelledby="appearance-settings-heading">
+        <h3 id="appearance-settings-heading">外观</h3>
+        <label class="settings-switch-row">
+          <span>
+            <strong id="background-images-label">背景图片</strong>
+            <span class="caption" id="background-images-note">显示开屏页和各模块的水墨背景。</span>
+          </span>
+          <span class="settings-switch">
+            <input id="background-images" type="checkbox" role="switch" aria-labelledby="background-images-label" aria-describedby="background-images-note" checked>
+            <span aria-hidden="true"></span>
+          </span>
+        </label>
+      </section>
+      <section class="settings-card" aria-labelledby="learning-data-heading">
+        <h3 id="learning-data-heading">我的学习记录</h3>
+        <p class="caption">记录保存在本机浏览器。</p>
+        <div class="settings-actions">
+          <button id="export-button" class="button secondary" type="button">导出记录</button>
+          <label class="button secondary settings-file">导入记录<input id="import-file" type="file" accept="application/json,.json"></label>
+        </div>
+        <p id="data-status" role="status" class="caption"></p>
+      </section>
+      <section class="settings-card" aria-labelledby="api-settings-heading">
+        <h3 id="api-settings-heading">API 设置</h3>
+        <p id="api-active-summary" class="caption"></p>
+        <div class="settings-fields">
+          <label for="api-key-input">API Key
+            <input id="api-key-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="api-security-note" placeholder="在此粘贴 DeepSeek API Key">
+          </label>
+          <label for="model-select">模型
+            <select id="model-select"><option value="deepseek-flash" selected>deepseek-flash（默认）</option><option value="deepseek-v4-pro">deepseek-v4-pro</option></select>
+          </label>
+        </div>
+        <label class="settings-remember"><input id="api-remember" type="checkbox" aria-describedby="api-security-note">在此浏览器记住 API Key 与模型</label>
+        <p id="api-security-note" class="caption">默认只在当前页面使用。勾选并应用后，密钥和模型会保存在此浏览器，刷新或重开页面时自动恢复。请仅在自己的浏览器中使用。</p>
+        <div class="settings-actions">
+          <button id="apply-api-button" class="button secondary" type="button">应用设置</button>
+          <button id="test-api-button" class="button primary" type="button">应用并测试连接</button>
+        </div>
+        <div id="api-test-status" class="api-test-status" role="status" aria-live="polite" data-state="idle">尚未测试。测试会向所选模型发送一次短请求，可能产生 API 费用。</div>
+        <div class="settings-api-links">
+          <button id="clear-api-button" class="text-button" type="button">清除密钥并停用</button>
+          <a href="https://api-docs.deepseek.com/" target="_blank" rel="noreferrer">DeepSeek 官方接口说明 ↗</a>
+        </div>
+      </section>
+    </div>
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="/landing/landing.js?v=welcome"></script>

@@ -219,7 +219,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
   $('position-recognize').onclick=async()=>{
     if(pending||modelBusy()||!image||!$('position-image-consent').checked)return;
     if(!canUseModel()){openApiDialog();return;}
-    const settings=modelSettings();if(settings.model!=='deepseek-flash'){status('图片识别需要 deepseek-flash，请在「连接与数据设置」中切换模型。','error');openApiDialog();return;}
+    const settings=modelSettings();if(settings.model!=='deepseek-flash'){status('图片识别需要 deepseek-flash，请在「通用设置」中切换模型。','error');openApiDialog();return;}
     if(!gridReady)return;
     const startedFromButton = pageDocument.activeElement === $('position-recognize');
     pending = recognizing = true;

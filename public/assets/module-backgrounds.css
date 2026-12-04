@@ -37,7 +37,7 @@ body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #vie
   isolation: isolate;
 }
 
-body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
+:root:not([data-background-images-off]) body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
   content: "";
   position: fixed;
   z-index: -1;
@@ -48,7 +48,7 @@ body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #vie
 }
 
 @media (orientation: portrait) and (max-width: 900px) {
-  body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
+  :root:not([data-background-images-off]) body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
     background-image: var(--module-portrait);
   }
 }

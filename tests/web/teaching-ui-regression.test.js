@@ -257,7 +257,7 @@ test('remembered API settings restore blank inputs and require an explicit reque
   assert.equal($('model-call-status').hidden, true);
 });
 
-test('connection and data settings contain learning records and all API controls in one dialog', async t => {
+test('general settings group appearance, learning records and API controls in one dialog', async t => {
   const { $, dom } = await page(t, async () => assert.fail('Opening settings must not call the model'));
   assert.equal(dom.window.document.querySelector('[data-view="evaluation"]'), null);
   assert.equal($('view-evaluation'), null);
@@ -266,13 +266,36 @@ test('connection and data settings contain learning records and all API controls
   dialog.showModal = () => { dialog.setAttribute('open', ''); };
   $('settings-button').onclick();
   assert.equal(dialog.open, true);
-  for (const id of ['export-button', 'import-file', 'api-key-input', 'model-select', 'api-remember', 'test-api-button', 'api-test-status']) {
+  assert.equal($('settings-title').textContent, '通用设置');
+  assert.equal($('settings-button').textContent.trim(), '通用设置');
+  assert.equal($('background-images').checked, true);
+  assert.equal(dom.window.document.documentElement.hasAttribute('data-background-images-off'), false);
+  for (const id of ['background-images', 'export-button', 'import-file', 'api-key-input', 'model-select', 'api-remember', 'test-api-button', 'api-test-status']) {
     assert.ok(dialog.contains($(id)), id);
   }
   assert.equal(dom.window.document.querySelectorAll('dialog[open]').length, 1);
   $('api-key-input').value = 'typed-not-applied';
   dialog.dispatchEvent(new dom.window.Event('close'));
   assert.equal($('api-key-input').value, '');
+});
+
+test('the background switch restores the saved preference and applies changes immediately', async t => {
+  const preference = 'qili-background-images';
+  const { $, dom } = await page(t, async () => assert.fail('Appearance changes should not call the model'), {
+    stored: [[preference, 'off']]
+  });
+  const root = dom.window.document.documentElement;
+  const toggle = $('background-images');
+  assert.equal(toggle.checked, false);
+  assert.equal(root.hasAttribute('data-background-images-off'), true);
+  toggle.click();
+  assert.equal(toggle.checked, true);
+  assert.equal(root.hasAttribute('data-background-images-off'), false);
+  assert.equal(dom.window.localStorage.getItem(preference), null);
+  toggle.click();
+  assert.equal(toggle.checked, false);
+  assert.equal(root.hasAttribute('data-background-images-off'), true);
+  assert.equal(dom.window.localStorage.getItem(preference), 'off');
 });
 
 test('global notices expire after five seconds and replace the previous timer', async t => {

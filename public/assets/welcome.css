@@ -22,6 +22,9 @@ body:has(#view-welcome:not([hidden])) :is(.topbar, main > footer, #model-call-st
   object-position: center 56%;
   opacity: var(--art-opacity);
 }
+:root[data-background-images-off] .welcome-art {
+  display: none;
+}
 .welcome-title {
   position: absolute;
   width: 1px;
