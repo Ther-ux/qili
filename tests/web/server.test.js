@@ -26,6 +26,14 @@ test('health, assets, curriculum, and legal attempt work over HTTP',()=>withServ
   }
   assert.equal((await fetch(base+'/app.js')).status,200);assert.equal((await fetch(base+'/api/health')).status,200);
   const curriculum=await(await fetch(base+'/api/puzzles')).json();assert.equal(curriculum.puzzles.length,20);assert.equal(curriculum.puzzles[0].canonical,undefined);
+  assert.ok(curriculum.importExamples.length > 1);
+  const placements = curriculum.importExamples.map(fen => fen.split(' ')[0]);
+  assert.equal(new Set(placements).size, placements.length);
+  for (const fen of curriculum.importExamples) {
+    const result = await post(base, '/api/import/validate', { fen });
+    assert.equal(result.status, 200, fen);
+    assert.equal((await result.json()).status.state, 'playing', fen);
+  }
   const response=await post(base,'/api/attempt',{id:'rook-line',move:'a1a7'});assert.equal(response.status,200);assert.equal((await response.json()).correct,true);
 }));
 test('invalid data, paths, methods and cross-origin requests fail safely',()=>withServer(async base=>{

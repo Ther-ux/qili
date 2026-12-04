@@ -7,11 +7,12 @@ const NS = 'http://www.w3.org/2000/svg';
 function el(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; }
 function svg(tag, attrs) { const node = document.createElementNS(NS, tag); for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value); return node; }
 
-export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, setModelBusy, setModelStatus, openApiDialog, exampleFen, saveGame, openGame }) {
+export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, setModelBusy, setModelStatus, openApiDialog, exampleFens = [], saveGame, openGame }) {
   const pageDocument = document, pageWindow = pageDocument.defaultView, $ = id => pageDocument.getElementById(id);
   let board = createEmptyBoard(), turn = 'w', brush = 'R', image = null, pending = false;
   let lastRecognition = null, imageTitle = '', savedGameId = null, legacyAnalysis = null;
-  let mode = 'start', recognizing = false;
+  let mode = 'start', recognizing = false, choosingImage = false;
+  let lastExampleFen = null;
   const fileInput = $('position-image-file'), dropzone = $('position-dropzone');
   const calibration = $('position-grid-panel'), processing = $('position-processing');
   const gridCanvas = $('position-grid-canvas');
@@ -23,7 +24,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
     if (mode === 'start') return;
     const saved = draftStore.save({
       ...legacyAnalysis, fen: currentFen(), brush, orientation: $('position-orientation').value,
-      confirmed: $('position-confirm').checked, mode, image, imageTitle, savedGameId,
+      confirmed: $('position-confirm').checked, mode, choosingImage, lastExampleFen, image, imageTitle, savedGameId,
       imageName: $('position-image-name').textContent, corners: image ? grid.corners() : null,
       selectedCorners: image ? grid.selectedCorners() : null
     });
@@ -63,14 +64,14 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
     scheduleDraft();
   }
   function showWorkspace() {
-    const editing = mode === 'manual' || mode === 'example' || mode === 'recognized';
+    const editing = !choosingImage && ['manual', 'example', 'recognized'].includes(mode);
     $('position-workspace').dataset.layout = image ? (editing ? 'compare' : 'crop') : (editing ? 'edit' : 'start');
     dropzone.hidden = Boolean(image) || editing;
     $('position-original').hidden = !image;
     $('position-grid-editor').hidden = !image;
     $('position-tools').hidden = !image;
     $('position-edit-select').hidden = Boolean(image) || !editing;
-    $('position-manual').hidden = mode === 'manual';
+    $('position-manual').hidden = editing && mode === 'manual';
     resultPanel.hidden = !editing;
     $('position-result-status').hidden = mode !== 'recognized';
     resultTitle.textContent = { manual: '手动摆棋', example: '核对示例棋局', recognized: '核对棋子' }[mode] || '核对棋子';
@@ -105,6 +106,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
   function refresh() {
     const locked = pending || modelBusy();
     for (const id of ['position-grid-corner','position-grid-x','position-grid-y','position-image-file','position-file-button','position-edit-select','position-replace','position-orientation','position-turn','position-image-consent','position-confirm','position-manual','position-example','position-clear','position-rotate']) $(id).disabled = locked;
+    $('position-example').disabled = locked || exampleFens.length === 0;
     for (const node of $('position-palette').children) node.disabled = locked;
     const recognizeButton = $('position-recognize');
     recognizeButton.disabled = locked || !image || !gridReady || !$('position-image-consent').checked;
@@ -162,6 +164,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
       if(prepared.length>2000000)throw new Error('压缩后图片仍过大，请选择棋盘区域更集中的截图。');
       image = prepared;
       mode = 'crop';
+      choosingImage = false;
       imageTitle = file.name.replace(/\.[^.]+$/, '');
       lastRecognition = null;
       $('position-image-name').textContent = file.name;
@@ -186,9 +189,16 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
     try { await loadImage(event.target.files[0]); }
     finally { event.target.value = ''; }
   };
-  for (const id of ['position-file-button', 'position-edit-select', 'position-replace']) {
+  for (const id of ['position-file-button', 'position-replace']) {
     $(id).onclick = () => fileInput.click();
   }
+  $('position-edit-select').onclick = () => {
+    choosingImage = true;
+    status();
+    showWorkspace();
+    saveDraft();
+    $('position-file-button').focus();
+  };
   const acceptsFileDrop = event => event.dataTransfer.types.includes('Files');
   const clearDrag = () => { delete dropzone.dataset.dragging; };
   dropzone.ondragover = event => {
@@ -266,16 +276,28 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
   }
   function openEditor(nextMode) {
     mode = nextMode;
+    choosingImage = false;
     showWorkspace();
     changed('');
     resultTitle.focus();
   }
   $('position-manual').onclick = () => {
+    if (choosingImage && mode === 'manual') {
+      choosingImage = false;
+      status();
+      showWorkspace();
+      saveDraft();
+      resultTitle.focus();
+      return;
+    }
     if (image) setCalibration(false);
     openEditor('manual');
   };
   $('position-example').onclick = () => {
-    const example = parseFen(exampleFen);
+    if (!exampleFens.length) return;
+    const next = (exampleFens.indexOf(lastExampleFen) + 1) % exampleFens.length;
+    lastExampleFen = exampleFens[next];
+    const example = parseFen(lastExampleFen);
     board = example.board;
     turn = example.turn;
     $('position-turn').value = turn;
@@ -342,6 +364,12 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
     const hasPieces = board.some(row => row.some(piece => piece !== '.'));
     const knownMode = ['crop', 'manual', 'example', 'recognized'].includes(restored.mode);
     mode = knownMode ? restored.mode : (restored.image ? (hasPieces ? 'recognized' : 'crop') : (hasPieces || savedGameId ? 'manual' : 'start'));
+    choosingImage = !restored.image && restored.choosingImage === true;
+    if (exampleFens.includes(restored.lastExampleFen)) lastExampleFen = restored.lastExampleFen;
+    else if (mode === 'example') {
+      const placement = restored.fen.split(' ')[0];
+      lastExampleFen = exampleFens.find(fen => fen.split(' ')[0] === placement) ?? null;
+    }
     if (restored.image) {
       image = restored.image;
       $('position-image-name').textContent = typeof restored.imageName === 'string' ? restored.imageName : '已恢复的棋盘图片';
@@ -383,6 +411,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
   function forgetGame(id) {
     if (savedGameId !== id) return;
     mode = 'start';
+    choosingImage = false;
     board = createEmptyBoard();
     turn = 'w';
     clearImage();

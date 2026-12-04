@@ -484,7 +484,7 @@ async function init(){try{
   onlineEndgames = mountOnlineEndgames({ api, saveGame: games.saveGame, openGame: id => navigate('games', id) });
   mountGameLayout();
   importLab = mountImportLab({
-    ...model, exampleFen: state.puzzles.find(p => p.id === 'ending-ladder-two').fen,
+    ...model, exampleFens: puzzles.importExamples,
     saveGame: games.saveGame, openGame: id => navigate('games', id)
   });
   categoryNavigation = mountCategoryNavigation(navigate);

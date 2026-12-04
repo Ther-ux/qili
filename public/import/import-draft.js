@@ -1,7 +1,7 @@
 import { parseFen } from '../vendor/xiangqi.js';
 
 const KEY = 'qili-import-draft-v1';
-const fields = ['fen','inputFen','turn','brush','orientation','maxMoves','confirmed','playback','report','explanation','origin','image','imageName','imageTitle','savedGameId','corners','selectedCorners','mode'];
+const fields = ['fen','inputFen','turn','brush','orientation','maxMoves','confirmed','playback','report','explanation','origin','image','imageName','imageTitle','savedGameId','corners','selectedCorners','mode','choosingImage','lastExampleFen'];
 export const omitCredentials = (key, value) => /^(apiKey|modelSettings|authorization|headers|accessToken|token)$/i.test(key) ? undefined : value;
 
 // This tab's work can survive reload. Model credentials stay in page memory.

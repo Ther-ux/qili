@@ -24,6 +24,23 @@ const PUBLIC = path.join(ROOT, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
 const costlyPaths = new Set(['/api/engine', '/api/coach', '/api/model/test', '/api/import/locate', '/api/import/recognize', '/api/import/solve', '/api/import/explain', '/api/study/analyze', '/api/games/coach']);
 
+function createImportExamples() {
+  const examples = new Map();
+  const candidates = [findPuzzle('ending-ladder-two'), ...PUZZLES.filter(puzzle => puzzle.course === 'endgame')];
+  for (const puzzle of candidates) {
+    try {
+      const { fen, status } = validateImportedPosition(puzzle.fen);
+      const placement = fen.split(' ')[0];
+      if (status.state === 'playing' && !examples.has(placement)) examples.set(placement, fen);
+    } catch (error) {
+      if (error.status !== 400) throw error;
+    }
+  }
+  return [...examples.values()];
+}
+
+const importExamples = createImportExamples();
+
 function json(res, status, data) { if (res.destroyed || res.writableEnded) return; res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(data)); }
 async function bodyJson(req, limit = 16384) {
   if (!req.headers['content-type']?.startsWith('application/json')) throw Object.assign(new Error('请使用 JSON 请求。'), { status: 415 });
@@ -63,7 +80,7 @@ export function createApp({ publicMode = false, fetchImpl = fetch, engineAnalyze
         if (origin && origin !== expected) return json(res, 403, { error: '不接受跨站请求。' });
       }
       if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { name: '棋理学伴', version: '0.3.0', coachValidationMode:'advisory', engine: engineReady(), modelCredentialMode: 'session', defaultModel: DEFAULT_MODEL, models: MODEL_OPTIONS, mode: publicMode ? 'server' : 'local', curriculumCount: PUZZLES.length });
-      if (req.method === 'GET' && url.pathname === '/api/puzzles') return json(res, 200, { puzzles: PUZZLES.map(publicPuzzle) });
+      if (req.method === 'GET' && url.pathname === '/api/puzzles') return json(res, 200, { puzzles: PUZZLES.map(publicPuzzle), importExamples });
       if (req.method === 'GET' && url.pathname === '/api/endgames') return json(res, 200, { puzzles: await endgameCatalog() });
       if (req.method === 'GET' && url.pathname === '/api/knowledge') return json(res, 200, { knowledge: KNOWLEDGE });
       if (req.method === 'GET' && url.pathname === '/api/coach/diagnostics') return json(res,publicMode?404:200,publicMode?{error:'接口不存在。'}:{busy:modelRequests.busy(),failures:coachFailures});

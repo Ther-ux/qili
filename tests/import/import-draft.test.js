@@ -52,7 +52,7 @@ async function page(t, draft, api, hasKey = false, factory = memoryFactory()) {
   const model={api,canUseModel:()=>session.canCall(),modelSettings:()=>session.requestSettings(),modelBusy:()=>busy,setModelBusy:value=>{busy=value;},setModelStatus(){},openApiDialog(){assert.fail('Unexpected key prompt');}};
   const gameStore = createGameStore({ factory: () => factory });
   const games = mountGames(model, { openImport() {}, store:gameStore });
-  mountImportLab({...model,exampleFen:fen,saveGame:games.saveGame,openGame:games.show});
+  mountImportLab({...model,exampleFens:[fen],saveGame:games.saveGame,openGame:games.show});
   t.after(()=>{dom.window.close();globalThis.document=saved.document;globalThis.Option=saved.Option;globalThis.window=saved.window;});
   return {dom,session,games,gameStore,startCoach(){
     dom.window.document.getElementById('game-coach-start').onclick();

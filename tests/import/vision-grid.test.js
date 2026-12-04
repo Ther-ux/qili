@@ -97,7 +97,7 @@ async function page(t,{partialFailure=false,totalFailure=false,drop=false}={}){
   let busy=false;const $=id=>document.getElementById(id);
   const api=async(path,data)=>{const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await r.json();if(!r.ok)throw new Error(result.error);return result;};
   const savedGames = [];
-  mountImportLab({api,saveGame:async game=>{savedGames.push(game);return {id:'test-game'};},canUseModel:()=>true,modelSettings:()=>settings,modelBusy:()=>busy,setModelBusy:value=>{busy=value;},setModelStatus(){},openApiDialog(){assert.fail('unexpected settings prompt');},exampleFen:fen});
+  mountImportLab({api,saveGame:async game=>{savedGames.push(game);return {id:'test-game'};},canUseModel:()=>true,modelSettings:()=>settings,modelBusy:()=>busy,setModelBusy:value=>{busy=value;},setModelStatus(){},openApiDialog(){assert.fail('unexpected settings prompt');},exampleFens:[fen]});
   t.after(async()=>{server.closeAllConnections();await new Promise(r=>server.close(r));dom.window.close();Object.assign(globalThis,saved);});
   assert.equal($('position-workspace').dataset.layout, 'start');
   assert.equal($('position-tools').hidden, true);

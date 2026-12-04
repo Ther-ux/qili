@@ -235,4 +235,34 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.match($('position-save-status').textContent, /保存失败：未找到红帅/);
   assert.equal($('position-save').disabled, false);
   assert.equal($('position-open-game').hidden, true);
+
+  $('position-manual').click();
+  const square = () => $('position-board').querySelector('[data-import-square="e0"]');
+  document.querySelector('[data-import-piece="K"]').click();
+  square().onclick();
+  let fileDialogOpened = false;
+  $('position-image-file').onclick = () => { fileDialogOpened = true; };
+  $('position-edit-select').click();
+  assert.equal($('position-workspace').dataset.layout, 'start');
+  assert.equal($('position-dropzone').hidden, false);
+  assert.equal($('position-result').hidden, true);
+  assert.equal(document.activeElement, $('position-file-button'));
+  assert.equal(fileDialogOpened, false);
+  $('position-file-button').click();
+  assert.equal(fileDialogOpened, true);
+  $('position-manual').click();
+  assert.match(square().getAttribute('aria-label'), /红帅/);
+
+  const { importExamples } = await (await fetch('/api/puzzles')).json();
+  const snapshot = () => [...$('position-board').querySelectorAll('[data-import-square]')].map(node => node.getAttribute('aria-label')).join('|');
+  const seen = new Set();
+  for (const fen of importExamples) {
+    $('position-example').click();
+    assert.equal($('position-turn').value, fen.split(' ')[1]);
+    seen.add(snapshot());
+  }
+  assert.equal(seen.size, importExamples.length);
+  const last = snapshot();
+  $('position-example').click();
+  assert.notEqual(snapshot(), last);
 });
