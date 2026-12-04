@@ -243,7 +243,6 @@ function view(name, moveFocus = true, entryId) {
   for (const node of document.querySelectorAll('.view')) node.hidden = node !== target;
   categoryNavigation.setCurrent(name);
   const heading = target.querySelector('h1');
-  if (name === DEFAULT_APP_VIEW && document.body.classList.contains('nav-collapsed')) $('nav-toggle').click();
   $('breadcrumb').textContent = name === 'training' ? '战术解题' : heading.textContent;
   let focusTarget = heading;
   if (name === 'training') {

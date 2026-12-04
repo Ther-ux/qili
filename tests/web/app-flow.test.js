@@ -121,6 +121,17 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.equal(location.hash, '#welcome');
   assert.deepEqual([...document.querySelectorAll('.view:not([hidden])')].map(node => node.id), ['view-welcome']);
   assert.equal(document.querySelectorAll('.category-nav .active').length, 0);
+  const shortcuts = [...$('welcome-shortcuts').querySelectorAll('a')];
+  assert.deepEqual(shortcuts.map(link => [link.hash, link.textContent.trim()]),
+    [...card.querySelectorAll('[data-view]')].map(link => [link.hash, link.querySelector('span').textContent]));
+  let pageTurns = 0;
+  $('app-page-turn').animate = () => { pageTurns++; return { cancel() {} }; };
+  shortcuts[0].click();
+  assert.equal(location.hash, '#training');
+  assert.equal($('view-welcome').hidden, true);
+  assert.equal($('view-training').hidden, false);
+  assert.equal(pageTurns, 1);
+  assert.equal(document.activeElement, $('view-training').querySelector('h1'));
   document.querySelector('[data-view=training]').click();
   openRook();
   await $('ai-button').onclick(); assert.equal($('report-title').textContent, 'AI 复盘讲解');

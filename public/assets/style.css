@@ -13,6 +13,8 @@
   --shadow:0 2px 4px #162f2606,0 12px 28px #162f2607;
   --radius:14px;
   --sidebar-width:218px;
+  --sidebar-inset:10px;
+  --nav-peek:42px;
   --gutter:clamp(22px,3vw,44px);
   --ui-font:"Inter","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
   --heading-font:"STSong","SimSun","Songti SC",serif;
@@ -74,7 +76,7 @@
 @media(max-width:900px){.walkthrough-layout{grid-template-columns:minmax(0,1fr)}.study-board-panel{max-width:520px;width:100%;margin:auto}.walkthrough-nav select{flex-basis:100%;order:-1}.walkthrough-nav .button{flex:1}.walkthrough-summary{padding:16px}}
 *{box-sizing:border-box}
 ::selection{background:#dce8dc;color:var(--forest)}
-html,.sidebar,#game-analysis,#game-coach,.game-history ol,.study-history,dialog{scrollbar-color:#c6cfc2 transparent;scrollbar-width:thin}
+html,.sidebar-content,#game-analysis,#game-coach,.game-history ol,.study-history,dialog{scrollbar-color:#c6cfc2 transparent;scrollbar-width:thin}
 ::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:#c6cfc2;border-radius:999px;border:2px solid transparent;background-clip:content-box}
@@ -98,12 +100,14 @@ h2{font-size:18px;margin-bottom:10px}
 h3{font-size:15px;margin-bottom:6px}
 .sidebar{
   --sidebar-divider:rgb(90 101 83 / 24%);
-  position:fixed;inset:10px auto 10px 10px;width:calc(var(--sidebar-width) - 20px);
-  display:flex;flex-direction:column;overflow:auto;padding:22px 14px 15px;
+  position:fixed;inset:var(--sidebar-inset) auto var(--sidebar-inset) var(--sidebar-inset);
+  width:calc(var(--sidebar-width) - 2 * var(--sidebar-inset));
+  display:flex;flex-direction:column;
   border:1px solid var(--sidebar-divider);border-radius:14px;
   background:rgb(250 247 236 / 88%);color:var(--ink);z-index:3;
   box-shadow:inset 0 1px 0 rgb(255 254 247 / 80%),inset 0 0 0 1px rgb(255 254 247 / 35%),0 6px 20px rgb(38 49 38 / 9%)
 }
+.sidebar-content{display:flex;flex:1;flex-direction:column;min-height:0;overflow:auto;padding:22px 14px 15px}
 @supports ((backdrop-filter:blur(6px)) or (-webkit-backdrop-filter:blur(6px))){
   .sidebar{
     background:linear-gradient(145deg,rgb(255 253 244 / 44%),rgb(251 247 229 / 16%) 60%,rgb(255 253 244 / 25%));
@@ -279,7 +283,7 @@ dialog::backdrop{background:#142b224a;backdrop-filter:blur(4px)}
 hr{border:0;border-top:1px solid var(--line);margin:18px 0}
 dialog a{font-size:12px}
 .file-label{cursor:pointer}
-#toast{position:fixed;bottom:25px;left:calc(50% + var(--sidebar-width)/2);transform:translateX(-50%);background:#22443a;color:#fff;border:1px solid #3c6455;box-shadow:0 8px 28px #173d3238;border-radius:8px;padding:11px 20px;font-size:13px;z-index:20;max-width:80vw;animation:appear .18s ease-out}
+#toast{position:fixed;bottom:25px;left:calc(50% + var(--nav-reveal-width)/2);transform:translateX(-50%);background:#22443a;color:#fff;border:1px solid #3c6455;box-shadow:0 8px 28px #173d3238;border-radius:8px;padding:11px 20px;font-size:13px;z-index:20;max-width:80vw;animation:appear .18s ease-out}
 [hidden]{display:none!important}
 .board-cell{cursor:pointer}
 .board-cell:focus-visible rect{stroke:#b39457;stroke-width:2}
@@ -309,12 +313,13 @@ to{opacity:1;transform:translateY(0)}
 @media(max-width:680px){.walkthrough .study-analysis{padding:16px}.study-explanation-card{padding:14px}}
 @media(max-width:1100px){
   :root{--sidebar-width:184px}
-  .sidebar{padding-inline:12px}
+  .sidebar-content{padding-inline:12px}
   .training-layout{gap:12px 16px;grid-template-columns:minmax(0,1.4fr) minmax(278px,1fr)}
   .goal-card,.coach-card{padding:16px}
 }
 @media(max-width:900px){
   .sidebar{position:relative;inset:auto;width:auto;display:grid;grid-template-columns:1fr auto;gap:8px 12px;margin:8px calc(var(--gutter) - 8px) 0;padding:8px;overflow:visible}
+  .sidebar-content{display:contents}
   .brand img{width:112px}
   .sidebar .category-nav{
     grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
@@ -536,21 +541,26 @@ to{opacity:1;transform:translateY(0)}
 
 /* Saved game workbench */
 body{--nav-reveal-width:var(--sidebar-width)}
-body.nav-collapsed{--nav-reveal-width:0px}
-body.nav-collapsed #toast{left:50%}
+body.nav-collapsed{--nav-reveal-width:var(--nav-peek)}
 .panel-handle{display:grid;place-items:center;width:22px;height:52px;padding:0;border:1px solid #cdd6ca;border-radius:6px;background:var(--white);color:var(--green);box-shadow:0 2px 6px #162f2612;cursor:col-resize;touch-action:none;transition:background-color .15s ease,border-color .15s ease}
 .panel-handle::before{content:"";width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg)}
 .panel-handle:hover,.panel-handle:focus-visible{background:var(--green-light)}
-#nav-toggle{position:fixed;z-index:4;top:50%;left:0;transform:translateY(-50%);border-radius:0 6px 6px 0}
+#nav-toggle{
+  position:absolute;top:50%;inset-inline-end:2px;transform:translateY(-50%);
+  width:26px;height:56px;border-color:rgb(90 101 83 / 32%);border-radius:9px;
+  background:rgb(255 253 244 / 66%);box-shadow:inset 0 1px rgb(255 255 255 / 72%);cursor:grab
+}
+#nav-toggle:hover,#nav-toggle:focus-visible{background:#f9f7eb}
+#nav-toggle:focus-visible{outline-offset:-3px}
+body.nav-dragging #nav-toggle{cursor:grabbing}
 #nav-toggle[aria-expanded="true"]::before,.game-panel-toggle[aria-expanded="false"]::before{transform:rotate(135deg)}
 @media(min-width:901px){
   .sidebar{transform:translateX(calc(var(--nav-reveal-width) - var(--sidebar-width)));transition:transform .16s ease-out}
   .workspace{margin-left:var(--nav-reveal-width);transition:margin-left .16s ease-out}
-  #nav-toggle{left:var(--nav-reveal-width);transition:left .16s ease-out}
-  body.nav-dragging :is(.sidebar,.workspace,#nav-toggle){transition:none}
+  body.nav-collapsed:not(.nav-dragging) .sidebar-content{visibility:hidden}
+  body.nav-dragging :is(.sidebar,.workspace){transition:none}
 }
-@media(max-width:900px){body.nav-collapsed .sidebar{display:grid}}
-@media(prefers-reduced-motion:reduce){:is(.sidebar,.workspace,#nav-toggle){transition:none}}
+@media(prefers-reduced-motion:reduce){:is(.sidebar,.workspace){transition:none}}
 body:has(#view-games:not([hidden])) main{max-width:none}
 #game-content{--game-board-bottom-gap:20px;--game-panel-rail:32px;--game-analysis-width:0px;--game-coach-width:0px}
 #game-content:is([data-layout="wide"],[data-layout="triple"]){position:relative;display:grid;align-items:start}

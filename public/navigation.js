@@ -24,6 +24,7 @@ export function mountCategoryNavigation(navigate) {
   const panels = new Map(Array.from(card.querySelectorAll('[data-category-panel]'),
     panel => [panel.dataset.categoryPanel, panel]));
   const links = Array.from(card.querySelectorAll('[data-view]'));
+  const shortcuts = document.getElementById('welcome-shortcuts');
   let opener = null;
 
   async function close(destination) {
@@ -59,6 +60,15 @@ export function mountCategoryNavigation(navigate) {
       event?.preventDefault();
       return card.open ? close(link.dataset.view) : navigate(link.dataset.view);
     };
+
+    const shortcut = document.createElement('a');
+    shortcut.className = 'welcome-shortcut';
+    shortcut.href = link.getAttribute('href');
+    const label = document.createElement('span');
+    label.textContent = link.querySelector('span').textContent;
+    shortcut.append(label);
+    shortcut.onclick = link.onclick;
+    shortcuts.append(shortcut);
   }
   card.addEventListener('cancel', event => {
     event.preventDefault();

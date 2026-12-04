@@ -53,22 +53,37 @@ function setHandleLabel(handle, expanded, label) {
 
 function mountNavigationHandle(nav, handle, onChange) {
   const body = document.body;
+  const desktop = window.matchMedia?.('(min-width: 901px)');
   let open = true;
+
+  function syncContent() {
+    const collapsed = !open && (desktop?.matches ?? true);
+    if (collapsed && nav.contains(document.activeElement)) handle.focus({ preventScroll: true });
+    nav.toggleAttribute('inert', collapsed);
+  }
+
+  desktop?.addEventListener('change', syncContent);
 
   function render(expanded) {
     open = expanded;
     body.classList.toggle('nav-collapsed', !open);
     body.classList.remove('nav-dragging');
     body.style.removeProperty('--nav-reveal-width');
-    nav.inert = !open;
+    syncContent();
     setHandleLabel(handle, open, open ? '收起导航' : '展开导航');
     onChange();
   }
 
   trackPanelDrag(handle, {
-    start: () => ({ open, width: parseFloat(window.getComputedStyle(nav).getPropertyValue('--sidebar-width')) }),
+    start() {
+      const style = window.getComputedStyle(nav);
+      const fullWidth = parseFloat(style.getPropertyValue('--sidebar-width'));
+      const peekingWidth = parseFloat(style.getPropertyValue('--nav-peek'));
+      return { open, fullWidth, peekingWidth };
+    },
     move(delta, initial) {
-      const visible = clamp((initial.open ? initial.width : 0) + delta, 0, initial.width);
+      const { open, fullWidth, peekingWidth } = initial;
+      const visible = clamp((open ? fullWidth : peekingWidth) + delta, peekingWidth, fullWidth);
       body.classList.add('nav-dragging');
       body.style.setProperty('--nav-reveal-width', visible + 'px');
     },
@@ -217,7 +232,7 @@ export function mountGameLayout() {
     });
   }
 
-  mountNavigationHandle($('site-nav'), $('nav-toggle'), measure);
+  mountNavigationHandle($('site-nav-content'), $('nav-toggle'), measure);
   bindPanel(analysis, coach, analysisBeside);
   bindPanel(coach, analysis, coachBeside);
   if (window.ResizeObserver) new window.ResizeObserver(measure).observe(workspace);
