@@ -11,7 +11,6 @@
 }
 .ink-picker-heading { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 14px 24px; }
 .ink-picker-heading h2 { margin: 0; font-family: var(--heading-font); font-size: clamp(1.35rem, 2.2vw, 1.75rem); }
-.ink-picker-heading p { margin: 4px 0 0; color: #4f5a50; font-size: .875rem; }
 .ink-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
 .ink-choice > span:not(.ink-sr-only) { font-size: .875rem; color: #39473e; overflow-wrap: anywhere; }
 .ink-choice:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 5px; border-radius: 4px; }
@@ -63,27 +62,31 @@
 .ink-node-title { max-width: 114px; font-size: .79rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .ink-stamp {
   position: absolute;
-  top: 62%;
-  left: 52%;
+  top: 50%;
+  left: 50%;
   z-index: 1;
-  transform: rotate(-14deg);
-  border: 1.5px solid var(--seal);
-  border-radius: 3px 2px 3px 1px;
-  background: #fff4e5;
+  width: 46px;
+  height: 46px;
+  transform: translate(-27%, -41%) rotate(-9deg);
   color: var(--seal);
-  box-shadow: inset 0 0 0 1px #a1372929;
-  padding: 0 3px;
-  font-family: Georgia, "Songti SC", SimSun, serif;
-  font-size: .72rem;
-  font-weight: 700;
-  line-height: 1.45;
-  white-space: nowrap;
+  opacity: .91;
+  pointer-events: none;
 }
-.training-exercise-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
-.training-exercise-header h2 { margin: 0; }
+.ink-stamp-lettering { font-family: var(--heading-font); font-weight: 700; }
+.training-exercise-header { display: flex; justify-content: end; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .training-exercise-header .lesson-strip { padding: 0; flex: 0 1 31rem; }
 @media (max-width: 680px) {
   .ink-picker-sheet { padding: 16px 12px; }
+  .ink-picker-heading {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 0;
+    background: var(--sheet);
+  }
+  .ink-node { scroll-margin-top: 108px; }
   .ink-trail { margin-top: 16px; }
   .ink-nodes { justify-items: start; grid-auto-rows: minmax(58px, auto); }
   .ink-node { width: 100%; grid-template-columns: 40px minmax(0, 1fr); justify-items: start; gap: 16px; text-align: start; touch-action: auto; }

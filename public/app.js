@@ -213,15 +213,15 @@ function view(name, moveFocus = true, entryId) {
   for (const node of document.querySelectorAll('.view')) node.hidden = node.id !== `view-${name}`;
   categoryNavigation.setCurrent(name);
   const heading = $(`view-${name}`).querySelector('h1');
-  $('breadcrumb').textContent = heading.textContent;
+  $('breadcrumb').textContent = name === 'training' ? '战术解题' : heading.textContent;
   let focusTarget = heading;
   if (name === 'training') {
     const puzzle = state.puzzles.find(item => item.id === entryId);
     $('training-picker').hidden = Boolean(puzzle);
     $('training-exercise').hidden = !puzzle;
+    heading.textContent = puzzle?.title ?? '战术解题';
     if (puzzle) {
       if (state.current?.id !== puzzle.id) selectPuzzle(puzzle.id);
-      focusTarget = $('training-exercise-title');
     } else {
       trainingPicker.layout();
     }
@@ -295,7 +295,6 @@ function selectPuzzle(id) {
   renderCurriculum(puzzle.id);renderVariation();
   state.legal = generateLegalMoves(board, turn);
   $('puzzle-select').value = puzzle.id;
-  $('training-exercise-title').textContent = puzzle.title;
   $('objective').textContent = puzzle.objective;
   $('hint-list').replaceChildren(); $('hint-counter').textContent = '0 / 3'; $('hint-button').disabled = false;
   $('report-panel').hidden = true; $('engine-result').textContent = ''; $('turn-badge').textContent = '红方先行';

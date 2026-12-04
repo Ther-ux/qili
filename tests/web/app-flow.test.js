@@ -40,10 +40,17 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.equal($('training-exercise').hidden, true);
   assert.equal($('chessboard').childElementCount, 0);
   assert.equal($('training-nodes').childElementCount, 20);
-  const openRook = () => document.querySelector('[data-puzzle-id="rook-line"]').click();
+  const openRook = () => {
+    document.querySelector('[data-puzzle-id="rook-line"]').click();
+    assert.equal($('training-exercise').hidden, true);
+    assert.equal(location.hash, '#training');
+    $('training-start').click();
+  };
+  assert.equal($('training-start').disabled, true);
   openRook();
   assert.equal($('training-exercise').hidden, false);
   assert.equal(location.hash, '#training/rook-line');
+  assert.notEqual($('view-training').querySelector('h1').textContent, '战术解题');
   await $('lesson-button').onclick(); assert.equal($('report-content').querySelectorAll('.walkthrough').length, 1);
   assert.equal($('report-title').textContent, '本地解法回放');
   assert.ok($('report-content').querySelectorAll('.position-line li').length);

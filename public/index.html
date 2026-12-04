@@ -66,15 +66,29 @@
           </div>
           <section class="ink-picker-sheet" aria-labelledby="training-picker-title">
             <div class="ink-picker-heading">
-              <div><h2 id="training-picker-title">选择练习题</h2><p id="training-picker-help">沿墨线拖动，松手开题。也可直接点题号，红印表示已完成。</p></div>
+              <h2 id="training-picker-title">选择练习题</h2>
               <div class="ink-choice">
                 <label class="ink-sr-only" for="training-slider">选题进度</label>
                 <input class="ink-sr-only" id="training-slider" type="range" min="1" max="1" value="1" aria-describedby="training-slider-help">
-                <span id="training-slider-help" class="ink-sr-only">方向键换题，回车开题。</span>
-                <span id="training-choice"></span>
+                <span id="training-slider-help" class="ink-sr-only">用方向键选择题目，再激活「开始解题」。</span>
+                <span id="training-choice" aria-live="polite"></span>
                 <button id="training-start" class="button primary" type="button" disabled>开始解题</button>
               </div>
             </div>
+            <template id="training-stamp">
+              <svg class="ink-stamp" viewBox="0 0 64 64" aria-hidden="true" hidden>
+                <circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="2.4"/>
+                <circle cx="32" cy="32" r="25.5" fill="none" stroke="currentColor" stroke-width=".65"/>
+                <g fill="currentColor" text-anchor="middle" class="ink-stamp-lettering">
+                  <text x="18" y="24" rotate="-35" font-size="9.5">战</text>
+                  <text x="26" y="18" rotate="-13" font-size="9.5">术</text>
+                  <text x="38" y="18" rotate="13" font-size="9.5">练</text>
+                  <text x="46" y="24" rotate="35" font-size="9.5">习</text>
+                  <text x="32" y="50" font-size="12">已成</text>
+                </g>
+                <path d="M32 22.5l2.1 6.5h6.8l-5.5 4 2.1 6.4-5.5-4-5.5 4 2.1-6.4-5.5-4h6.8z" fill="currentColor"/>
+              </svg>
+            </template>
             <div id="training-trail" class="ink-trail">
               <svg class="ink-trail-art" aria-hidden="true">
                 <defs><linearGradient id="training-ink-wash"><stop stop-color="#35443d"/><stop offset=".44" stop-color="#7e8a7f"/><stop offset="1" stop-color="#46554c"/></linearGradient></defs>
@@ -91,7 +105,6 @@
         </div>
         <div id="training-exercise" hidden>
           <div class="training-exercise-header">
-            <h2 id="training-exercise-title" tabindex="-1"></h2>
             <div class="lesson-strip">
               <button id="training-back" class="button secondary" type="button">返回选题</button>
               <select id="puzzle-select" aria-label="切换练习题"></select>

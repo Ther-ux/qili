@@ -34,6 +34,7 @@ async function page(t, provider, { stored = [] } = {}) {
   async function until(predicate){for(let i=0;i<200;i++){if(predicate())return;await new Promise(resolve=>saved.setTimeout(resolve,20));}assert.fail('Page operation timed out');}
   await import(`../../public/app.js?teaching-regression=${++pageNumber}`);
   await until(()=>Boolean($('position-example').onclick));
+  $('training-nodes').querySelector('[data-puzzle-id="rook-line"]').click();
   $('training-start').click();
   return {dom,$,until,apply(){ $('api-key-input').value=`mock-ui-only-${pageNumber}`;$('apply-api-button').onclick(); },
     select(id){$('puzzle-select').value=id;$('puzzle-select').onchange({target:$('puzzle-select')});},
@@ -143,7 +144,7 @@ test('a structurally failed AI request reveals no answer and does not remove ind
   move('a1','a7');await until(()=>$('feedback').textContent.includes('本次为'));
   assert.match($('feedback').textContent,/本次为独立完成/);assert.match($('complete-count').textContent,/1 \/ 20/);
   const stamp = $('training-nodes').querySelector('[data-puzzle-id="rook-line"] .ink-stamp');
-  assert.equal(stamp.hidden, false);
+  assert.equal(stamp.hasAttribute('hidden'), false);
 });
 
 test('local replay never changes the exercise board and previously viewed answers remain assisted after an AI failure',async t=>{
@@ -160,7 +161,7 @@ test('local replay never changes the exercise board and previously viewed answer
   move('a1','a7');await until(()=>$('feedback').textContent.includes('本次为'));
   assert.match($('feedback').textContent,/本次为提示后完成/);assert.match($('complete-count').textContent,/0 \/ 20/);
   const stamp = $('training-nodes').querySelector('[data-puzzle-id="rook-line"] .ink-stamp');
-  assert.equal(stamp.hidden, false);
+  assert.equal(stamp.hasAttribute('hidden'), false);
 });
 
 test('sandbox calls synchronize pending, failure, advisory success and success in training and saved-game explanations',async t=>{

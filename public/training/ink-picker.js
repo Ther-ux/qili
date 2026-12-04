@@ -7,9 +7,10 @@ export function mountInkPicker({ onOpen }) {
   const choice = document.getElementById('training-choice');
   const start = document.getElementById('training-start');
   const empty = document.getElementById('training-empty');
+  const seal = document.getElementById('training-stamp');
   const window = trail.ownerDocument.defaultView;
   let puzzles = [], buttons = [], records = {}, points = [], columns = 0;
-  let cursor = 0, locked = false, drag = null, skipClick = false, scrollFrame = 0;
+  let cursor = -1, locked = false, drag = null, skipClick = false, scrollFrame = 0;
 
   function layout() {
     const rect = trail.getBoundingClientRect();
@@ -56,14 +57,15 @@ export function mountInkPicker({ onOpen }) {
   function select(index) {
     cursor = index;
     const puzzle = puzzles[cursor];
-    slider.value = String(cursor + 1);
+    slider.value = String(Math.max(1, cursor + 1));
+    start.disabled = locked || !puzzle;
     if (puzzle) {
       const label = `第 ${cursor + 1} 题 · ${puzzle.title}`;
       choice.textContent = label;
       slider.setAttribute('aria-valuetext', `${label}，${progressText(puzzle)}`);
     } else {
       choice.textContent = '';
-      slider.removeAttribute('aria-valuetext');
+      slider.setAttribute('aria-valuetext', '未选题');
     }
     buttons.forEach((button, index) => {
       if (index === cursor) button.setAttribute('aria-current', 'step');
@@ -74,7 +76,8 @@ export function mountInkPicker({ onOpen }) {
   function setLocked(value) {
     locked = value;
     trail.dataset.locked = String(value);
-    slider.disabled = start.disabled = value || puzzles.length === 0;
+    slider.disabled = value || puzzles.length === 0;
+    start.disabled = value || !puzzles[cursor];
     buttons.forEach(button => { button.disabled = value; });
   }
 
@@ -82,7 +85,7 @@ export function mountInkPicker({ onOpen }) {
     records = nextRecords;
     buttons.forEach((button, index) => {
       const puzzle = puzzles[index], complete = Boolean(records[puzzle.id]?.completed);
-      button.querySelector('.ink-stamp').hidden = !complete;
+      button.querySelector('.ink-stamp').toggleAttribute('hidden', !complete);
       button.setAttribute('aria-label', `第 ${index + 1} 题：${puzzle.title}，${progressText(puzzle)}`);
     });
     select(cursor);
@@ -106,11 +109,7 @@ export function mountInkPicker({ onOpen }) {
         const marker = document.createElement('span');
         marker.className = 'ink-marker';
         marker.textContent = index + 1;
-        const stamp = document.createElement('span');
-        stamp.className = 'ink-stamp';
-        stamp.textContent = '已成';
-        stamp.setAttribute('aria-hidden', 'true');
-        marker.append(stamp);
+        marker.append(seal.content.cloneNode(true));
         const label = document.createElement('span');
         label.className = 'ink-node-title';
         label.textContent = puzzle.title;
@@ -118,7 +117,6 @@ export function mountInkPicker({ onOpen }) {
         button.onclick = event => {
           if (skipClick && event.detail) return;
           select(index);
-          activate();
         };
         return button;
       });
@@ -127,7 +125,7 @@ export function mountInkPicker({ onOpen }) {
       trail.hidden = puzzles.length === 0;
       empty.hidden = puzzles.length !== 0;
     }
-    cursor = Math.max(0, puzzles.findIndex(puzzle => puzzle.id === activeId));
+    cursor = puzzles.findIndex(puzzle => puzzle.id === activeId);
     setRecords(records);
     setLocked(locked);
     layout();
@@ -190,7 +188,6 @@ export function mountInkPicker({ onOpen }) {
     if (moved || !node) {
       skipClick = true;
       snap(event);
-      activate();
     }
   };
   const cancelDrag = event => {
@@ -204,7 +201,8 @@ export function mountInkPicker({ onOpen }) {
   slider.onkeydown = event => {
     if (event.key !== 'Enter') return;
     event.preventDefault();
-    activate();
+    if (cursor < 0) select(Number(slider.value) - 1);
+    start.focus();
   };
   start.onclick = activate;
   if (window.ResizeObserver) new window.ResizeObserver(layout).observe(trail);
