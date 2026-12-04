@@ -1,0 +1,49 @@
+body:has(#view-training:not([hidden])) {
+  --module-wide: url("/assets/learning/training-wide.webp");
+  --module-portrait: url("/assets/learning/training-portrait.webp");
+}
+
+body:has(#view-mistakes:not([hidden])) {
+  --module-wide: url("/assets/learning/mistakes-wide.webp");
+  --module-portrait: url("/assets/learning/mistakes-portrait.webp");
+}
+
+body:has(#view-import:not([hidden])) {
+  --module-wide: url("/assets/workbench/import-wide.webp");
+  --module-portrait: url("/assets/workbench/import-portrait.webp");
+}
+
+body:has(#view-endgames:not([hidden])) {
+  --module-wide: url("/assets/workbench/endgames-wide.webp");
+  --module-portrait: url("/assets/workbench/endgames-portrait.webp");
+}
+
+body:has(#view-games:not([hidden])) {
+  --module-wide: url("/assets/workbench/games-wide.webp");
+  --module-portrait: url("/assets/workbench/games-portrait.webp");
+}
+
+body:has(#view-coach:not([hidden])) {
+  --module-wide: url("/assets/workbench/coach-wide.webp");
+  --module-portrait: url("/assets/workbench/coach-portrait.webp");
+}
+
+body:has(:is(#view-training, #view-mistakes, #view-import, #view-endgames, #view-games, #view-coach):not([hidden])) {
+  isolation: isolate;
+}
+
+body:has(:is(#view-training, #view-mistakes, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: var(--module-wide) center / cover no-repeat;
+  opacity: .55;
+  pointer-events: none;
+}
+
+@media (orientation: portrait) and (max-width: 900px) {
+  body:has(:is(#view-training, #view-mistakes, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
+    background-image: var(--module-portrait);
+  }
+}
