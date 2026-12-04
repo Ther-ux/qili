@@ -290,24 +290,6 @@ h3 { line-height: 1.4; }
 .game-coach-answer span:last-child { margin-bottom: 0; }
 .game-coach-message > p:empty { display: none; }
 
-.import-compact-copy, #position-status:not([data-state]) { display: none; }
-.import-desktop-copy { display: revert; }
-.import-upload #position-file-button {
-  margin-right: 8px;
-  background: var(--green);
-  border-color: var(--green);
-  color: var(--white);
-  font-size: var(--control-size);
-}
-.import-upload #position-file-button:is(:hover, :focus-visible) { background: #183e30; }
-#position-file-formats { margin-inline-end: 8px; }
-#position-file-privacy { margin: 8px 0 0; font-size: var(--control-size); text-wrap: pretty; }
-#position-image-name { margin: 4px 0 0; overflow-wrap: anywhere; }
-.import-upload .import-options { margin-block: 12px; }
-.import-technical { margin-bottom: 4px; }
-.import-technical summary { cursor: pointer; color: var(--green); font-size: var(--note-size); }
-.import-technical p { max-width: 40em; margin: 4px 0; font-size: var(--control-size); }
-
 #knowledge-list .rule-scope { display: none; }
 :is(#knowledge-list, #mistake-list) .item-card h2 {
   margin-bottom: 4px;

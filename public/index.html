@@ -5,6 +5,7 @@
   <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
   <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=ink-mate">
   <link rel="stylesheet" href="/assets/desktop.css?v=ink-mate" media="(min-width: 901px)">
+  <link rel="stylesheet" href="/import/import-workspace.css">
   <link rel="stylesheet" href="/landing/landing.css?v=routes">
 </head>
 <body>
@@ -101,22 +102,103 @@
         <section id="report-panel" class="report-panel" hidden><div class="section-title"><h2 id="report-title" tabindex="-1">本题讲解</h2><span id="report-source" class="source-pill"></span></div><div id="report-content"></div><div id="evidence-list" class="evidence-grid"></div><div class="report-bottom"><button id="engine-button" class="text-button">查看引擎参考分析 →</button><span id="engine-result" class="caption"></span><button id="next-button" class="button primary">继续下一题 →</button></div></section>
       </section>
       <section id="view-import" class="view" hidden>
-        <div class="page-heading"><div><h1 tabindex="-1">图片识局</h1><p class="muted">识别图片或手动摆棋，核对后保存到「对局练习」。</p></div></div>
-        <section class="plain-card import-upload"><h2 class="import-compact-copy">1. 选择棋盘图片</h2><p class="small muted import-compact-copy">请选择清晰完整的棋盘，先裁掉姓名、聊天等个人信息。PNG / JPEG / WebP，原图最多 10 MB；浏览器压缩并移除图片元数据后才发送。</p><label id="position-file-button" class="button secondary file-label" role="button" tabindex="0" aria-describedby="position-file-formats position-file-privacy">选择棋盘图片<input id="position-image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden></label><span class="caption import-desktop-copy" id="position-file-formats">PNG / JPEG / WebP，最多 10 MB</span><button id="position-example" class="text-button">先用示例残局体验</button><p class="import-desktop-copy" id="position-file-privacy">选择文件不会上传。确认识别时，才向 DeepSeek 发送棋位裁片。</p><p id="position-image-name" class="caption">尚未选择图片，也可在下方手动摆棋。</p>
-          <div class="import-options"><label>原图下方是哪一方？<select id="position-orientation"><option value="red-bottom">红方在下（正常方向）</option><option value="black-bottom">黑方在下（旋转 180°）</option></select></label><label>谁先走？<select id="position-turn"><option value="w">红方先行</option><option value="b">黑方先行</option></select></label></div>
-          <p class="caption import-compact-copy">手动对齐四角后在本机裁剪，仅发送棋位裁片给 DS 识别。识别后直接摆棋校正，无需逐格确认。使用 deepseek-flash，选择文件本身不会上传。</p>
-          <details class="import-desktop-copy import-technical"><summary>图片处理说明</summary><p>请选清晰完整的棋盘，并先裁掉姓名、聊天等个人信息。浏览器在本机压缩、移除元数据，并按四角裁剪。使用 deepseek-flash 识别后，可直接摆棋校正。</p></details><button id="position-vision-diagnostic" class="text-button" disabled>导出识图诊断（无图片、无 Key）</button><p id="position-status" class="import-status" role="status" aria-live="polite">请先选择图片，或载入示例体验。</p>
-        </section>
-        <div class="import-layout"><section class="plain-card import-original"><h2>2. 手动选四角裁剪</h2><img id="position-image-preview" alt="待核对的象棋棋盘原图" hidden><details id="position-grid-panel" open><summary>在原图上点选四角</summary><div id="position-image-empty" class="empty-small">所选图片会在这里显示，按左上 → 右上 → 右下 → 左下点选四角；边框和网格实时跟随。</div><div id="position-grid-editor" hidden><p class="caption">绿线应穿过 9 列 × 10 行交叉点。四角按左上、右上、右下、左下，放在最外侧交叉点上。可拖动角点或输入坐标微调。对齐的是棋盘线交叉点，不是外边框；河界不多算一行。</p><canvas id="position-grid-canvas" role="img" aria-label="棋盘定位预览；可点击调整选中的角点，也可使用下方坐标输入"></canvas><div class="grid-controls"><label>角点<select id="position-grid-corner"><option value="0">1 左上</option><option value="1">2 右上</option><option value="2">3 右下</option><option value="3">4 左下</option></select></label><label>横向 %<input id="position-grid-x" type="number" min="0" max="100" step="0.1"></label><label>纵向 %<input id="position-grid-y" type="number" min="0" max="100" step="0.1"></label></div><p id="position-grid-hint" class="small" role="status">点选最外侧交叉点，绿色边框和网格会实时更新。</p><label class="import-check"><input id="position-image-consent" type="checkbox">允许将这张棋盘图发送至 DeepSeek 官方接口进行识别，可能产生 API 费用。</label><button id="position-recognize" class="button primary" disabled>裁剪识别＋字形复核（最多 3 次调用）</button></div></details></section>
-          <section class="board-card"><div class="board-toolbar"><strong>3. 核对与校正</strong><span id="position-board-turn" class="muted">红方先行</span></div><div class="board-wrap"><svg id="position-board" viewBox="0 0 540 600" role="group" aria-label="导入残局校正棋盘"></svg></div><p class="import-edit-note caption">下方始终是红方底线。选择棋子，再点交叉点放置；选择擦除可清空一格。</p><div id="position-palette" class="position-palette" role="group" aria-label="校正棋子选择"></div><div class="import-board-actions"><button id="position-rotate" class="text-button">旋转识别结果 180°</button><button id="position-clear" class="text-button">清空摆棋</button></div>
-            <div class="import-save">
-              <label class="import-check"><input id="position-confirm" type="checkbox">我已核对棋子位置、颜色、方向和行棋方。</label>
-              <div class="import-options"><button id="position-save" class="button primary" disabled>保存到对局练习</button><button id="position-open-game" class="button secondary" hidden>打开这盘棋</button></div>
-              <p id="position-save-status" class="import-status" role="status" aria-live="polite" hidden></p>
+        <div class="page-heading import-heading">
+          <div><h1 tabindex="-1">图片识局</h1><p class="muted">把棋盘截图变成可编辑棋局，核对后保存到「对局练习」。</p></div>
+        </div>
+        <div id="position-workspace" class="import-workspace" data-layout="start">
+          <div class="import-input">
+            <section class="import-source" aria-label="棋盘图片">
+              <input id="position-image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+              <div id="position-dropzone" class="import-dropzone">
+                <button id="position-file-button" type="button" class="import-drop-target" aria-labelledby="position-file-label" aria-describedby="position-file-formats position-file-privacy">
+                  <svg class="import-upload-icon" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+                    <path d="M22 7H10a3 3 0 0 0-3 3v12m43-15h12a3 3 0 0 1 3 3v12M7 50v12a3 3 0 0 0 3 3h12m28 0h12a3 3 0 0 0 3-3V50" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                    <rect x="21" y="23" width="30" height="26" rx="3" stroke="currentColor" stroke-width="1.7"/>
+                    <path d="m22 43 8-8 7 6 6-5 7 7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="41" cy="31" r="2" fill="currentColor"/>
+                  </svg>
+                  <span id="position-file-label">选择棋盘图片</span>
+                  <span class="import-drop-hint">也可将图片拖到这里</span>
+                </button>
+                <p id="position-file-formats">PNG / JPEG / WebP · 最多 10 MB</p>
+                <p id="position-file-privacy">选图只在本机预览</p>
+              </div>
+              <div id="position-original" class="import-original-frame" hidden>
+                <div class="import-panel-header">
+                  <div><h2>原图</h2><p id="position-image-name" class="caption"></p></div>
+                  <button id="position-replace" type="button" class="button secondary">更换图片</button>
+                </div>
+                <div id="position-grid-editor" class="import-photo">
+                  <canvas id="position-grid-canvas" role="img" aria-label="棋盘定位预览。可在原图上点选或拖动角点，也可使用角点坐标输入。"></canvas>
+                </div>
+              </div>
+              <div id="position-feedback" class="import-feedback" hidden>
+                <p id="position-status" role="status" aria-live="polite"></p>
+                <button id="position-diagnostic-link" class="text-button" type="button" hidden>查看识图诊断</button>
+              </div>
+            </section>
+            <div id="position-tools" class="import-tools" hidden>
+              <details id="position-grid-panel" class="import-calibration" open>
+                <summary>对齐棋盘四角</summary>
+                <p class="caption">按左上、右上、右下、左下点选最外侧交叉点，使绿线穿过棋盘上的 9 列 × 10 行交叉点。可拖动角点或输入坐标微调。</p>
+                <label class="import-field">原图下方是哪方？<select id="position-orientation"><option value="red-bottom">红方在下</option><option value="black-bottom">黑方在下</option></select></label>
+                <div class="grid-controls">
+                  <label>角点<select id="position-grid-corner"><option value="0">左上</option><option value="1">右上</option><option value="2">右下</option><option value="3">左下</option></select></label>
+                  <label>横向 %<input id="position-grid-x" type="number" min="0" max="100" step="0.1"></label>
+                  <label>纵向 %<input id="position-grid-y" type="number" min="0" max="100" step="0.1"></label>
+                </div>
+                <p id="position-grid-hint" class="caption"></p>
+                <div class="import-authorization">
+                  <label class="import-check"><input id="position-image-consent" type="checkbox">我同意将棋位裁片发送给 DeepSeek 识别，可能产生 API 费用。</label>
+                  <button id="position-recognize" class="button primary" type="button" disabled>确认识别</button>
+                </div>
+              </details>
+              <details id="position-processing" class="import-processing">
+                <summary>图片处理说明</summary>
+                <p class="caption">请选清晰完整的棋盘，尽量避开姓名、聊天等个人信息。浏览器会在本机压缩图片、移除元数据，并按四角裁剪棋位。DeepSeek 使用 deepseek-flash 识别并复核字形，最多调用 3 次。</p>
+                <button id="position-vision-diagnostic" class="text-button" type="button" disabled>导出识图诊断（无图片、无 Key）</button>
+              </details>
+            </div>
+            <div id="position-routes" class="import-routes" aria-label="其他建局方式">
+              <h2 class="import-routes-heading">从棋盘开始</h2>
+              <button id="position-edit-select" class="button secondary" type="button" hidden>选择棋盘图片</button>
+              <button id="position-manual" class="button secondary" type="button">手动摆棋</button>
+              <button id="position-example" class="text-button" type="button">载入示例</button>
+            </div>
+          </div>
+          <section id="position-result" class="import-result" aria-labelledby="position-result-title" hidden>
+            <div class="import-panel-header">
+              <div>
+                <h2 id="position-result-title" tabindex="-1">核对棋子</h2>
+                <p id="position-result-status" class="import-result-status" role="status" aria-live="polite" hidden><span>已识别，可校正棋子</span></p>
+              </div>
+              <span id="position-board-turn" class="turn-badge">红方行棋</span>
+            </div>
+            <div class="import-result-body">
+              <div class="import-board-surface">
+                <svg id="position-board" viewBox="0 0 540 600" role="group" aria-label="可编辑象棋棋盘" aria-describedby="position-edit-note"></svg>
+              </div>
+              <div class="import-editor-tools">
+                <label class="import-field">谁先走？<select id="position-turn"><option value="w">红方先行</option><option value="b">黑方先行</option></select></label>
+                <p id="position-edit-note" class="caption">红方在下。选棋子或擦除，再点交叉点。键盘可用方向键移动，回车放置。</p>
+                <div id="position-palette" class="position-palette" role="group" aria-label="校正棋子选择"></div>
+                <div class="import-board-actions">
+                  <button id="position-rotate" class="text-button" type="button">旋转棋盘 180°</button>
+                  <button id="position-clear" class="text-button" type="button">清空摆棋</button>
+                </div>
+                <div class="import-save">
+                  <label class="import-check"><input id="position-confirm" type="checkbox">我已核对棋子、方向和行棋方。</label>
+                  <div class="import-options">
+                    <button id="position-save" class="button primary" type="button" disabled>保存到对局练习</button>
+                    <button id="position-open-game" class="button secondary" type="button" hidden>打开这盘棋</button>
+                  </div>
+                  <p id="position-save-status" class="import-status" role="status" aria-live="polite" hidden></p>
+                  <p id="position-draft-status" class="caption">校正草稿暂存在本标签页。</p>
+                </div>
+              </div>
             </div>
           </section>
         </div>
-        <p id="position-draft-status" class="caption">本标签页会暂存校正草稿，保存到「对局练习」后即可长期练习。</p>
       </section>
       <section id="view-endgames" class="view" hidden>
         <div class="page-heading"><div><h1 tabindex="-1">在线残局库</h1><p class="muted">题库来源 · <a href="https://github.com/xqbase/xqwlight/blob/master/Ajax/test/FUNNY.EPD" target="_blank" rel="noreferrer">象棋小巫师 ↗</a></p></div></div>

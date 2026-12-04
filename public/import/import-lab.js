@@ -3,7 +3,7 @@ import { mountGridEditor, validateGridCorners } from './vision-grid.js';
 import { buildMappedCells } from './vision-cells.js';
 import { createImportDraftStore } from './import-draft.js';
 
-const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const NS = 'http://www.w3.org/2000/svg';
 function el(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; }
 function svg(tag, attrs) { const node = document.createElementNS(NS, tag); for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,value); return node; }
 
@@ -11,38 +11,78 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
   const pageDocument = document, pageWindow = pageDocument.defaultView, $ = id => pageDocument.getElementById(id);
   let board = createEmptyBoard(), turn = 'w', brush = 'R', image = null, pending = false;
   let lastRecognition = null, imageTitle = '', savedGameId = null, legacyAnalysis = null;
+  let mode = 'start', recognizing = false;
+  const fileInput = $('position-image-file'), dropzone = $('position-dropzone');
+  const calibration = $('position-grid-panel'), processing = $('position-processing');
+  const gridCanvas = $('position-grid-canvas');
+  const resultPanel = $('position-result'), resultTitle = $('position-result-title');
   const draftStore = createImportDraftStore(() => pageWindow.sessionStorage);
   let draftTimer = null;
   function saveDraft() {
     pageWindow.clearTimeout(draftTimer);
+    if (mode === 'start') return;
     const saved = draftStore.save({
       ...legacyAnalysis, fen: currentFen(), brush, orientation: $('position-orientation').value,
-      confirmed: $('position-confirm').checked, image, imageTitle, savedGameId,
-      imageName: $('position-image-name').textContent, corners: gridReady ? grid.corners() : null
+      confirmed: $('position-confirm').checked, mode, image, imageTitle, savedGameId,
+      imageName: $('position-image-name').textContent, corners: image ? grid.corners() : null,
+      selectedCorners: image ? grid.selectedCorners() : null
     });
     const note = $('position-draft-status');
     if (note) note.textContent = saved === 'full' ? '残局草稿已暂存在本标签页，刷新后可恢复。' : saved ? '棋盘草稿已暂存，图片可能需要重新选择。' : '草稿暂存失败。核对局面后可保存到「对局练习」。';
   }
   const scheduleDraft = () => { pageWindow.clearTimeout(draftTimer); draftTimer = pageWindow.setTimeout(saveDraft, 200); };
-  let gridReady=false;
-  const grid=mountGridEditor($('position-grid-canvas'),(points,index,count)=>{
+  const gridX = $('position-grid-x'), gridY = $('position-grid-y');
+  let gridReady = false, editingCoordinate = false;
+  const grid=mountGridEditor(gridCanvas,(points,index,count)=>{
     $('position-grid-corner').value=String(index);
-    $('position-grid-x').value=(points[index].x*100).toFixed(1);
-    $('position-grid-y').value=(points[index].y*100).toFixed(1);
+    if (!editingCoordinate) {
+      gridX.value = (points[index].x * 100).toFixed(1);
+      gridY.value = (points[index].y * 100).toFixed(1);
+    }
     try{validateGridCorners(points);gridReady=count===4;}catch{gridReady=false;}
-    $('position-grid-hint').textContent=gridReady?'四角已定位。检查绿色网格是否与原图交叉点重合，尤其是最下面一行；可直接拖动角点微调。':'按左上、右上、右下、左下点选四个最外侧交叉点（已设置 '+count+'/4）。边框和网格会实时跟随。';
+    $('position-grid-hint').textContent = gridReady
+      ? '已定位四角。请检查绿线是否与原图交叉点重合。'
+      : count === 4 ? '四角未形成有效的棋盘范围，请调整角点。' : `已定位 ${count} / 4 个角点`;
     refresh();
     scheduleDraft();
   },()=>pending||modelBusy());
   $('position-grid-corner').onchange=event=>grid.select(Number(event.target.value));
-  const updateGrid=()=>grid.update(Number($('position-grid-x').value)/100,Number($('position-grid-y').value)/100);
-  $('position-grid-x').oninput=updateGrid;$('position-grid-y').oninput=updateGrid;
+  function updateGrid() {
+    editingCoordinate = true;
+    try { grid.update(gridX.valueAsNumber / 100, gridY.valueAsNumber / 100); }
+    finally { editingCoordinate = false; }
+  }
+  gridX.oninput = gridY.oninput = updateGrid;
+  gridX.onchange = gridY.onchange = () => grid.select(Number($('position-grid-corner').value));
   const currentFen = () => boardToFen(board, turn);
-  function status(message, kind = 'idle') {
+  function status(message = '', kind = 'idle', failed = false) {
     $('position-status').textContent = message;
-    $('position-status').dataset.state = kind;
+    $('position-feedback').dataset.state = kind;
+    $('position-feedback').hidden = !message;
+    $('position-diagnostic-link').hidden = !failed;
     scheduleDraft();
   }
+  function showWorkspace() {
+    const editing = mode === 'manual' || mode === 'example' || mode === 'recognized';
+    $('position-workspace').dataset.layout = image ? (editing ? 'compare' : 'crop') : (editing ? 'edit' : 'start');
+    dropzone.hidden = Boolean(image) || editing;
+    $('position-original').hidden = !image;
+    $('position-grid-editor').hidden = !image;
+    $('position-tools').hidden = !image;
+    $('position-edit-select').hidden = Boolean(image) || !editing;
+    $('position-manual').hidden = mode === 'manual';
+    resultPanel.hidden = !editing;
+    $('position-result-status').hidden = mode !== 'recognized';
+    resultTitle.textContent = { manual: '手动摆棋', example: '核对示例棋局', recognized: '核对棋子' }[mode] || '核对棋子';
+  }
+  function setCalibration(open) {
+    calibration.open = open;
+    grid.setOverlay(open);
+    gridCanvas.setAttribute('aria-label', open
+      ? '棋盘定位预览。可点选或拖动角点，也可使用角点坐标输入。'
+      : '象棋棋盘原图');
+  }
+  calibration.ontoggle = () => setCalibration(calibration.open);
   function saveStatus(message, kind = 'idle') {
     const note = $('position-save-status');
     note.textContent = message;
@@ -55,20 +95,25 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
     legacyAnalysis = null;
     saveStatus('');
   }
-  function changed(message = '局面已修改，请重新核对棋盘并确认。') {
+  function changed(message) {
     resetConfirmation();
-    status(message);
+    if (message !== undefined) status(message);
+    else scheduleDraft();
     renderBoard();
     refresh();
   }
   function refresh() {
     const locked = pending || modelBusy();
-    for (const id of ['position-grid-corner','position-grid-x','position-grid-y','position-image-file','position-orientation','position-turn','position-image-consent','position-confirm','position-example','position-clear','position-rotate']) $(id).disabled = locked;
+    for (const id of ['position-grid-corner','position-grid-x','position-grid-y','position-image-file','position-file-button','position-edit-select','position-replace','position-orientation','position-turn','position-image-consent','position-confirm','position-manual','position-example','position-clear','position-rotate']) $(id).disabled = locked;
     for (const node of $('position-palette').children) node.disabled = locked;
-    $('position-recognize').disabled = locked || !image || !gridReady || !$('position-image-consent').checked;
+    const recognizeButton = $('position-recognize');
+    recognizeButton.disabled = locked || !image || !gridReady || !$('position-image-consent').checked;
+    recognizeButton.textContent = recognizing ? '正在识别…' : '确认识别';
+    recognizeButton.setAttribute('aria-busy', String(recognizing));
     $('position-save').disabled = locked || !$('position-confirm').checked || Boolean(savedGameId);
     $('position-open-game').hidden = !savedGameId;
     $('position-vision-diagnostic').disabled = locked || !lastRecognition;
+    $('position-diagnostic-link').disabled = locked || !lastRecognition;
   }
   function renderBoard() {
     const root = $('position-board'), focused = root.contains(document.activeElement) ? document.activeElement.getAttribute('data-import-square') : null;
@@ -100,10 +145,11 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
     button.type='button';button.dataset.importPiece=piece;button.setAttribute('aria-pressed',String(piece===brush));
     button.onclick=()=>{brush=piece;for(const b of $('position-palette').children)b.setAttribute('aria-pressed',String(b===button));};$('position-palette').append(button);
   }
-  $('position-image-file').onchange = async event => {
-    const file=event.target.files[0];if(!file)return;
-    $('position-image-consent').checked=false;
-    pending=true;refresh();status('正在本机读取并压缩图片…','pending');
+  async function loadImage(file) {
+    if (!file || pending || modelBusy()) return;
+    pending = true;
+    refresh();
+    status('正在本机读取图片…', 'pending');
     try{
       if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024)throw new Error('请选择不超过 10 MB 的 PNG、JPEG 或 WebP 图片。');
       const bitmap=await createImageBitmap(file);
@@ -114,43 +160,145 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
       if(prepared.length>2000000)prepared=canvas.toDataURL('image/jpeg',.94);
       if(prepared.length>2000000)prepared=canvas.toDataURL('image/jpeg',.82);
       if(prepared.length>2000000)throw new Error('压缩后图片仍过大，请选择棋盘区域更集中的截图。');
-      grid.load(canvas);lastRecognition=null;imageTitle=file.name.replace(/\.[^.]+$/, '');$('position-grid-editor').hidden=false;$('position-grid-panel').open=true;
-      image=prepared;$('position-image-preview').src=image;$('position-image-preview').hidden=true;$('position-image-empty').hidden=true;
-      $('position-image-name').textContent=`${file.name} · 原图尺寸 ${canvas.width}×${canvas.height}`;$('position-image-consent').checked=false;
-      board=createEmptyBoard();changed('图片已载入。请手动选四个最外侧交叉点，检查网格重合；确认原图方向后，点击裁剪并识别。');
-    }catch(error){status(error.message,'error');}finally{pending=false;event.target.value='';refresh();}
+      image = prepared;
+      mode = 'crop';
+      imageTitle = file.name.replace(/\.[^.]+$/, '');
+      lastRecognition = null;
+      $('position-image-name').textContent = file.name;
+      $('position-image-consent').checked = false;
+      processing.open = false;
+      setCalibration(true);
+      grid.load(canvas);
+      board = createEmptyBoard();
+      changed('');
+    } catch (error) {
+      status(error.message, 'error');
+    } finally {
+      pending = false;
+      showWorkspace();
+      refresh();
+      if (mode === 'crop' && $('position-feedback').hidden && !resultPanel.closest('#view-import').hidden) {
+        $('position-replace').focus({ preventScroll: true });
+      }
+    }
+  }
+  fileInput.onchange = async event => {
+    try { await loadImage(event.target.files[0]); }
+    finally { event.target.value = ''; }
   };
-  $('position-file-button').onkeydown=event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();if(!pending&&!modelBusy())$('position-image-file').click();}};
+  for (const id of ['position-file-button', 'position-edit-select', 'position-replace']) {
+    $(id).onclick = () => fileInput.click();
+  }
+  const acceptsFileDrop = event => event.dataTransfer.types.includes('Files');
+  const clearDrag = () => { delete dropzone.dataset.dragging; };
+  dropzone.ondragover = event => {
+    if (!acceptsFileDrop(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = pending || modelBusy() ? 'none' : 'copy';
+    if (!pending && !modelBusy()) dropzone.dataset.dragging = '';
+  };
+  dropzone.ondragleave = event => {
+    if (!dropzone.contains(event.relatedTarget)) clearDrag();
+  };
+  dropzone.ondrop = event => {
+    if (!acceptsFileDrop(event)) return;
+    event.preventDefault();
+    clearDrag();
+    return loadImage(event.dataTransfer.files[0]);
+  };
   $('position-recognize').onclick=async()=>{
     if(pending||modelBusy()||!image||!$('position-image-consent').checked)return;
     if(!canUseModel()){openApiDialog();return;}
     const settings=modelSettings();if(settings.model!=='deepseek-flash'){status('图片识别需要 deepseek-flash，请在「连接与数据设置」中切换模型。','error');openApiDialog();return;}
     if(!gridReady)return;
-    pending=true;resetConfirmation();lastRecognition=null;setModelBusy(true);refresh();status('已按四角裁剪，DS 正在读字并独立复核棋子类型（最多 3 次调用）…','pending');setModelStatus('pending','正在识别并复核手动裁剪的棋盘：deepseek-flash');
-    const corners=grid.corners(),orientation=$('position-orientation').value,started=Date.now();
+    const startedFromButton = pageDocument.activeElement === $('position-recognize');
+    pending = recognizing = true;
+    resetConfirmation();
+    lastRecognition = null;
+    $('position-result-status').hidden = true;
+    setModelBusy(true);
+    refresh();
+    status('正在识别棋位裁片并复核字形…', 'pending');
+    setModelStatus('pending', '正在识别并复核手动裁剪的棋盘：deepseek-flash');
+    const corners = grid.corners(), orientation = $('position-orientation').value;
     try{
       validateGridCorners(corners);
       const cells=buildMappedCells(grid.source(),corners);
       const result=await api('/api/import/recognize',{cells,recognitionMode:'mapped',orientation,turn,imageConsent:true,modelSettings:settings});
-      lastRecognition={app:'qili-vision-diagnostic',version:2,createdAt:new Date().toISOString(),mode:'manual',corners,result};
-      board=parseFen(result.fen).board;renderBoard();
-      const uncertain=result.reviewCells?.length||0;
-      status('识别完成（'+((Date.now()-started)/1000).toFixed(1)+' 秒；'+(orientation==='red-bottom'?'红方在下':'黑方在下')+'）。'+result.validation.message+(uncertain?' 有 '+uncertain+' 个位置识别不确定，请直接在棋盘上校正。':'')+' 核对棋盘后可保存到「对局练习」。',result.validation.ok?'success':'error');
-      setModelStatus('success','图片识别已完成：deepseek-flash。');
+      board = parseFen(result.fen).board;
+      lastRecognition = {app:'qili-vision-diagnostic',version:2,createdAt:new Date().toISOString(),mode:'manual',corners,result};
+      mode = 'recognized';
+      setCalibration(false);
+      showWorkspace();
+      renderBoard();
+      const uncertain = result.reviewCells?.length || 0;
+      const notes = [result.validation.ok ? '' : result.validation.message, uncertain ? `有 ${uncertain} 个位置识别不确定，请在棋盘上校正。` : ''].filter(Boolean);
+      status(notes.join(' '), notes.length ? 'warning' : 'idle');
+      setModelStatus('success', '图片识别已完成：deepseek-flash。');
+      if (startedFromButton && !$('view-import').hidden &&
+          [pageDocument.body, $('position-recognize')].includes(pageDocument.activeElement)) resultTitle.focus();
+    } catch (error) {
+      lastRecognition = {app:'qili-vision-diagnostic',version:2,corners,error:error.message};
+      status(`识别失败：${error.message} 可调整四角重试或手动摆棋。`, 'error', true);
+      setModelStatus('error', `图片识别失败：${error.message}`);
+    } finally {
+      pending = recognizing = false;
+      setModelBusy(false);
+      refresh();
     }
-    catch(error){lastRecognition={app:'qili-vision-diagnostic',version:2,corners,error:error.message};status(`识别失败：${error.message} 可调整四角重试或手动摆棋。`,'error');setModelStatus('error',`图片识别失败：${error.message}`);}
-    finally{pending=false;setModelBusy(false);refresh();}
+  };
+  $('position-diagnostic-link').onclick = () => {
+    processing.open = true;
+    $('position-vision-diagnostic').focus();
   };
   $('position-vision-diagnostic').onclick=()=>{
     if(!lastRecognition||pending||modelBusy())return;
     const url=URL.createObjectURL(new Blob([JSON.stringify(lastRecognition,null,2)],{type:'application/json'})),link=el('a');
     link.href=url;link.download='棋理学伴-识图诊断.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
-  $('position-example').onclick=()=>{const p=parseFen(exampleFen);board=p.board;turn=p.turn;image=null;imageTitle='';lastRecognition=null;$('position-grid-editor').hidden=true;$('position-image-preview').hidden=true;$('position-image-preview').removeAttribute('src');$('position-image-empty').hidden=false;$('position-image-empty').textContent='当前为示例残局，没有原图。选择棋盘图片后，可在这里手动选四角裁剪。';$('position-image-name').textContent='内置两步将杀示例（非图片识别结果）';$('position-image-consent').checked=false;$('position-turn').value=turn;changed('已载入两步将杀示例。核对后可保存到我的对局。');};
-  $('position-clear').onclick=()=>{board=createEmptyBoard();changed('已清空当前摆棋。请从棋子选择区摆放完整残局。');};
-  $('position-rotate').onclick=()=>{board=board.slice().reverse().map(row=>row.slice().reverse());changed();};
-  $('position-turn').onchange=event=>{turn=event.target.value;changed('行棋方已修改，请重新确认局面。');};
-  $('position-orientation').onchange = () => changed('原图方向已修改。请重新识别，或自行旋转并校正棋子。');
+  function clearImage() {
+    image = lastRecognition = null;
+    imageTitle = '';
+    grid.load(null);
+    $('position-image-name').textContent = '';
+    $('position-image-consent').checked = false;
+    processing.open = false;
+  }
+  function openEditor(nextMode) {
+    mode = nextMode;
+    showWorkspace();
+    changed('');
+    resultTitle.focus();
+  }
+  $('position-manual').onclick = () => {
+    if (image) setCalibration(false);
+    openEditor('manual');
+  };
+  $('position-example').onclick = () => {
+    const example = parseFen(exampleFen);
+    board = example.board;
+    turn = example.turn;
+    $('position-turn').value = turn;
+    clearImage();
+    openEditor('example');
+  };
+  $('position-clear').onclick = () => {
+    board = createEmptyBoard();
+    changed();
+  };
+  $('position-rotate').onclick = () => {
+    board = board.slice().reverse().map(row => row.slice().reverse());
+    changed();
+  };
+  $('position-turn').onchange = event => {
+    turn = event.target.value;
+    changed();
+  };
+  $('position-orientation').onchange = () => {
+    resetConfirmation();
+    status(mode === 'recognized' ? '原图方向已修改。可重新识别，或旋转并校正棋盘。' : '');
+    refresh();
+  };
   $('position-image-consent').onchange = refresh;
   $('position-confirm').onchange = () => { refresh(); saveDraft(); };
   $('position-open-game').onclick = () => openGame(savedGameId);
@@ -191,43 +339,56 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
       const { maxMoves, report, explanation, playback } = restored;
       legacyAnalysis = { maxMoves, report, explanation, playback };
     }
+    const hasPieces = board.some(row => row.some(piece => piece !== '.'));
+    const knownMode = ['crop', 'manual', 'example', 'recognized'].includes(restored.mode);
+    mode = knownMode ? restored.mode : (restored.image ? (hasPieces ? 'recognized' : 'crop') : (hasPieces || savedGameId ? 'manual' : 'start'));
     if (restored.image) {
-      image = restored.image; const preview = document.createElement('img');
+      image = restored.image;
+      $('position-image-name').textContent = typeof restored.imageName === 'string' ? restored.imageName : '已恢复的棋盘图片';
+      const preview = pageDocument.createElement('img');
+      const imageUnavailable = () => {
+        if (image !== restored.image) return;
+        clearImage();
+        if (mode === 'crop') mode = 'start';
+        showWorkspace();
+        refresh();
+        status('原图未能恢复，请重新选择图片。', 'error');
+      };
       preview.onload = () => {
         if (image !== restored.image) return;
-        const canvas = document.createElement('canvas'); canvas.width=preview.naturalWidth; canvas.height=preview.naturalHeight;
-        if (!canvas.width || !canvas.height || canvas.width * canvas.height > 40000000) return;
-        canvas.getContext('2d').drawImage(preview,0,0);
-        let corners = null; try { if(restored.corners) corners=validateGridCorners(restored.corners); } catch {}
-        grid.load(canvas,corners); $('position-grid-editor').hidden=false; $('position-grid-panel').open=true;
-        $('position-image-empty').hidden=true; $('position-image-preview').hidden=true;
-        $('position-image-name').textContent = typeof restored.imageName === 'string' ? restored.imageName : '已恢复的棋盘图片';
+        const canvas = pageDocument.createElement('canvas');
+        canvas.width = preview.naturalWidth;
+        canvas.height = preview.naturalHeight;
+        if (!canvas.width || !canvas.height || canvas.width * canvas.height > 40000000) {
+          imageUnavailable();
+          return;
+        }
+        canvas.getContext('2d').drawImage(preview, 0, 0);
+        setCalibration(mode === 'crop');
+        grid.load(canvas, restored.corners, restored.selectedCorners);
         refresh();
       };
-      preview.onerror = () => { if(image===restored.image) { image=null; status('棋盘草稿已恢复，但图片未能恢复，请重新选择原图。'); } };
-      preview.src=image;
+      preview.onerror = imageUnavailable;
+      preview.src = image;
+    } else if (mode === 'crop') {
+      mode = 'start';
+      status('原图未能恢复，请重新选择图片。', 'error');
     }
-    status('已恢复本标签页的残局草稿。');
     if (savedGameId) saveStatus('已保存到对局练习。', 'success');
   }
   pageWindow.addEventListener('pagehide',saveDraft);
-  renderBoard();refresh();
+  showWorkspace();
+  renderBoard();
+  refresh();
   function forgetGame(id) {
     if (savedGameId !== id) return;
+    mode = 'start';
     board = createEmptyBoard();
     turn = 'w';
-    image = lastRecognition = null;
-    imageTitle = '';
-    grid.load(null);
-    $('position-grid-canvas').width = 0;
-    $('position-grid-editor').hidden = true;
-    $('position-image-file').value = '';
-    $('position-image-preview').removeAttribute('src');
-    $('position-image-empty').hidden = false;
-    $('position-image-empty').textContent = '请选择棋盘图片。';
-    $('position-image-name').textContent = '尚未选择图片。';
-    $('position-image-consent').checked = false;
+    clearImage();
+    fileInput.value = '';
     $('position-turn').value = turn;
+    showWorkspace();
     changed('关联对局和导入草稿已删除。');
     pageWindow.clearTimeout(draftTimer);
     draftStore.clear();
