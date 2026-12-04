@@ -139,8 +139,13 @@ export function mountHeroSection(parent, { onSkip }) {
     document.createTextNode(' '),
     el('span', 'hero-word hero-word--3', 'SIM')
   );
-  const subtitle = el('p', 'landing-hero-sub', '棋理学伴 · 方寸楚汉，运筹帷幄之间');
-  copy.append(title, subtitle);
+  const brand = el('img', 'landing-hero-brand');
+  brand.src = '/assets/moyi_logo_on_dark.svg';
+  brand.alt = '墨弈';
+  brand.width = 1049;
+  brand.height = 366;
+  const subtitle = el('p', 'landing-hero-sub', '方寸楚汉，运筹帷幄之间');
+  copy.append(brand, title, subtitle);
   section.append(copy);
 
   const hud = el('div', 'landing-hero-hud');

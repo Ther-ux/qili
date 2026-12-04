@@ -296,7 +296,7 @@ export function mountGameAnalysis({ api, applyFen, adoptReference, isWriting, ca
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
     const link = el('a');
     link.href = url;
-    link.download = '棋理学伴-对局分析.json';
+    link.download = '墨弈-对局分析.json';
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };

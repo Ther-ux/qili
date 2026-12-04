@@ -37,6 +37,20 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); for (const timer of timers) clearTimeout(timer); dom.window.close(); for (const key of keys) globalThis[key] = saved[key]; });
   await import('../../public/app.js'); await until(() => Boolean($('position-example').onclick));
   assert.ok(!$('feedback').textContent.includes('初始化失败'), $('feedback').textContent);
+  assert.equal($('training-exercise').hidden, true);
+  assert.equal($('chessboard').childElementCount, 0);
+  assert.equal($('training-nodes').childElementCount, 20);
+  const openRook = () => {
+    document.querySelector('[data-puzzle-id="rook-line"]').click();
+    assert.equal($('training-exercise').hidden, true);
+    assert.equal(location.hash, '#training');
+    $('training-start').click();
+  };
+  assert.equal($('training-start').disabled, true);
+  openRook();
+  assert.equal($('training-exercise').hidden, false);
+  assert.equal(location.hash, '#training/rook-line');
+  assert.notEqual($('view-training').querySelector('h1').textContent, '战术解题');
   await $('lesson-button').onclick(); assert.equal($('report-content').querySelectorAll('.walkthrough').length, 1);
   assert.equal($('report-title').textContent, '本地解法回放');
   assert.ok($('report-content').querySelectorAll('.position-line li').length);
@@ -45,6 +59,7 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.equal(document.querySelector('.short-mate-options'), null);
   $('api-key-input').value = 'page-mock-only'; $('apply-api-button').onclick();
   assert.equal($('learner-settings-button'), null);
+  $('training-back').click();
   const category = name => document.querySelector('[data-category="' + name + '"]');
   const panel = name => document.querySelector('[data-category-panel="' + name + '"]');
   const card = $('category-card');
@@ -102,7 +117,36 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   $('coach-style-method').value = 'explain';
   $('coach-style-copy').onclick();
   assert.equal($('coach-style-list').options.length, 3);
+  document.querySelector('.brand').click();
+  assert.equal(location.hash, '#welcome');
+  assert.deepEqual([...document.querySelectorAll('.view:not([hidden])')].map(node => node.id), ['view-welcome']);
+  assert.equal(document.querySelectorAll('.category-nav .active').length, 0);
+  const shortcuts = [...$('welcome-shortcuts').querySelectorAll('a')];
+  assert.deepEqual(shortcuts.map(link => [link.hash, link.textContent.trim()]),
+    [...card.querySelectorAll('[data-view]')].map(link => [link.hash, link.querySelector('span').textContent]));
+  const transitions = [];
+  document.startViewTransition = update => {
+    let finish;
+    let skipped = false;
+    const finished = new Promise(resolve => { finish = resolve; });
+    transitions.push({ async update() { await update(); finish(); }, get skipped() { return skipped; } });
+    return { ready: Promise.resolve(), finished, skipTransition() { skipped = true; finish(); } };
+  };
+  shortcuts[1].click();
+  shortcuts[0].click();
+  assert.equal(location.hash, '#training');
+  assert.equal($('view-welcome').hidden, false);
+  assert.equal(transitions[0].skipped, true);
+  await transitions[0].update();
+  assert.equal($('view-welcome').hidden, false);
+  assert.equal($('view-mistakes').hidden, true);
+  await transitions[1].update();
+  assert.equal($('view-welcome').hidden, true);
+  assert.equal($('view-training').hidden, false);
+  assert.equal(document.activeElement, $('view-training').querySelector('h1'));
+  delete document.startViewTransition;
   document.querySelector('[data-view=training]').click();
+  openRook();
   await $('ai-button').onclick(); assert.equal($('report-title').textContent, 'AI 复盘讲解');
   const training = $('report-content').querySelector('.walkthrough');
   assert.match(training.querySelector('.teaching-source').textContent,/DS 逐步讲解/);
@@ -220,6 +264,7 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.equal($('game-coach-status').textContent, '');
   rejectTeaching = true;
   document.querySelector('[data-view="training"]').onclick();
+  openRook();
   await $('ai-button').onclick();
   assert.match($('ai-caption').textContent, /讲解调用失败/);
   assert.equal($('report-panel').hidden, true);
@@ -235,4 +280,34 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.match($('position-save-status').textContent, /保存失败：未找到红帅/);
   assert.equal($('position-save').disabled, false);
   assert.equal($('position-open-game').hidden, true);
+
+  $('position-manual').click();
+  const square = () => $('position-board').querySelector('[data-import-square="e0"]');
+  document.querySelector('[data-import-piece="K"]').click();
+  square().onclick();
+  let fileDialogOpened = false;
+  $('position-image-file').onclick = () => { fileDialogOpened = true; };
+  $('position-edit-select').click();
+  assert.equal($('position-workspace').dataset.layout, 'start');
+  assert.equal($('position-dropzone').hidden, false);
+  assert.equal($('position-result').hidden, true);
+  assert.equal(document.activeElement, $('position-file-button'));
+  assert.equal(fileDialogOpened, false);
+  $('position-file-button').click();
+  assert.equal(fileDialogOpened, true);
+  $('position-manual').click();
+  assert.match(square().getAttribute('aria-label'), /红帅/);
+
+  const { importExamples } = await (await fetch('/api/puzzles')).json();
+  const snapshot = () => [...$('position-board').querySelectorAll('[data-import-square]')].map(node => node.getAttribute('aria-label')).join('|');
+  const seen = new Set();
+  for (const fen of importExamples) {
+    $('position-example').click();
+    assert.equal($('position-turn').value, fen.split(' ')[1]);
+    seen.add(snapshot());
+  }
+  assert.equal(seen.size, importExamples.length);
+  const last = snapshot();
+  $('position-example').click();
+  assert.notEqual(snapshot(), last);
 });

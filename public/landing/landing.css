@@ -175,6 +175,15 @@ body.landing-open {
   pointer-events: none;
 }
 
+.landing-hero-brand {
+  display: block;
+  width: clamp(108px, 11vw, 146px);
+  height: auto;
+  margin-bottom: 18px;
+  padding: 3px 5px;
+  filter: drop-shadow(0 2px 4px #0b0b0c);
+}
+
 .landing-hero-title {
   margin: 0;
   font-family: var(--landing-display);
@@ -526,7 +535,7 @@ body.landing-open {
 .landing-door {
   position: absolute;
   inset: 0;
-  transition: transform 1.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 1.35s ease;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 490ms ease;
 }
 
 .landing-door--left {
@@ -564,7 +573,7 @@ body.landing-open {
   width: 2px;
   transform: translateX(-1px);
   opacity: 1;
-  transition: transform 1.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.65s ease 0.85s;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease 160ms;
 }
 
 .landing-split.is-open .landing-seam-track--left {
@@ -583,7 +592,7 @@ body.landing-open {
   background: #ff2d16;
   box-shadow: 0 0 18px 2px rgba(255, 45, 22, 0.78);
   transform: scaleY(0);
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .landing-split.is-seamed .landing-seam-beam {

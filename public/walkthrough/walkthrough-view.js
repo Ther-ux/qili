@@ -177,7 +177,7 @@ export function mountWalkthrough(root, walkthrough, options = {}) {
   async function requestAnalysis() {
     if (!sandbox || disposed) return;
     if (inFlight) { setStatus('正在完成上一份分析，随后分析最新局面…', 'pending'); return; }
-    if (!options.canUseModel?.()) { setStatus('当前未配置 API Key。摆谱可继续；请在「连接与数据设置」中应用密钥后点击“AI 分析当前局面”。', 'error'); return; }
+    if (!options.canUseModel?.()) { setStatus('当前未配置 API Key。摆谱可继续；请在「通用设置」中应用密钥后点击“AI 分析当前局面”。', 'error'); return; }
     if (options.modelBusy?.()) { setStatus('另一个模型请求正在进行，完成后可点击“AI 分析当前局面”。'); return; }
     queuedManual = false;
     const stamp = revision, targetFen = currentFen(), request = { baseFen: sandbox.baseFen, moves: [...sandbox.moves], modelSettings: options.modelSettings(), learner: { reflection: reflection.value.slice(0, 240) } };
