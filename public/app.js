@@ -11,7 +11,7 @@ import { loadLearnerProfile, saveLearnerProfile } from './coach/learner-profile.
 import { mountCoachStyles } from './coach/coach-styles.js';
 import { COORDINATE_SYSTEM, serializeBoard } from './board/board-state.js';
 import { mountTrainingBoard } from './training/training-board.js';
-import { isAppPath, viewFromHash } from './navigation.js';
+import { isAppPath, mountCategoryNavigation, viewFromHash } from './navigation.js';
 
 let trainingBoard;
 let trainingWalkthroughView = null;
@@ -23,7 +23,7 @@ const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'qili-study-v1';
 const NOTICE_DURATION_MS = 5000;
 const state = { puzzles: [], knowledge: [], health: {}, current: null, board: null, selected: null, legal: [], flipped: false, hints: 0, assisted: false, solved: false, pending: false, generation: 0, lastMove: null, hintMove: null, records: {}, modelSession: null, modelBusy: false, history: [], course: 'all', theme: 'all' };
-let onlineEndgames;
+let onlineEndgames, categoryNavigation;
 let toastTimer, modelStatusTimer, learningStore = null, recordChannel = null, recordsReadVersion = 0, importLab = null, games = null;
 let learnerProfile, practiceLog = [];
 
@@ -35,8 +35,12 @@ function updateCoachFocus(report) {
   if (!learnerProfile || !state.current) return;
   const goal = { safety: '先找自己的帅，再看对方哪枚棋子正在威胁它。', tactics: '先找一枚能进攻的棋子，再找能帮助它的同伴。', explain: '落子前先说一句：我走这步，是想让哪一处发生变化？' }[learnerProfile.goal];
   const record = state.records[state.current.id];
-  const context = report ? report.correct ? (report.complete ?? true) ? '这次已经完成题目目标。再用自己的话说说，关键是哪一步？' : '这步符合目标，黑方已经应对。先看它改变了哪条线路。' : report.legal ? '这步可以走，但还没完成题目目标。比较一下：你想做到什么，棋盘上实际变了什么？' : '这步没有走到棋盘上。先检查路径和自己的帅将安全，再试一次。' : record?.mistakes && !record.resolved ? '这道题还有待重练的记录。这次先检查一个关键点。' : '先自己观察，再试着走一步。';
-  $('coach-focus').textContent = [context, goal].filter(Boolean).join(' ');
+  const context = report
+    ? report.correct
+      ? report.complete === false ? '黑方已经应对，看看哪条线路变了。' : '试着说说关键的一步。'
+      : report.legal ? '这步可以走。想想还差什么才能完成目标。' : '这步没有走到棋盘上。检查路径和帅将安全。'
+    : record?.mistakes && !record.resolved ? '重练时，先找出上次漏看的关键点。' : '';
+  $('coach-focus').textContent = context || goal || '落子前想一想，这步会改变哪条线路？';
 }
 function initLearnerProfile() {
   learnerProfile = loadLearnerProfile();
@@ -49,7 +53,12 @@ function initLearnerProfile() {
 
 function el(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; }
 function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, NOTICE_DURATION_MS); }
-function feedback(message, type = '') { $('feedback').textContent = message; $('feedback').className = `feedback ${type}`; }
+function feedback(message, type = '') {
+  const note = $('feedback');
+  note.textContent = message;
+  note.hidden = !message;
+  note.className = `feedback ${type}`;
+}
 function sanitizeRecords(raw) {
   return sanitizeLearningRecords(raw, state.puzzles.map(puzzle => puzzle.id));
 }
@@ -102,15 +111,18 @@ function updateStats() {
   $('complete-count').replaceChildren(document.createTextNode(String(independent)), el('span', ` / ${state.puzzles.length}`));
   $('progress-fill').max = state.puzzles.length || 1;
   $('progress-fill').value = independent;
-  $('mistake-badge').textContent = String(mistakes);
+  $('mistake-badge').textContent = mistakes + ' 题';
   $('mistake-badge').hidden = mistakes === 0;
   if(state.current)renderPuzzleLibrary();
 }
-async function api(path, data) {
+async function api(path, data, signal) {
   if (data && ['/api/coach', '/api/import/explain', '/api/study/analyze'].includes(path)) data = { ...data, learner: learnerRequest(path, data) };
   const options = data ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) } : {};
   let response;
-  try { response = await fetch(path, { ...options, signal: AbortSignal.any([pageRequests.signal, AbortSignal.timeout(path === '/api/model/test' ? 16000 : ['/api/coach','/api/import/explain','/api/study/analyze','/api/games/coach'].includes(path) ? 155000 : path === '/api/import/recognize' ? 135000 : path === '/api/import/locate' ? 75000 : 45000)]) }); }
+  const timeout = path === '/api/model/test' ? 16000 : ['/api/coach','/api/import/explain','/api/study/analyze','/api/games/coach'].includes(path) ? 155000 : path === '/api/import/recognize' ? 135000 : path === '/api/import/locate' ? 75000 : 45000;
+  const signals = [pageRequests.signal, AbortSignal.timeout(timeout)];
+  if (signal) signals.push(signal);
+  try { response = await fetch(path, { ...options, signal: AbortSignal.any(signals) }); }
   catch (error) { throw Object.assign(new Error(['AbortError','TimeoutError'].includes(error.name) ? '请求超时，请稍后重试。' : '无法连接本地服务，请确认程序已启动并重试。'), { code: ['AbortError','TimeoutError'].includes(error.name) ? 'REQUEST_TIMEOUT' : 'REQUEST_NETWORK' }); }
   let payload;
   try { payload = await response.json(); } catch { throw new Error(`服务返回无效响应（HTTP ${response.status}），请稍后重试。`); }
@@ -120,8 +132,8 @@ async function api(path, data) {
 function canUseModel() { return Boolean(state.modelSession?.canCall()); }
 function resetTrainingAiCaption() {
   $('ai-caption').textContent = canUseModel()
-    ? `当前局面尚未生成讲解。点击后调用 ${state.modelSession.summary().model}，可能产生 API 费用。`
-    : 'AI 讲解需在「连接与数据设置」中配置 API Key；本地提示、解法回放与训练无需 Key。';
+    ? `调用 ${state.modelSession.summary().model}，可能产生 API 费用。`
+    : 'AI 讲解需在设置中配置 API Key。';
 }
 function modelSummaryText() {
   const config = state.modelSession.summary();
@@ -184,7 +196,7 @@ function applyApiSettings() {
     if ($('report-title').textContent === 'AI 复盘讲解') $('report-panel').hidden = true;
     syncApiSummary();
     setModelStatus('idle', `已应用 ${modelSummaryText()}，尚未测试；点击“应用并测试连接”验证。`);
-    $('ai-caption').textContent = `当前模型：${state.modelSession.summary().model}。点击才调用，可能产生 API 费用。`;
+    resetTrainingAiCaption();
     return true;
   } catch (error) { setModelStatus('error', `设置失败：${error.message}`, '设置失败'); return false; }
 }
@@ -198,16 +210,12 @@ async function testApiConnection() {
 }
 function view(name, moveFocus = true, gameId) {
   for (const node of document.querySelectorAll('.view')) node.hidden = node.id !== `view-${name}`;
-  for (const node of document.querySelectorAll('[data-view]')) {
-    const active = node.dataset.view === name;
-    node.classList.toggle('active', active);
-    if (active) node.setAttribute('aria-current', 'page');
-    else node.removeAttribute('aria-current');
-  }
+  categoryNavigation.setCurrent(name);
   const heading = $(`view-${name}`).querySelector('h1');
   $('breadcrumb').textContent = heading.textContent;
   if (name === 'endgames') void onlineEndgames.load();
   if (name === 'games') void games.show(gameId);
+  else games.hide();
   if (name === 'mistakes') renderMistakes();
   if (moveFocus) {
     const target = name === 'games' && $('game-picker').hasAttribute('inert') ? $('game-picker-toggle') : heading;
@@ -224,13 +232,16 @@ function navigate(name, gameId) {
 function syncViewFromUrl() {
   if (!isAppPath(location.pathname)) return;
   const name = viewFromHash(location.hash) ?? 'training';
-  if ($(`view-${name}`).hidden) view(name, false);
+  if ($(`view-${name}`).hidden) {
+    void categoryNavigation.close();
+    view(name, false);
+  }
 }
 
 function visiblePuzzles(){return filterCurriculum(state.puzzles,state.course,state.theme);}
 function renderPuzzleLibrary(){
   const puzzles=visiblePuzzles();
-  $('library-summary').textContent=`筛选与题库 · ${puzzles.length} 题 · 已完成 ${puzzles.filter(p=>state.records[p.id]?.completed).length} 题`;
+  $('library-summary').textContent=`筛选与题库 · ${puzzles.length} 题`;
   $('puzzle-grid').replaceChildren(...puzzles.map(puzzle=>{
     const button=el('button',undefined,'puzzle-card');button.type='button';button.dataset.puzzleId=puzzle.id;button.disabled=state.pending||state.modelBusy;
     button.setAttribute('aria-pressed',String(state.current?.id===puzzle.id));
@@ -267,20 +278,21 @@ function selectPuzzle(id) {
   const puzzle = state.puzzles.find(item => item.id === id) || state.puzzles[0];
   const { board, turn } = parseFen(puzzle.fen);
   state.current = puzzle; state.board = board;
-  state.positionFen = puzzle.fen; $('learner-reflection').value = '';
+  state.positionFen = puzzle.fen;
+  $('learner-reflection').value = '';
+  $('reflection-details').open = false;
   state.selected = null; state.hints = 0; state.assisted = false; state.solved = false; state.pending = false; state.lastMove = null; state.hintMove = null; state.history=[]; state.generation++;
   if(!visiblePuzzles().some(item=>item.id===puzzle.id)){state.course=puzzle.course;state.theme='all';}
   renderCurriculum();renderVariation();
   state.legal = generateLegalMoves(board, turn);
-  $('puzzle-select').value = puzzle.id; $('puzzle-title').textContent = puzzle.title; $('objective').textContent = puzzle.objective;
-  $('level-label').textContent = puzzle.subtitle; $('difficulty').textContent = ['','入门 · Ⅰ','基础 · Ⅱ','进阶 · Ⅲ'][puzzle.difficulty];
-  $('puzzle-tags').replaceChildren(el('span', puzzle.category), el('span', puzzle.theme), el('span', puzzle.maxRedMoves?`红方 ${puzzle.maxRedMoves} 步内`:'一步目标'));
+  $('puzzle-select').value = puzzle.id;
+  $('objective').textContent = puzzle.objective;
   $('hint-list').replaceChildren(); $('hint-counter').textContent = '0 / 3'; $('hint-button').disabled = false;
   $('report-panel').hidden = true; $('engine-result').textContent = ''; $('turn-badge').textContent = '红方先行';
   $('turn-badge').classList.remove('complete');
   $('report-content').replaceChildren(); $('evidence-list').replaceChildren(); resetTrainingAiCaption();
-  $('board-caption').textContent = '点击红方棋子，再点击目标位置';
-  feedback(puzzle.maxRedMoves?'先读目标。你执红，黑方自动应将；完成最后的绝杀才计为通关。':'先读本题目标，试着独立完成。'); setPending(false); renderBoard();
+  $('board-caption').textContent = puzzle.maxRedMoves ? '你执红，黑方自动应将' : '选子后点击落点';
+  feedback(''); setPending(false); renderBoard();
   updateCoachFocus();
 }
 function renderBoard(motionMoves) {
@@ -475,13 +487,12 @@ async function init(){try{
     ...model, exampleFen: state.puzzles.find(p => p.id === 'ending-ladder-two').fen,
     saveGame: games.saveGame, openGame: id => navigate('games', id)
   });
-  for (const link of document.querySelectorAll('.brand, [data-view]')) {
-    link.onclick = event => {
-      if (event?.ctrlKey || event?.metaKey || event?.shiftKey || event?.altKey) return;
-      event?.preventDefault();
-      navigate(link.dataset.view ?? 'training');
-    };
-  }
+  categoryNavigation = mountCategoryNavigation(navigate);
+  document.querySelector('.brand').onclick = event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    navigate('training');
+  };
   $('puzzle-select').onchange=event=>selectPuzzle(event.target.value);$('next-top').onclick=nextPuzzle;$('reset-button').onclick=()=>selectPuzzle(state.current.id);$('hint-button').onclick=hint;$('lesson-button').onclick=lesson;$('ai-button').onclick=aiCoach;$('engine-button').onclick=engine;
   $('next-button').onclick = () => { nextPuzzle(); navigate('training'); };
   $('flip-button').onclick = () => {

@@ -19,10 +19,6 @@
 .learner-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:16px 0}
 .learner-fields label{display:flex;flex-direction:column;gap:6px;font-size:13px}
 .learner-fields select{width:100%;min-width:0;min-height:44px}
-.personal-focus{padding:11px 14px;margin:12px 0 16px;border:1px solid #c9dac9;border-radius:8px;background:var(--green-light)}
-.personal-focus p{margin:0;font-size:13px;line-height:1.75}
-.reflection-label{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;font-size:13px;font-weight:700}
-.reflection-label .caption{font-weight:400}
 .coach-reflection{display:block;resize:vertical;width:100%;min-height:74px;max-height:240px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0 14px;color:var(--ink);background:#fafbf8;font-size:14px;line-height:1.6}
 .coordinate-guide{padding:0 22px 4px;font-size:13px;line-height:1.8}
 .coordinate-guide summary{cursor:pointer;color:var(--green);padding:10px 0}
@@ -106,7 +102,7 @@ h3{font-size:15px;margin-bottom:6px}
 .nav-item,.settings-link,.landing-return-link{display:flex;align-items:center;gap:10px;width:100%;min-height:45px;border:1px solid transparent;border-radius:8px;background:none;color:#c3d4c8;text-align:left;white-space:nowrap;padding:8px 11px;transition:background-color .16s ease,color .16s ease,border-color .16s ease}
 .nav-item{position:relative;margin-bottom:4px;font-size:13px}
 .nav-item>span,.settings-link>span,.landing-return-link>span{width:20px;font-size:17px;line-height:1;text-align:center;color:#a8c6b3}
-.nav-item small{margin-left:auto;border-radius:20px;padding:0 6px;background:#496b58;color:#fff;font-size:11px}
+.category-nav .nav-item::after,.category-link::after{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-top:1.5px solid currentColor;transform:rotate(45deg);margin-inline-start:auto;flex:none;opacity:.65}
 .nav-item:hover{text-decoration:none}
 .nav-item:hover,.settings-link:hover,.landing-return-link:hover{background:#234338;color:#fff}
 .nav-item.active{background:#2b5141;color:#fff;font-weight:600;border-color:#527461}
@@ -202,19 +198,17 @@ select{background:var(--white);color:var(--ink);border:1px solid var(--line);bor
 .feedback{border-top:1px solid var(--line);padding:10px 22px;color:#4b6454;font-size:13px;background:#f5f8f2}
 .feedback.success{background:#eaf4e9;color:#275c3c}
 .feedback.error{background:#fdf0ea;color:#963f2d}
-.goal-card{
-  min-width:0;padding:20px 22px;border-radius:var(--radius);
-  color:#fff;
-  background:radial-gradient(ellipse at 95% 0%,#315d49 0%,transparent 70%),#1d4737;
-  box-shadow:var(--shadow);
-}
-.card-eyebrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:#c6ddcc;margin-bottom:9px}
-#difficulty{border:1px solid #ffffff33;border-radius:20px;padding:2px 8px;white-space:nowrap}
-.goal-card h2{font-family:var(--heading-font);font-size:25px;line-height:1.35;letter-spacing:.02em;margin-bottom:7px}
-.goal-card p{font-size:14px;color:#e4efe5;margin-bottom:12px}
-.tags{display:flex;gap:6px;flex-wrap:wrap}
-.tags span{font-size:11px;background:#ffffff12;border:1px solid #ffffff26;padding:2px 8px;border-radius:20px;color:#e0ecdf}
-.coach-card{padding:17px 20px}
+.training-layout>.goal-card{min-width:0;padding:14px 17px;border:1px solid #d4dfd0;border-inline-start:3px solid var(--green);border-radius:var(--radius);background:#edf2e9;color:var(--ink)}
+.goal-card h2{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--green)}
+.goal-card #objective{margin:0;font-size:clamp(16px,1.35vw,20px);font-weight:700;line-height:1.5}
+.training-layout>.coach-card{display:grid;gap:12px;padding:0;border:0;background:none;box-shadow:none}
+.training-tool{min-width:0;padding:14px 16px;background:var(--white);border:1px solid var(--line);border-radius:var(--radius)}
+.training-tool h2{margin:0 0 10px;font-size:16px;line-height:1.3}
+.training-tool>p.caption{margin:7px 0 0}
+.training-disclosure{margin-block:8px;color:var(--muted);font-size:13px}
+.training-disclosure summary{color:var(--green);cursor:pointer;padding-block:4px}
+.training-disclosure p{margin:6px 0 0}
+.training-disclosure .coach-reflection{margin-block:5px 10px;min-height:56px}
 .section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
 .section-title h2{font-size:16px;margin:0}
 .source-pill{font-size:11px;color:var(--green);padding:3px 8px;background:var(--green-light);border-radius:5px}
@@ -232,10 +226,8 @@ select{background:var(--white);color:var(--ink);border:1px solid var(--line);bor
 #hint-button{background:var(--green-light);border-color:#c8dac9;color:var(--green)}
 #hint-counter{font-variant-numeric:tabular-nums;font-size:12px;white-space:nowrap}
 .wide{width:100%;justify-content:space-between}
-.coach-divider{height:1px;background:var(--line);margin:14px 0}
 .coach-actions{display:flex;gap:8px;flex-wrap:wrap}
 .coach-actions>*{flex:1 1 120px}
-.coach-card>p.caption{margin:8px 0 0}
 .report-panel,.plain-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin-top:18px;box-shadow:var(--shadow)}
 .report-panel .section-title h2{font-size:18px}
 .report-panel p{font-size:13px;color:#60715b;line-height:1.9}
@@ -260,6 +252,24 @@ footer{display:flex;align-items:center;gap:10px;font-size:11px;color:var(--muted
 footer a{margin-left:auto;color:var(--green)}
 dialog{border:1px solid #d4d8ce;border-radius:14px;padding:28px;width:min(520px,92vw);max-height:90dvh;overflow-y:auto;color:var(--ink);background:var(--white);box-shadow:0 24px 72px #162f262e;animation:appear .16s ease-out}
 dialog::backdrop{background:#142b224a;backdrop-filter:blur(4px)}
+#category-card{width:min(460px,calc(100% - 28px));padding:18px 20px 20px}
+#category-card[open]{animation:category-enter .22s ease-out both}
+#category-card[open]::backdrop{animation:category-shade-in .22s ease-out both}
+#category-card[data-closing="true"]{animation:category-leave .16s ease-in both;pointer-events:none}
+#category-card[data-closing="true"]::backdrop{animation:category-shade-out .16s ease-in both}
+.category-card-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.category-card-header h2{margin:0;font-family:var(--heading-font);font-size:23px}
+#category-card-close{font-size:22px}
+.category-links:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px}
+.category-link{display:flex;align-items:center;gap:8px;min-width:0;min-height:48px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--radius);color:var(--green);background:var(--white);font-size:15px;font-weight:600;text-decoration:none}
+.category-link:is(:hover,[aria-current="page"]){border-color:#a8bea6;background:var(--green-light);text-decoration:none}
+.category-link small{font-size:11px;color:var(--muted);white-space:nowrap}
+@keyframes category-enter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes category-leave{from{opacity:1;transform:none}to{opacity:0;transform:translateY(8px) scale(.98)}}
+@keyframes category-shade-in{from{opacity:0}to{opacity:1}}
+@keyframes category-shade-out{from{opacity:1}to{opacity:0}}
+@media(max-width:480px){.category-links:not([hidden]){grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){#category-card[open],#category-card[open]::backdrop{animation:none}}
 .dialog-close{float:right;border:0;background:none;min-width:36px;min-height:36px;border-radius:6px;font-size:22px;color:var(--muted);line-height:1;margin-top:-6px;transition:background-color .15s ease,color .15s ease}
 .dialog-close:hover{background:#eff2eb;color:var(--ink)}
 .field-label{display:block;font-size:12px;margin:18px 0 12px}
@@ -307,7 +317,9 @@ to{opacity:1;transform:translateY(0)}
   .brand img{width:36px;height:36px}
   .sidebar nav{grid-column:1/-1;grid-row:2;display:flex;flex-wrap:wrap;gap:5px}
   .nav-item{flex:1 1 auto;width:auto;justify-content:center;min-height:38px;padding:6px 10px;margin:0;font-size:13px}
-  .nav-item small{margin-left:4px}
+  .sidebar .category-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sidebar .category-nav .nav-item{min-width:0;min-height:44px;padding-inline:4px;text-align:center;white-space:normal}
+  .category-nav .nav-item::after{display:none}
   .nav-item.active::before{inset:auto 20% -1px;width:auto;height:2px}
   .nav-label,.local-note,#nav-toggle,.landing-return-link{display:none}
   .settings-link{grid-column:2;grid-row:1;width:auto;margin:0;min-height:38px}
@@ -324,7 +336,6 @@ to{opacity:1;transform:translateY(0)}
   .sidebar nav{gap:5px}
   .settings-link{font-size:12px;padding:5px 8px}
   .nav-item{min-height:36px;padding:5px 9px;font-size:12px;gap:4px}
-  .nav-item small{font-size:10px;padding:0 5px}
   .topbar{min-height:50px;padding-block:6px}
   .breadcrumb,#engine-status{display:none}
   .service-status{width:100%;gap:6px}
@@ -351,11 +362,6 @@ to{opacity:1;transform:translateY(0)}
   #puzzle-library summary{padding:7px 0}
   .puzzle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .training-layout{display:flex;flex-direction:column;align-items:stretch;gap:12px}
-  .goal-card{padding:12px 14px}
-  .goal-card h2{font-size:22px;margin-bottom:4px}
-  .goal-card p{font-size:13px;margin-bottom:0}
-  .goal-card .tags{display:none}
-  .card-eyebrow{margin-bottom:4px}
   .board-toolbar{padding:7px 12px;min-height:54px}
   .board-heading{display:block}
   .board-heading span{display:block}
@@ -370,6 +376,8 @@ to{opacity:1;transform:translateY(0)}
   footer a{margin-left:0;width:100%}
 }
 @media(max-width:370px){
+  .sidebar{grid-template-columns:minmax(0,1fr)}
+  .settings-link{grid-column:1;grid-row:3;justify-self:start}
   .nav-item{font-size:11px}
   .course-tabs button{padding-inline:3px;font-size:11px}
   #theme-filter{width:83px}
@@ -460,12 +468,13 @@ to{opacity:1;transform:translateY(0)}
 
 .game-actions{display:flex;align-items:center;flex-wrap:wrap;gap:0 14px}
 .game-history summary span{margin-left:7px}
-.game-history ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 25px;max-height:14rem;overflow:auto;padding:2px 4px 2px 27px;margin:10px 0 3px}
-.game-history li{padding:5px 7px;border-radius:5px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;transition:background-color .14s ease}
+.game-history ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 8px;max-height:14rem;overflow:auto;padding:2px 6px;margin:10px 0 3px;list-style:none;counter-reset:game-ply}
+.game-history li{display:grid;grid-template-columns:4ch minmax(0,1fr);gap:6px;align-items:baseline;padding:5px 7px;border-radius:5px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;transition:background-color .14s ease;counter-increment:game-ply}
+.game-history li::before{content:counter(game-ply) ".";text-align:end;color:var(--muted)}
 .game-history li:hover{background:#f2f5ee}
 .game-history li[aria-current="step"]{background:var(--green-light);font-weight:600}
-.game-history li .caption{margin-left:6px}
-@media(max-width:480px){.game-history ol{grid-template-columns:1fr}}
+.game-history li .caption{margin-left:6px;white-space:nowrap}
+@media(max-width:480px){.game-history ol{grid-template-columns:1fr;padding-inline:2px}}
 .game-board-stage{container-type:inline-size}
 .game-mate-label{display:none}
 @media (max-width:900px){
@@ -586,8 +595,12 @@ body:has(#view-games:not([hidden])) main{max-width:none}
 #position-recommendation:empty,#position-action-status:empty,#position-fen-status:empty{display:none}
 #position-report-origin{margin:12px 0 3px}
 #position-reference{margin-top:10px}
+.game-play-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:4px 17px 10px}
+.game-play-controls label:not([hidden]){display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.game-play-controls select{padding:6px 8px;font:inherit}
+.game-opponent-recovery .text-button{margin:0 17px 6px}
 .game-perspective{display:flex;gap:8px;flex-wrap:wrap}
-.game-perspective [aria-pressed="true"]{background:var(--green-light);border-color:#80a689;color:var(--green);font-weight:700}
+.game-play-controls [aria-pressed="true"]{background:var(--green-light);border-color:#80a689;color:var(--green);font-weight:700}
 .game-reference-table{width:100%;border-collapse:collapse;text-align:left;font-size:13px;font-variant-numeric:tabular-nums}
 .game-reference-table th{color:var(--muted);font-weight:600;font-size:12px}
 .game-reference-table :is(th,td){padding:5px 6px;border-bottom:1px solid var(--line)}
@@ -636,6 +649,8 @@ dialog{overscroll-behavior:contain}
   .view p,dialog p,.game-coach-message,.item-grid,.board-heading{overflow-wrap:anywhere}
   #game-range button{flex:1 1 auto}
   #game-moves{max-height:none}
+  .game-play-controls{padding-inline:12px}
+  .game-play-controls select{min-height:36px;font-size:16px}
   #position-grid-editor{padding-inline:12px}
   #position-grid-editor .grid-controls label{min-width:72px}
   .board-footer,.board-toolbar,.game-actions{flex-wrap:wrap}

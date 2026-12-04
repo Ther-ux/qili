@@ -88,6 +88,6 @@ test('repair imported names and delete only the confirmed game and its associate
   assert.ok($('game-board').querySelector('.piece-text'));
   await $('game-delete').onclick();
   nav('endgames');
-  assert.equal($('endgame-save').textContent, '导入到我的对局');
+  assert.equal($('endgame-save').textContent, '导入到对局练习');
   assert.equal((await store.list()).length, 0);
 });

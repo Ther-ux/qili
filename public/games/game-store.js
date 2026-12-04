@@ -131,6 +131,9 @@ export function createGameStore({ factory = () => window.indexedDB } = {}) {
         };
       });
     },
+    setOpponent(previous, opponent) {
+      return update(previous, { opponent });
+    },
     setSide(previous, playerSide) {
       return update(previous, { playerSide, coachAction: '切换执方' });
     },

@@ -144,7 +144,7 @@ function storedAnswer({ answer, summary, details }) {
   return { answer, ...(summary && { summary, details }) };
 }
 
-export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, setModelBusy, setModelStatus, openApiDialog, openCoachStyles, store, isWriting, onRefresh }) {
+export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, setModelBusy, setModelStatus, openApiDialog, openCoachStyles, store, isWriting, canAnalyze, stopOpponent, onRefresh }) {
   let game = null, line = null, picker = null;
   const sessions = new Map(), drafts = new Map(), notices = new Map();
   const ranges = new Map();
@@ -159,7 +159,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
   function refresh() {
     const id = game?.id;
     const session = sessions.get(id);
-    const ready = sessions.has(id) && !loading.has(id) && !isWriting() && !running.has(id) && !modelBusy();
+    const ready = sessions.has(id) && !loading.has(id) && !isWriting() && !running.has(id) && !modelBusy() && canAnalyze();
     const cursor = line?.cursor ?? 0;
     $('game-range').hidden = !cursor;
     $('game-range').querySelector('button').disabled = !ready;
@@ -194,7 +194,8 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
       }
     }
     const notice = notices.get(id);
-    $('game-coach-status').textContent = loading.has(id) ? '正在读取本局教练对话…' : notice?.text ?? '';
+    $('game-coach-status').textContent = loading.has(id) ? '正在读取本局教练对话…'
+      : canAnalyze() ? notice?.text ?? '' : '悔棋回到上一手后，可请教练讲解落子前的局面。';
     $('game-coach-status').dataset.state = loading.has(id) ? 'pending' : notice?.state ?? 'idle';
     onRefresh();
   }
@@ -304,6 +305,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
   function openPicker(shared = null) {
     const id = game?.id;
     if (start.disabled || !id) return;
+    stopOpponent();
     let styles = [];
     let message = '';
     try { styles = loadCoachStyles(); }
@@ -315,7 +317,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     $('game-coach-picker-submit').disabled = !styles.length;
     $('game-coach-picker-note').textContent = message || (styles.length
       ? '讲解将使用确认时的棋盘。棋盘、问题和风格偏好会发送给 DeepSeek。'
-      : '请先在「定制专属教练」保存一位教练。');
+      : '请先在「教练配置」保存一位教练。');
     $('game-coach-picker-submit').textContent = sessions.get(id) ? '继续重新启动' : '开始讲解';
     dialog.showModal();
   }
@@ -367,6 +369,7 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
     if (!ensureConnection(id)) return;
     if (previous && (!window.confirm('重新启动会直接删除本局原有的教练对话。继续吗？') ||
         !window.confirm('确认删除旧对话，并以当前棋盘开始新讲解？'))) return;
+    stopOpponent();
     const generation = game.coachGeneration ?? 0;
     const entry = { id: uuid(), action: 'start', board: snapshot(game, line) };
     const session = { id: uuid(), style, entries: [entry] };
@@ -390,7 +393,9 @@ export function mountGameCoach({ api, modelBusy, canUseModel, modelSettings, set
   function send(message, retry = false) {
     const id = game?.id;
     const previous = sessions.get(id);
-    if (!previous || start.disabled || !ensureConnection(id)) return;
+    if (!previous || start.disabled) return;
+    stopOpponent();
+    if (!ensureConnection(id)) return;
     const generation = game.coachGeneration ?? 0;
     const entry = retry ? { ...message, error: '' } : { ...message, id: uuid(), board: snapshot(game, line) };
     const range = ranges.get(id);
