@@ -124,14 +124,27 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   const shortcuts = [...$('welcome-shortcuts').querySelectorAll('a')];
   assert.deepEqual(shortcuts.map(link => [link.hash, link.textContent.trim()]),
     [...card.querySelectorAll('[data-view]')].map(link => [link.hash, link.querySelector('span').textContent]));
-  let pageTurns = 0;
-  $('app-page-turn').animate = () => { pageTurns++; return { cancel() {} }; };
+  const transitions = [];
+  document.startViewTransition = update => {
+    let finish;
+    let skipped = false;
+    const finished = new Promise(resolve => { finish = resolve; });
+    transitions.push({ async update() { await update(); finish(); }, get skipped() { return skipped; } });
+    return { ready: Promise.resolve(), finished, skipTransition() { skipped = true; finish(); } };
+  };
+  shortcuts[1].click();
   shortcuts[0].click();
   assert.equal(location.hash, '#training');
+  assert.equal($('view-welcome').hidden, false);
+  assert.equal(transitions[0].skipped, true);
+  await transitions[0].update();
+  assert.equal($('view-welcome').hidden, false);
+  assert.equal($('view-mistakes').hidden, true);
+  await transitions[1].update();
   assert.equal($('view-welcome').hidden, true);
   assert.equal($('view-training').hidden, false);
-  assert.equal(pageTurns, 1);
   assert.equal(document.activeElement, $('view-training').querySelector('h1'));
+  delete document.startViewTransition;
   document.querySelector('[data-view=training]').click();
   openRook();
   await $('ai-button').onclick(); assert.equal($('report-title').textContent, 'AI 复盘讲解');

@@ -14,7 +14,7 @@ import { mountTrainingBoard } from './training/training-board.js';
 import { mountInkPicker } from './training/ink-picker.js';
 import { DEFAULT_APP_VIEW, isAppPath, mountCategoryNavigation, trainingPuzzleFromHash, viewFromHash } from './navigation.js';
 
-let trainingBoard, trainingPicker, pageTurn;
+let trainingBoard, trainingPicker, routeChange;
 let trainingWalkthroughView = null;
 let pageRequests = new AbortController();
 window.addEventListener('pagehide', () => pageRequests.abort());
@@ -223,23 +223,73 @@ async function testApiConnection() {
   catch (error) { setModelStatus('error', `连接失败：${error.message}`); }
   finally { setModelBusy(false); }
 }
-function playPageTurn() {
-  const sheet = $('app-page-turn');
-  pageTurn?.cancel();
-  if (!sheet.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-    if (!sheet.hidden) sheet.hidden = true;
+function prepareRouteArtwork(target) {
+  if (document.documentElement.hasAttribute('data-background-images-off')) return;
+  const image = document.createElement('img');
+  if (!image.decode) return;
+  const portrait = window.matchMedia?.('(orientation: portrait) and (max-width: 900px)').matches;
+  const welcome = target.querySelector('.welcome-art');
+  const cssImage = window.getComputedStyle(target).getPropertyValue(portrait ? '--module-portrait' : '--module-wide').trim();
+  const source = welcome
+    ? (portrait ? welcome.querySelector('source').srcset : welcome.querySelector('img').src)
+    : /^url\("([^"]+)"\)$/.exec(cssImage)?.[1];
+  if (!source) return;
+  image.src = source;
+  return new Promise(resolve => {
+    // A slow image request should never hold up navigation indefinitely.
+    const timeout = window.setTimeout(resolve, 180);
+    const finish = () => { window.clearTimeout(timeout); resolve(); };
+    void image.decode().then(finish, finish);
+  });
+}
+
+function transitionToView(name, moveFocus, entryId) {
+  if (routeChange?.name === name && routeChange.entryId === entryId) return;
+  routeChange?.cancel?.();
+  const change = { name, entryId };
+  routeChange = change;
+  const target = $(`view-${name}`);
+  const render = () => {
+    if (routeChange !== change) return false;
+    view(name, moveFocus, entryId);
+    return true;
+  };
+  const finish = () => { if (routeChange === change) routeChange = null; };
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (!target.hidden || reducedMotion || (!document.startViewTransition && !target.animate)) {
+    render();
+    finish();
     return;
   }
-  sheet.hidden = false;
-  pageTurn = sheet.animate([
-    { opacity: .87, clipPath: 'inset(0)' },
-    { opacity: 0, clipPath: 'inset(0 0 0 100%)' }
-  ], { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
-  pageTurn.onfinish = () => { sheet.hidden = true; };
+
+  const artworkReady = prepareRouteArtwork(target);
+  if (document.startViewTransition) {
+    const animation = document.startViewTransition(async () => {
+      await artworkReady;
+      render();
+    });
+    change.cancel = () => animation.skipTransition();
+    void animation.ready.catch(() => {});
+    void animation.finished.then(finish, finish);
+    return;
+  }
+
+  const fadeIn = () => {
+    if (!render()) return;
+    const mobile = window.matchMedia?.('(max-width: 900px)').matches;
+    const animation = target.animate([
+      { opacity: .72, translate: mobile || name === DEFAULT_APP_VIEW ? 'none' : '0 5px' },
+      { opacity: 1, translate: 'none' }
+    ], { duration: mobile ? 180 : 230, easing: 'ease-out' });
+    change.cancel = () => animation.cancel();
+    void animation.finished.then(finish, finish);
+  };
+  if (artworkReady) void artworkReady.then(fadeIn);
+  else fadeIn();
 }
 
 function view(name, moveFocus = true, entryId) {
-  const target = $(`view-${name}`), changedView = target.hidden;
+  const target = $(`view-${name}`);
   for (const node of document.querySelectorAll('.view')) node.hidden = node !== target;
   categoryNavigation.setCurrent(name);
   const heading = target.querySelector('h1');
@@ -265,13 +315,12 @@ function view(name, moveFocus = true, entryId) {
   if (moveFocus) {
     focusTarget.focus({ preventScroll: true });
     document.documentElement.scrollTop = 0;
-    if (changedView) playPageTurn();
   }
 }
 function navigate(name, entryId) {
   const hash = name === 'training' && entryId ? `#training/${entryId}` : `#${name}`;
   if (location.hash !== hash) history.pushState(null, '', hash);
-  view(name, true, entryId);
+  transitionToView(name, true, entryId);
 }
 function openPuzzle(id) {
   if (state.current?.id === id) selectPuzzle(id);
@@ -286,9 +335,9 @@ export function syncViewFromUrl() {
   const exerciseHidden = !puzzle;
   const trainingChanged = name === 'training' && ($('training-exercise').hidden !== exerciseHidden
     || (puzzle && state.current?.id !== id));
-  if ($(`view-${name}`).hidden || trainingChanged) {
+  if (routeChange || $(`view-${name}`).hidden || trainingChanged) {
     void categoryNavigation.close();
-    view(name, false, id);
+    transitionToView(name, false, id);
   }
 }
 

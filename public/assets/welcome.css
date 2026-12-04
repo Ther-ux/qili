@@ -34,16 +34,6 @@ body:has(#view-welcome:not([hidden])) :is(.topbar, main > footer, #model-call-st
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.app-page-turn {
-  position: fixed;
-  z-index: 2;
-  inset: 0 0 0 var(--nav-reveal-width, var(--sidebar-width));
-  background: linear-gradient(100deg, #d6bd9c, #f6ebd9 60%, #f3ece1);
-  pointer-events: none;
-}
-@media (max-width: 900px) {
-  .app-page-turn { inset-inline-start: 0; }
-}
 @media (orientation: portrait) and (max-width: 900px) {
   .welcome-art img { object-position: center 63%; }
 }

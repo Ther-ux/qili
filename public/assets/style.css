@@ -1,5 +1,6 @@
 :root{
   --art-opacity:.45;
+  --route-duration:280ms;
   --ink:#202f27;
   --green:#235541;
   --green-light:#eaf1e9;
@@ -274,6 +275,13 @@ dialog::backdrop{background:#142b224a;backdrop-filter:blur(4px)}
 .category-link small{font-size:11px;color:var(--muted);white-space:nowrap}
 @keyframes category-enter{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes category-leave{from{opacity:1;transform:none}to{opacity:0;transform:translateY(8px) scale(.98)}}
+
+/* Keep the outgoing frame in place while the new page appears over it. */
+::view-transition-group(root){animation-duration:var(--route-duration)}
+::view-transition-old(root){animation:none;mix-blend-mode:normal}
+::view-transition-new(root){animation:route-dissolve var(--route-duration) ease-out both;mix-blend-mode:normal}
+@keyframes route-dissolve{from{opacity:0}to{opacity:1}}
+@media(max-width:900px){:root{--route-duration:220ms}}
 @keyframes category-shade-in{from{opacity:0}to{opacity:1}}
 @keyframes category-shade-out{from{opacity:1}to{opacity:0}}
 @media(max-width:480px){.category-links:not([hidden]){grid-template-columns:minmax(0,1fr)}}
