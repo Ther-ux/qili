@@ -24,8 +24,8 @@
   border-right: 1px solid var(--line);
   color: var(--ink);
 }
-.brand { gap: 10px; font-size: 23px; }
-.brand img { width: 36px; height: 36px; border-radius: 7px; }
+.brand { padding: 2px 0; }
+.brand img { width: 136px; }
 .sidebar .nav-label, .local-note { display: none; }
 .sidebar nav { margin-top: 32px; }
 .nav-item, .settings-link, .landing-return-link { min-height: 42px; gap: 12px; color: #4e584f; border-radius: 4px; font-size: 14px; }

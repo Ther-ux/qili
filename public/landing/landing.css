@@ -175,6 +175,15 @@ body.landing-open {
   pointer-events: none;
 }
 
+.landing-hero-brand {
+  display: block;
+  width: clamp(108px, 11vw, 146px);
+  height: auto;
+  margin-bottom: 18px;
+  padding: 3px 5px;
+  filter: drop-shadow(0 2px 4px #0b0b0c);
+}
+
 .landing-hero-title {
   margin: 0;
   font-family: var(--landing-display);

@@ -264,7 +264,7 @@ export function mountImportLab({ api, canUseModel, modelSettings, modelBusy, set
   $('position-vision-diagnostic').onclick=()=>{
     if(!lastRecognition||pending||modelBusy())return;
     const url=URL.createObjectURL(new Blob([JSON.stringify(lastRecognition,null,2)],{type:'application/json'})),link=el('a');
-    link.href=url;link.download='棋理学伴-识图诊断.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    link.href=url;link.download='墨弈-识图诊断.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   function clearImage() {
     image = lastRecognition = null;

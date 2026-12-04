@@ -1,7 +1,7 @@
 import { APP_PATH, LANDING_PATH, isAppPath, viewFromHash } from '../navigation.js';
 
-const LANDING_TITLE = '棋理学伴 · 中国象棋 3D 导览';
-const APP_TITLE = '棋理学伴 · 象棋练习与复盘';
+const LANDING_TITLE = '墨弈 · 中国象棋 3D 导览';
+const APP_TITLE = '墨弈 · 象棋练习与复盘';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -32,7 +32,7 @@ function buildLaunchSection(parent, { onLaunch }) {
 
   const label = el('span', 'portal-cta__label');
   label.append(
-    document.createTextNode('进入棋理学伴 · ENTER STUDIO '),
+    document.createTextNode('进入墨弈 · ENTER STUDIO '),
     el('span', 'portal-cta__arrow', '→')
   );
   cta.append(label);
@@ -183,7 +183,7 @@ function initLandingPortal() {
     overlay = el('div', 'landing-overlay');
     overlay.id = 'landing-overlay';
     overlay.setAttribute('role', 'region');
-    overlay.setAttribute('aria-label', '棋理学伴开场展示');
+    overlay.setAttribute('aria-label', '墨弈开场展示');
 
     const main = el('div', 'landing-main');
     overlay.append(main);

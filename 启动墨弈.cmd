@@ -1,6 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
+title 墨弈
 cd /d "%~dp0"
 set "QILI_NODE=node"
 where node >nul 2>&1

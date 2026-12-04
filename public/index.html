@@ -2,8 +2,8 @@
 <html lang="zh-CN" class="route-pending">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="棋理学伴：先独立思考，再用规则证据与分级提示理解象棋。">
-  <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=ink-mate">
+  <meta name="description" content="墨弈：先独立思考，再用规则证据与分级提示理解象棋。">
+  <title>墨弈 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg?v=moyi" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=ink-mate">
   <link rel="stylesheet" href="/assets/desktop.css?v=ink-mate" media="(min-width: 901px)">
   <link rel="stylesheet" href="/import/import-workspace.css">
   <link rel="stylesheet" href="/training/ink-picker.css">
@@ -11,7 +11,10 @@
 </head>
 <body>
   <aside id="site-nav" class="sidebar">
-    <a class="brand" href="/app#training"><img src="/assets/logo.svg" width="44" height="44" alt=""><span>棋理学伴</span></a>
+    <a class="brand" href="/app#training"><picture>
+      <source media="(max-width: 900px)" srcset="/assets/moyi_logo_on_dark.svg">
+      <img src="/assets/moyi_logo.svg" width="1049" height="366" alt="墨弈">
+    </picture></a>
     <p class="nav-label">学习空间</p>
     <nav class="category-nav" aria-label="主导航">
       <button class="nav-item" type="button" data-category="practice" aria-haspopup="dialog" aria-controls="category-card" aria-expanded="false"><span aria-hidden="true"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h14v13H3z M7 4v13m6-13v13M3 8h14M3 13h14"/></svg></span>棋力训练</button>
@@ -447,7 +450,7 @@
       </section>
       <section id="view-mistakes" class="view" hidden><div class="page-heading"><div><h1 tabindex="-1">错题重练</h1><p class="muted">只保存在当前浏览器；可在设置中导出备份。</p></div></div><div id="mistake-list" class="item-grid"></div></section>
       <section id="view-knowledge" class="view" hidden><div class="page-heading"><div><h1 tabindex="-1">象棋规则</h1><p class="muted">基础走子与短局面知识，不包含长将、长捉等比赛裁定。</p></div></div><div id="knowledge-list" class="item-grid"></div></section>
-      <footer>棋理学伴 <span>·</span> v0.3.0 <a href="https://github.com/WildWriter/ChineseChess-with-deepseek" target="_blank" rel="noreferrer">规则来源与开源致谢 ↗</a></footer>
+      <footer>墨弈 <span>·</span> v0.3.0 <a href="https://github.com/WildWriter/ChineseChess-with-deepseek" target="_blank" rel="noreferrer">规则来源与开源致谢 ↗</a></footer>
     </main>
   </div>
   <dialog id="settings-dialog" aria-labelledby="settings-title">

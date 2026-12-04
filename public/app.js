@@ -523,7 +523,7 @@ async function init(){try{
     $('flip-button').setAttribute('aria-pressed', String(state.flipped));
     renderBoard();
   };
-  $('export-board-state').onclick = () => download({ app: 'qili-study', coordinates: COORDINATE_SYSTEM, board: serializeBoard(state.positionFen) }, '棋理学伴-结构化棋盘.json');
+  $('export-board-state').onclick = () => download({ app: 'qili-study', coordinates: COORDINATE_SYSTEM, board: serializeBoard(state.positionFen) }, '墨弈-结构化棋盘.json');
   $('settings-button').onclick = () => openSettings();
   $('apply-api-button').onclick=()=>{if(!state.modelBusy)applyApiSettings();};
   $('test-api-button').onclick=testApiConnection;
@@ -542,8 +542,8 @@ async function init(){try{
   for(const id of ['api-key-input','model-select','api-remember'])$(id).addEventListener('input',()=>{$('api-test-status').dataset.state='idle';$('api-test-status').textContent='设置已修改，尚未应用或测试。';});
   $('settings-dialog').addEventListener('close',()=>{$('api-key-input').value='';});
   $('engine-status').onclick = $('settings-button').onclick;
-  $('export-button').onclick=async()=>{try{await refreshRecords();download({app:'qili-study',version:1,exportedAt:new Date().toISOString(),records:state.records},'棋理学伴-学习记录.json');}catch{toast('记录读取失败，请刷新页面后重试导出。');}};
-  $('import-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100000)throw new Error('记录文件不能超过 100 KB。');const data=JSON.parse(await file.text());if(data.app!=='qili-study'||data.version!==1)throw new Error('这不是受支持的棋理学伴记录。');const imported=sanitizeRecords(data.records);if(!confirm('将导入记录合并到本机；同一题以导入记录为准。是否继续？'))return;if(learningStore){await learningStore.importRecords(imported);await refreshRecords();signalRecordsChanged();$('data-status').textContent='记录已导入并保存。';}else{state.records={...state.records,...imported};updateStats();$('data-status').textContent='记录已导入当前页面，持久保存不可用，请保留导出备份。';}}catch(error){$('data-status').textContent=error.message;}finally{event.target.value='';}};
+  $('export-button').onclick=async()=>{try{await refreshRecords();download({app:'qili-study',version:1,exportedAt:new Date().toISOString(),records:state.records},'墨弈-学习记录.json');}catch{toast('记录读取失败，请刷新页面后重试导出。');}};
+  $('import-file').onchange=async event=>{const file=event.target.files[0];if(!file)return;try{if(file.size>100000)throw new Error('记录文件不能超过 100 KB。');const data=JSON.parse(await file.text());if(data.app!=='qili-study'||data.version!==1)throw new Error('这不是受支持的墨弈记录。');const imported=sanitizeRecords(data.records);if(!confirm('将导入记录合并到本机；同一题以导入记录为准。是否继续？'))return;if(learningStore){await learningStore.importRecords(imported);await refreshRecords();signalRecordsChanged();$('data-status').textContent='记录已导入并保存。';}else{state.records={...state.records,...imported};updateStats();$('data-status').textContent='记录已导入当前页面，持久保存不可用，请保留导出备份。';}}catch(error){$('data-status').textContent=error.message;}finally{event.target.value='';}};
   view(viewFromHash(location.hash) ?? 'training', false, trainingPuzzleFromHash(location.hash));
   refreshModelControls();
   window.addEventListener('popstate', syncViewFromUrl);

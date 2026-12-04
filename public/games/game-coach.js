@@ -41,7 +41,7 @@ function readableError(error) {
   const response = '教练的回复没能完整显示，请重试。';
   const messages = {
     REQUEST_TIMEOUT: timeout, MODEL_TIMEOUT: timeout, MODEL_REQUEST_TIMEOUT: timeout, MODEL_HTTP_408: timeout,
-    REQUEST_NETWORK: '连不上棋理学伴服务，请确认程序仍在运行后重试。',
+    REQUEST_NETWORK: '连不上墨弈服务，请确认程序仍在运行后重试。',
     MODEL_NETWORK: '连不上 DeepSeek，请检查网络后重试。',
     MODEL_KEY_REQUIRED: '请先在「连接与数据设置」填写并应用 DeepSeek API Key。',
     MODEL_KEY_INVALID: '密钥格式有误，请在「连接与数据设置」检查并重新应用。',
