@@ -6,6 +6,7 @@
   <title>棋理学伴 · 象棋练习与复盘</title><link rel="icon" href="/assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css?v=ink-mate">
   <link rel="stylesheet" href="/assets/desktop.css?v=ink-mate" media="(min-width: 901px)">
   <link rel="stylesheet" href="/import/import-workspace.css">
+  <link rel="stylesheet" href="/training/ink-picker.css">
   <link rel="stylesheet" href="/landing/landing.css?v=routes">
 </head>
 <body>
@@ -56,20 +57,47 @@
           <h1 tabindex="-1">战术解题</h1>
           <div class="training-progress">
             <div><span id="progress-label">独立完成</span><strong id="complete-count">0<span> / —</span></strong></div>
-            <progress id="progress-fill" aria-labelledby="progress-label" value="0" max="1"></progress>
           </div>
         </div>
-        <section class="curriculum-panel" aria-label="练习题库">
-          <div class="lesson-strip"><label for="puzzle-select" class="label">当前练习</label><select id="puzzle-select" aria-label="选择练习题"></select><button class="button secondary" id="next-top">下一题 <span aria-hidden="true">→</span></button></div>
-          <details id="puzzle-library">
-            <summary id="library-summary">筛选与题库</summary>
-            <div class="curriculum-heading">
-              <div class="course-tabs" role="group" aria-label="练习分类"><button data-course="all" aria-pressed="true">全部</button><button data-course="basic" aria-pressed="false">基础入门</button><button data-course="endgame" aria-pressed="false">残局专题</button></div>
-              <select id="theme-filter" aria-label="练习主题"><option value="all">全部主题</option></select>
+        <div id="training-picker" class="training-picker">
+          <div class="ink-picker-tools curriculum-heading">
+            <div class="course-tabs" role="group" aria-label="练习分类"><button data-course="all" aria-pressed="true">全部</button><button data-course="basic" aria-pressed="false">基础入门</button><button data-course="endgame" aria-pressed="false">残局专题</button></div>
+            <select id="theme-filter" aria-label="练习主题"><option value="all">全部主题</option></select>
+          </div>
+          <section class="ink-picker-sheet" aria-labelledby="training-picker-title">
+            <div class="ink-picker-heading">
+              <div><h2 id="training-picker-title">选择练习题</h2><p id="training-picker-help">沿墨线拖动，松手开题。也可直接点题号，红印表示已完成。</p></div>
+              <div class="ink-choice">
+                <label class="ink-sr-only" for="training-slider">选题进度</label>
+                <input class="ink-sr-only" id="training-slider" type="range" min="1" max="1" value="1" aria-describedby="training-slider-help">
+                <span id="training-slider-help" class="ink-sr-only">方向键换题，回车开题。</span>
+                <span id="training-choice"></span>
+                <button id="training-start" class="button primary" type="button" disabled>开始解题</button>
+              </div>
             </div>
-            <div id="puzzle-grid" class="puzzle-grid"></div>
-          </details>
-        </section>
+            <div id="training-trail" class="ink-trail">
+              <svg class="ink-trail-art" aria-hidden="true">
+                <defs><linearGradient id="training-ink-wash"><stop stop-color="#35443d"/><stop offset=".44" stop-color="#7e8a7f"/><stop offset="1" stop-color="#46554c"/></linearGradient></defs>
+                <defs><path id="training-trail-path" fill="none"/></defs>
+                <use class="ink-trail-line" href="#training-trail-path"/>
+                <use class="ink-trail-edge" href="#training-trail-path"/>
+                <use class="ink-trail-grain" href="#training-trail-path"/>
+                <use class="ink-trail-touch" href="#training-trail-path"/>
+              </svg>
+              <div id="training-nodes" class="ink-nodes" role="group" aria-label="题目"></div>
+            </div>
+            <p id="training-empty" class="muted" hidden>当前筛选下没有练习题。</p>
+          </section>
+        </div>
+        <div id="training-exercise" hidden>
+          <div class="training-exercise-header">
+            <h2 id="training-exercise-title" tabindex="-1"></h2>
+            <div class="lesson-strip">
+              <button id="training-back" class="button secondary" type="button">返回选题</button>
+              <select id="puzzle-select" aria-label="切换练习题"></select>
+              <button class="button secondary" id="next-top" type="button">下一题 <span aria-hidden="true">→</span></button>
+            </div>
+          </div>
         <div class="training-layout">
           <section class="goal-card" aria-labelledby="goal-title"><h2 id="goal-title">本题目标</h2><p id="objective"></p></section>
           <section class="board-card" aria-label="象棋训练棋盘">
@@ -100,6 +128,7 @@
           </aside>
         </div>
         <section id="report-panel" class="report-panel" hidden><div class="section-title"><h2 id="report-title" tabindex="-1">本题讲解</h2><span id="report-source" class="source-pill"></span></div><div id="report-content"></div><div id="evidence-list" class="evidence-grid"></div><div class="report-bottom"><button id="engine-button" class="text-button">查看引擎参考分析 →</button><span id="engine-result" class="caption"></span><button id="next-button" class="button primary">继续下一题 →</button></div></section>
+        </div>
       </section>
       <section id="view-import" class="view" hidden>
         <div class="page-heading import-heading">

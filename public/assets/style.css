@@ -134,29 +134,17 @@ main{max-width:1390px;padding:26px var(--gutter) 16px;margin:0 auto}
 .training-progress>div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap;font-size:12px;color:var(--muted)}
 .training-progress strong{font-size:19px;color:var(--green);font-variant-numeric:tabular-nums;line-height:1.2}
 .training-progress strong span{font-size:13px;font-weight:500;color:var(--muted)}
-#progress-fill{appearance:none;display:block;width:100%;height:5px;margin:8px 0 0;border:0;border-radius:9px;background:#e6ece4;overflow:hidden;accent-color:var(--green)}
-#progress-fill::-webkit-progress-bar{background:#e6ece4}
-#progress-fill::-webkit-progress-value{background:var(--green);border-radius:9px}
-#progress-fill::-moz-progress-bar{background:var(--green);border-radius:9px}
 select{background:var(--white);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 9px;max-width:100%;min-height:39px}
 .lesson-strip{display:flex;align-items:center;gap:10px;padding:10px 0}
 .lesson-strip .label{font-size:12px;color:var(--muted);white-space:nowrap}
 .lesson-strip select{flex:1;min-width:0;padding-left:11px;background:#fafbf8}
 .lesson-strip .button{flex-shrink:0}
-.curriculum-panel{background:var(--white);border:1px solid var(--line);border-radius:var(--radius);padding:0 16px;margin-bottom:18px;box-shadow:var(--shadow)}
 .curriculum-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 12px}
 .course-tabs{display:flex;gap:3px;border-radius:8px;background:#f0f3ed;padding:3px}
 .course-tabs button{border:0;border-radius:6px;background:none;color:var(--muted);font-size:13px;padding:6px 11px;min-height:34px;white-space:nowrap}
 .course-tabs button:hover:not(:disabled){background:#e3ebe2;color:var(--ink)}
 .course-tabs button[aria-pressed="true"]{background:var(--green);color:var(--white);font-weight:600}
 #theme-filter{font-size:13px;min-width:122px}
-#puzzle-library{border-top:1px solid var(--line)}
-#puzzle-library summary{cursor:pointer;color:var(--green);font-size:12px;padding:8px 0}
-.puzzle-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:0 0 12px}
-.puzzle-card{border:1px solid var(--line);border-radius:8px;background:#fafbf7;text-align:left;padding:11px;display:flex;flex-direction:column;gap:3px;color:var(--ink);min-width:0}
-.puzzle-card strong{font-size:13px;font-weight:600}
-.puzzle-card small{font-size:11px;color:var(--muted)}
-.puzzle-card:hover:not(:disabled),.puzzle-card[aria-pressed="true"]{border-color:#81a588;background:var(--green-light)}
 .variation-panel{padding:12px 22px;background:#f7f9f4;border-top:1px solid var(--line);font-size:12px}
 .variation-heading{display:flex;justify-content:space-between;gap:10px;color:var(--green)}
 .variation-panel ol{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;padding-left:19px;margin:8px 0 0;color:var(--muted)}
@@ -345,13 +333,10 @@ to{opacity:1;transform:translateY(0)}
   .page-heading{gap:8px;margin-bottom:13px}
   .page-heading p{font-size:12px}
   h1{margin-bottom:4px}
-  #view-training .page-heading p{display:none}
   .training-progress{flex:0 0 auto;padding:7px 8px}
   .training-progress>div{gap:7px;font-size:11px}
   .training-progress strong{font-size:16px}
   .training-progress strong span{font-size:11px}
-  #progress-fill{margin-top:5px}
-  .curriculum-panel{padding:0 10px;margin-bottom:12px}
   .curriculum-heading{gap:6px}
   .course-tabs{min-width:0;gap:2px;flex:1}
   .course-tabs button{flex:1;padding:5px;font-size:12px;min-height:36px}
@@ -359,8 +344,6 @@ to{opacity:1;transform:translateY(0)}
   .lesson-strip{gap:7px;padding:8px 0}
   .lesson-strip .label{display:none}
   .lesson-strip .button{padding-inline:9px}
-  #puzzle-library summary{padding:7px 0}
-  .puzzle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .training-layout{display:flex;flex-direction:column;align-items:stretch;gap:12px}
   .board-toolbar{padding:7px 12px;min-height:54px}
   .board-heading{display:block}

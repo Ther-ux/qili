@@ -9,7 +9,11 @@ export function isAppPath(pathname) {
 
 export function viewFromHash(hash) {
   const view = hash.slice(1);
-  return APP_VIEWS.has(view) ? view : null;
+  return APP_VIEWS.has(view) ? view : trainingPuzzleFromHash(hash) ? 'training' : null;
+}
+
+export function trainingPuzzleFromHash(hash) {
+  return /^#training\/([a-z0-9-]+)$/.exec(hash)?.[1] ?? null;
 }
 
 export function mountCategoryNavigation(navigate) {

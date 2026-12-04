@@ -37,6 +37,13 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); for (const timer of timers) clearTimeout(timer); dom.window.close(); for (const key of keys) globalThis[key] = saved[key]; });
   await import('../../public/app.js'); await until(() => Boolean($('position-example').onclick));
   assert.ok(!$('feedback').textContent.includes('初始化失败'), $('feedback').textContent);
+  assert.equal($('training-exercise').hidden, true);
+  assert.equal($('chessboard').childElementCount, 0);
+  assert.equal($('training-nodes').childElementCount, 20);
+  const openRook = () => document.querySelector('[data-puzzle-id="rook-line"]').click();
+  openRook();
+  assert.equal($('training-exercise').hidden, false);
+  assert.equal(location.hash, '#training/rook-line');
   await $('lesson-button').onclick(); assert.equal($('report-content').querySelectorAll('.walkthrough').length, 1);
   assert.equal($('report-title').textContent, '本地解法回放');
   assert.ok($('report-content').querySelectorAll('.position-line li').length);
@@ -45,6 +52,7 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.equal(document.querySelector('.short-mate-options'), null);
   $('api-key-input').value = 'page-mock-only'; $('apply-api-button').onclick();
   assert.equal($('learner-settings-button'), null);
+  $('training-back').click();
   const category = name => document.querySelector('[data-category="' + name + '"]');
   const panel = name => document.querySelector('[data-category-panel="' + name + '"]');
   const card = $('category-card');
@@ -103,6 +111,7 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   $('coach-style-copy').onclick();
   assert.equal($('coach-style-list').options.length, 3);
   document.querySelector('[data-view=training]').click();
+  openRook();
   await $('ai-button').onclick(); assert.equal($('report-title').textContent, 'AI 复盘讲解');
   const training = $('report-content').querySelector('.walkthrough');
   assert.match(training.querySelector('.teaching-source').textContent,/DS 逐步讲解/);
@@ -220,6 +229,7 @@ test('full page connects training AI, manual sandbox and imported step coaching 
   assert.equal($('game-coach-status').textContent, '');
   rejectTeaching = true;
   document.querySelector('[data-view="training"]').onclick();
+  openRook();
   await $('ai-button').onclick();
   assert.match($('ai-caption').textContent, /讲解调用失败/);
   assert.equal($('report-panel').hidden, true);

@@ -1,0 +1,94 @@
+.training-picker { margin-bottom: 16px; }
+.ink-picker-tools { flex-wrap: wrap; gap: 8px 16px; padding: 0 0 14px; }
+.ink-picker-sheet {
+  --seal: #a13729;
+  --sheet: #f7f3e8;
+  padding: clamp(16px, 3vw, 34px);
+  border: 1px solid #d8d0bb;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 90% 5%, #e5e7d8 0, transparent 46%),
+    radial-gradient(ellipse at 8% 100%, #ebe3cf 0, transparent 54%), var(--sheet);
+}
+.ink-picker-heading { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 14px 24px; }
+.ink-picker-heading h2 { margin: 0; font-family: var(--heading-font); font-size: clamp(1.35rem, 2.2vw, 1.75rem); }
+.ink-picker-heading p { margin: 4px 0 0; color: #4f5a50; font-size: .875rem; }
+.ink-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.ink-choice > span:not(.ink-sr-only) { font-size: .875rem; color: #39473e; overflow-wrap: anywhere; }
+.ink-choice:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 5px; border-radius: 4px; }
+.ink-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ink-trail { position: relative; margin-top: 22px; user-select: none; }
+.ink-trail-art { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.ink-trail-line { stroke: url(#training-ink-wash); stroke-width: 11; opacity: .27; stroke-linecap: round; }
+.ink-trail-edge { stroke: #394b41; stroke-width: 4.5; opacity: .63; stroke-linecap: round; }
+.ink-trail-grain { stroke: #728174; stroke-width: 2.5; opacity: .56; stroke-dasharray: 3 5 11 3; transform: translate(1px, 3px); }
+.ink-trail-touch { stroke: transparent; stroke-width: 32; pointer-events: stroke; touch-action: none; cursor: grab; }
+.ink-trail[data-locked="true"] .ink-trail-touch { pointer-events: none; }
+.ink-trail:active .ink-trail-touch, .ink-node:active { cursor: grabbing; }
+.ink-nodes { position: relative; display: grid; grid-auto-rows: minmax(92px, auto); align-items: start; justify-items: center; pointer-events: none; }
+.ink-node {
+  display: grid;
+  justify-items: center;
+  align-items: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #33423a;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+.ink-marker {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #718076;
+  border-radius: 50%;
+  background: #fcfaf0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ink-node[aria-current="step"] .ink-marker, .ink-node:hover:not(:disabled) .ink-marker {
+  border-color: #304d3e;
+  background: #dce7db;
+  box-shadow: inset 0 0 0 2px #fcfaf0;
+}
+.ink-node:focus-visible { outline: 2px solid #304d3e; outline-offset: 2px; }
+.ink-node-title { max-width: 114px; font-size: .79rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.ink-stamp {
+  position: absolute;
+  top: 62%;
+  left: 52%;
+  z-index: 1;
+  transform: rotate(-14deg);
+  border: 1.5px solid var(--seal);
+  border-radius: 3px 2px 3px 1px;
+  background: #fff4e5;
+  color: var(--seal);
+  box-shadow: inset 0 0 0 1px #a1372929;
+  padding: 0 3px;
+  font-family: Georgia, "Songti SC", SimSun, serif;
+  font-size: .72rem;
+  font-weight: 700;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.training-exercise-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.training-exercise-header h2 { margin: 0; }
+.training-exercise-header .lesson-strip { padding: 0; flex: 0 1 31rem; }
+@media (max-width: 680px) {
+  .ink-picker-sheet { padding: 16px 12px; }
+  .ink-trail { margin-top: 16px; }
+  .ink-nodes { justify-items: start; grid-auto-rows: minmax(58px, auto); }
+  .ink-node { width: 100%; grid-template-columns: 40px minmax(0, 1fr); justify-items: start; gap: 16px; text-align: start; touch-action: auto; }
+  .ink-marker { touch-action: none; }
+  .ink-node-title { max-width: none; }
+  .ink-trail-touch { stroke-width: 24; }
+  .training-exercise-header .lesson-strip { flex-wrap: wrap; }
+}

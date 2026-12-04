@@ -210,7 +210,7 @@ function initLandingPortal() {
   function syncSurface() {
     const { pathname, search, hash } = location;
     const view = viewFromHash(hash);
-    const legacySubview = view && view !== 'training';
+    const legacySubview = view && hash !== '#training';
     if (hash === '#landing' || (!isAppPath(pathname) && !legacySubview)) {
       if (pathname !== LANDING_PATH || hash) {
         history.replaceState(null, '', `${LANDING_PATH}${search}`);
@@ -219,7 +219,7 @@ function initLandingPortal() {
       return;
     }
 
-    const appHash = `#${view ?? 'training'}`;
+    const appHash = view ? hash : '#training';
     if (pathname !== APP_PATH || hash !== appHash) {
       history.replaceState(null, '', `${APP_PATH}${search}${appHash}`);
     }

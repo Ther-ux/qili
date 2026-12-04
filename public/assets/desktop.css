@@ -60,34 +60,8 @@ h1 { font-size: clamp(28px, 2.35vw, 34px); margin-bottom: 2px; }
 .game-board-card .board-heading strong { display: none; }
 .training-progress { border: 0; background: transparent; padding: 0; flex-basis: 144px; }
 .training-progress strong { font-size: 17px; }
-#progress-fill { height: 6px; margin-top: 6px; background: #e3e8df; }
-.curriculum-panel {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-  background: transparent;
-  padding: 1px 0;
-  border: solid var(--line);
-  border-width: 1px 0;
-  border-radius: 0;
-  margin-bottom: 16px;
-}
 .lesson-strip { flex: 1 1 270px; max-width: 31rem; padding-block: 7px; }
-#puzzle-library { margin-left: auto; border: 0; }
-#puzzle-library summary { padding: 5px 8px; border-radius: 4px; transition: background-color .15s ease; }
-#puzzle-library summary:hover { background: var(--green-light); }
-#puzzle-library[open] { flex-basis: 100%; padding-bottom: var(--space-1); }
 .course-tabs { padding: 0; background: transparent; }
-.puzzle-grid { grid-template-columns: repeat(auto-fit, minmax(154px, 1fr)); gap: 4px 16px; }
-.puzzle-card {
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 4px 4px 0 0;
-  background: transparent;
-  padding: 9px 8px;
-}
-.puzzle-card:is(:hover:not(:disabled), [aria-pressed="true"]) { border-color: #9cb5a0; }
 .training-layout { gap: 14px clamp(22px, 3vw, 44px); }
 .hint-list li { border: 1px solid #d7e0d2; background: #f3f6ef; padding: 9px 12px; border-radius: var(--radius); }
 .coach-reflection { background: #fff; border-color: #d3d7cd; min-height: 68px; margin: 6px 0 12px; }
