@@ -43,7 +43,7 @@ body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #vie
   z-index: -1;
   inset: 0;
   background: var(--module-wide) center / cover no-repeat;
-  opacity: .55;
+  opacity: var(--art-opacity);
   pointer-events: none;
 }
 

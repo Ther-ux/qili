@@ -1,9 +1,6 @@
 body:has(#view-welcome:not([hidden])) :is(.topbar, main > footer, #model-call-status) {
   display: none;
 }
-body:has(#view-welcome:not([hidden])) .sidebar {
-  background: rgb(244 240 225 / 94%);
-}
 #view-welcome {
   position: fixed;
   inset: 0;
@@ -23,7 +20,7 @@ body:has(#view-welcome:not([hidden])) .sidebar {
   height: 100%;
   object-fit: cover;
   object-position: center 56%;
-  opacity: .78;
+  opacity: var(--art-opacity);
 }
 .welcome-title {
   position: absolute;
@@ -44,7 +41,6 @@ body:has(#view-welcome:not([hidden])) .sidebar {
 @media (max-width: 900px) {
   body:has(#view-welcome:not([hidden])) .sidebar {
     position: relative;
-    background: rgb(19 45 37 / 96%);
   }
   .app-page-turn { inset-inline-start: 0; }
 }
