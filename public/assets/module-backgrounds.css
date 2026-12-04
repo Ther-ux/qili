@@ -8,6 +8,11 @@ body:has(#view-mistakes:not([hidden])) {
   --module-portrait: url("/assets/learning/mistakes-portrait.webp");
 }
 
+body:has(#view-knowledge:not([hidden])) {
+  --module-wide: url("/assets/learning/knowledge-wide.webp");
+  --module-portrait: url("/assets/learning/knowledge-portrait.webp");
+}
+
 body:has(#view-import:not([hidden])) {
   --module-wide: url("/assets/workbench/import-wide.webp");
   --module-portrait: url("/assets/workbench/import-portrait.webp");
@@ -28,11 +33,11 @@ body:has(#view-coach:not([hidden])) {
   --module-portrait: url("/assets/workbench/coach-portrait.webp");
 }
 
-body:has(:is(#view-training, #view-mistakes, #view-import, #view-endgames, #view-games, #view-coach):not([hidden])) {
+body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #view-endgames, #view-games, #view-coach):not([hidden])) {
   isolation: isolate;
 }
 
-body:has(:is(#view-training, #view-mistakes, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
+body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
   content: "";
   position: fixed;
   z-index: -1;
@@ -43,7 +48,7 @@ body:has(:is(#view-training, #view-mistakes, #view-import, #view-endgames, #view
 }
 
 @media (orientation: portrait) and (max-width: 900px) {
-  body:has(:is(#view-training, #view-mistakes, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
+  body:has(:is(#view-training, #view-mistakes, #view-knowledge, #view-import, #view-endgames, #view-games, #view-coach):not([hidden]))::before {
     background-image: var(--module-portrait);
   }
 }
